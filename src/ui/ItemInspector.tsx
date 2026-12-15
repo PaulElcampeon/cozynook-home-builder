@@ -7,7 +7,7 @@ import { PlacedItem } from '../store/types';
 interface Props {
   item: PlacedItem;
   onChangeColor: (slot: string, hex: string) => void;
-  onChangeScale: (scale: number) => void;
+  onChangeScale: (scale: number, recordUndo?: boolean) => void;
   onInteract: () => void;
   onRotate: () => void;
   onDuplicate: () => void;
@@ -89,7 +89,8 @@ export const ItemInspector: React.FC<Props> = ({
             step={0.05}
             value={item.scale ?? 1}
             data-testid="rug-size-slider"
-            onChange={(e) => onChangeScale(parseFloat(e.target.value))}
+            onPointerDown={() => onChangeScale(item.scale ?? 1, true)}
+            onChange={(e) => onChangeScale(parseFloat(e.target.value), false)}
             style={{ width: '100%', accentColor: 'var(--teal)' }}
           />
           <div style={{ display: 'flex', gap: 5 }}>
@@ -104,7 +105,7 @@ export const ItemInspector: React.FC<Props> = ({
                 type="button"
                 className={`btn-pill ${Math.abs((item.scale ?? 1) - p.val) < 0.08 ? 'active' : ''}`}
                 style={{ flex: 1, minHeight: 26, padding: '2px 6px', fontSize: 11 }}
-                onClick={() => onChangeScale(p.val)}
+                onClick={() => onChangeScale(p.val, true)}
               >
                 {p.label}
               </button>
