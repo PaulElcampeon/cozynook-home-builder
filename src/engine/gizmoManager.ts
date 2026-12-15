@@ -190,8 +190,8 @@ export class GizmoManager {
     const cos = Math.cos(hostRot);
     const sin = Math.sin(hostRot);
     this.snapMesh.scale.set(w, d, 1);
-    this.snapMesh.position.set(hostX + cx * cos - cz * sin, hostY + surf.y + 0.008, hostZ + cx * sin + cz * cos);
-    this.snapMesh.rotation.set(-Math.PI / 2, 0, -hostRot);
+    this.snapMesh.position.set(hostX + cx * cos + cz * sin, hostY + surf.y + 0.008, hostZ - cx * sin + cz * cos);
+    this.snapMesh.rotation.set(-Math.PI / 2, 0, hostRot);
     this.snapMesh.visible = true;
   }
 

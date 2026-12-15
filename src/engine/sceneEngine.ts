@@ -1330,17 +1330,15 @@ export class SceneEngine {
             const hDef = host ? CATALOG_MAP[host.catalogId] : null;
             if (host && hDef?.surfaces && !host.wall) {
               const surf = hDef.surfaces[0];
-              // Clamp within host surface in host local space
+              // Clamp within host surface in host local space (exact Three.js Y-rotation)
               const dx = hit.point.x - host.x;
               const dz = hit.point.z - host.z;
-              const cos = Math.cos(-host.rotation);
-              const sin = Math.sin(-host.rotation);
+              const cos = Math.cos(host.rotation);
+              const sin = Math.sin(host.rotation);
               const lx = clamp(dx * cos - dz * sin, surf.minX, surf.maxX);
               const lz = clamp(dx * sin + dz * cos, surf.minZ, surf.maxZ);
-              const cosF = Math.cos(host.rotation);
-              const sinF = Math.sin(host.rotation);
-              const wx = host.x + (lx * cosF - lz * sinF);
-              const wz = host.z + (lx * sinF + lz * cosF);
+              const wx = host.x + lx * cos + lz * sin;
+              const wz = host.z - lx * sin + lz * cos;
               this.gizmo.showSnapSurface(host.x, host.y, host.z, host.rotation, surf);
               roomStore.dispatch(
                 {
@@ -1594,8 +1592,8 @@ export class SceneEngine {
       const lz = (surf.minZ + surf.maxZ) / 2 + (Math.random() - 0.5) * (surf.maxZ - surf.minZ) * 0.38;
       const cos = Math.cos(other.rotation);
       const sin = Math.sin(other.rotation);
-      const wx = other.x + lx * cos - lz * sin;
-      const wz = other.z + lx * sin + lz * cos;
+      const wx = other.x + lx * cos + lz * sin;
+      const wz = other.z - lx * sin + lz * cos;
       const pos = new THREE.Vector3(wx, perchY, wz);
       if (pos.distanceTo(currPos) < 0.55) continue;
 

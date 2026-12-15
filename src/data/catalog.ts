@@ -30,7 +30,7 @@ export const CATALOG: CatalogItem[] = [
     size: [1.85, 0.78, 0.82],
     model: '/models/sofa_cozy.glb',
     thumb: '/thumbs/sofa_cozy.png',
-    surfaces: [{ y: 0.41, minX: -0.36, maxX: 0.36, minZ: 0.08, maxZ: 0.24 }],
+    surfaces: [{ y: 0.42, minX: -0.34, maxX: 0.34, minZ: 0.14, maxZ: 0.28 }],
     customizableSlots: [
       { slot: 'fabric_main', label: 'Sofa Fabric', paletteKey: 'fabric' },
       { slot: 'fabric_accent', label: 'Pillows', paletteKey: 'accent' },
@@ -45,7 +45,7 @@ export const CATALOG: CatalogItem[] = [
     size: [2.08, 0.76, 1.58],
     model: '/models/sectional_sofa.glb',
     thumb: '/thumbs/sectional_sofa.png',
-    surfaces: [{ y: 0.41, minX: -0.35, maxX: 0.42, minZ: 0.08, maxZ: 0.24 }],
+    surfaces: [{ y: 0.42, minX: -0.32, maxX: 0.38, minZ: 0.14, maxZ: 0.28 }],
     customizableSlots: [
       { slot: 'fabric_main', label: 'Sectional Fabric', paletteKey: 'fabric' },
       { slot: 'fabric_accent', label: 'Pillows', paletteKey: 'accent' },
@@ -60,7 +60,7 @@ export const CATALOG: CatalogItem[] = [
     size: [0.80, 0.82, 0.74],
     model: '/models/armchair_cozy.glb',
     thumb: '/thumbs/armchair_cozy.png',
-    surfaces: [{ y: 0.45, minX: -0.14, maxX: 0.14, minZ: 0.06, maxZ: 0.20 }],
+    surfaces: [{ y: 0.46, minX: -0.12, maxX: 0.12, minZ: 0.10, maxZ: 0.22 }],
     customizableSlots: [
       { slot: 'fabric_main', label: 'Cushion', paletteKey: 'fabric' },
       { slot: 'wood_main', label: 'Wood Frame', paletteKey: 'wood' },

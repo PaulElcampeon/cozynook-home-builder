@@ -34,8 +34,8 @@ export function buildFloorObstacles(state: RoomState, excludeUid?: string): Obst
       halfW,
       halfD,
       height: def.size[1],
-      cos: Math.cos(-item.rotation),
-      sin: Math.sin(-item.rotation),
+      cos: Math.cos(item.rotation),
+      sin: Math.sin(item.rotation),
     });
   }
   return obs;
@@ -44,6 +44,7 @@ export function buildFloorObstacles(state: RoomState, excludeUid?: string): Obst
 export function pointHitsObstacle(x: number, z: number, ob: ObstacleRect, pad = CAT_RADIUS): boolean {
   const dx = x - ob.cx;
   const dz = z - ob.cz;
+  // Exact inverse Three.js Y-rotation (World -> Local)
   const lx = dx * ob.cos - dz * ob.sin;
   const lz = dx * ob.sin + dz * ob.cos;
   return Math.abs(lx) < ob.halfW + pad && Math.abs(lz) < ob.halfD + pad;
@@ -126,8 +127,9 @@ export function findClearFloorSpotAround(
   let bestDist = Infinity;
 
   for (const [lx, lz] of localCandidates) {
-    const wx = item.x + lx * cos - lz * sin;
-    const wz = item.z + lx * sin + lz * cos;
+    // Exact Three.js Y-rotation (Local -> World)
+    const wx = item.x + lx * cos + lz * sin;
+    const wz = item.z - lx * sin + lz * cos;
     if (!isWalkableFloor(wx, wz, state, obstacles, CAT_RADIUS)) continue;
     const d = Math.hypot(wx - preferNear.x, wz - preferNear.z);
     if (d < bestDist) {
