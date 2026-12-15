@@ -1,23 +1,26 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
+import { MUSIC_TRACKS, MusicTrack } from '../audio/cozyAudio';
 import { FLOOR_PRESETS, TRIM_COLORS, WALL_COLORS, WALL_PATTERNS } from '../data/surfaces';
 import { RoomDimensions, RoomSurfaces } from '../store/types';
 
 interface Props {
-  alignRight?: boolean;
   dimensions: RoomDimensions;
   surfaces: RoomSurfaces;
+  musicTrack: MusicTrack;
   onChangeDimensions: (dims: Partial<RoomDimensions>) => void;
   onChangeSurfaces: (surf: Partial<RoomSurfaces>) => void;
+  onSelectMusicTrack: (track: MusicTrack) => void;
   onClose: () => void;
 }
 
 export const RoomDrawer: React.FC<Props> = ({
-  alignRight = false,
   dimensions,
   surfaces,
+  musicTrack,
   onChangeDimensions,
   onChangeSurfaces,
+  onSelectMusicTrack,
   onClose,
 }) => {
   const [wallTarget, setWallTarget] = useState<'both' | 'north' | 'west'>('both');
@@ -46,7 +49,7 @@ export const RoomDrawer: React.FC<Props> = ({
   const activeColor = wallTarget === 'west' ? surfaces.wallColorWest : surfaces.wallColorNorth;
 
   return (
-    <aside className={`drawer-panel panel-glass ${alignRight ? 'drawer-right' : ''}`} data-testid="room-drawer">
+    <aside className="drawer-panel panel-glass" data-testid="room-drawer">
       <div className="drawer-header">
         <h2 className="drawer-title">Room Size &amp; Paint</h2>
         <button type="button" className="btn-icon" onClick={onClose} title="Close">
@@ -219,6 +222,23 @@ export const RoomDrawer: React.FC<Props> = ({
               onChange={(e) => onChangeSurfaces({ trimColor: e.target.value })}
             />
           </label>
+        </div>
+      </div>
+
+      {/* Cozy Background Music Picker (especially handy on mobile!) */}
+      <div>
+        <div className="swatch-group-label">Background Music</div>
+        <div className="pattern-row">
+          {MUSIC_TRACKS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className={`pattern-btn ${musicTrack === t.id ? 'active' : ''}`}
+              onClick={() => onSelectMusicTrack(t.id)}
+            >
+              {t.emoji} {t.label}
+            </button>
+          ))}
         </div>
       </div>
     </aside>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Camera,
   CloudRain,
@@ -19,6 +19,7 @@ import {
   VolumeX,
   ZoomIn,
 } from 'lucide-react';
+import { MUSIC_TRACKS, MusicTrack } from '../audio/cozyAudio';
 import { LightingMood } from '../store/types';
 
 interface Props {
@@ -29,7 +30,7 @@ interface Props {
   roomDrawerOpen: boolean;
   closeUp: boolean;
   muted: boolean;
-  musicOn: boolean;
+  musicTrack: MusicTrack;
   onOpenWelcome: () => void;
   onToggleRoomDrawer: () => void;
   onSetMood: (mood: LightingMood) => void;
@@ -40,7 +41,7 @@ interface Props {
   onToggleCloseUp: () => void;
   onResetCam: () => void;
   onToggleMute: () => void;
-  onToggleMusic: () => void;
+  onSelectMusicTrack: (track: MusicTrack) => void;
   onEnterPhotoMode: () => void;
   onOpenSaveShare: () => void;
   onOpenAbout: () => void;
@@ -54,7 +55,7 @@ export const TopBar: React.FC<Props> = ({
   roomDrawerOpen,
   closeUp,
   muted,
-  musicOn,
+  musicTrack,
   onOpenWelcome,
   onToggleRoomDrawer,
   onSetMood,
@@ -65,11 +66,12 @@ export const TopBar: React.FC<Props> = ({
   onToggleCloseUp,
   onResetCam,
   onToggleMute,
-  onToggleMusic,
+  onSelectMusicTrack,
   onEnterPhotoMode,
   onOpenSaveShare,
   onOpenAbout,
 }) => {
+  const [musicMenuOpen, setMusicMenuOpen] = useState(false);
   return (
     <header className="top-bar" data-testid="top-bar">
       {/* Left: Brand & Room Size / Surfaces */}
@@ -167,14 +169,37 @@ export const TopBar: React.FC<Props> = ({
           <LocateFixed size={15} />
         </button>
 
-        <button
-          type="button"
-          className={`btn-icon hide-mobile ${musicOn && !muted ? 'active' : ''}`}
-          onClick={onToggleMusic}
-          title="Toggle Cozy Ambient Chimes"
-        >
-          <Music size={15} />
-        </button>
+        <div className="music-menu-wrap hide-mobile">
+          <button
+            type="button"
+            className={`btn-icon ${musicTrack !== 'off' && !muted ? 'active' : ''}`}
+            data-testid="music-menu-btn"
+            onClick={() => setMusicMenuOpen((o) => !o)}
+            title="Background Music (3 Cozy Tracks)"
+          >
+            <Music size={15} />
+          </button>
+          {musicMenuOpen && (
+            <div className="music-popover panel-glass" data-testid="music-popover">
+              <div className="swatch-group-label" style={{ padding: '2px 6px 4px' }}>Background Music</div>
+              {MUSIC_TRACKS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={`music-option ${musicTrack === t.id ? 'active' : ''}`}
+                  data-testid={`music-track-${t.id}`}
+                  onClick={() => {
+                    onSelectMusicTrack(t.id);
+                    setMusicMenuOpen(false);
+                  }}
+                >
+                  <span>{t.emoji}</span>
+                  <span>{t.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <button type="button" className="btn-icon hide-mobile" onClick={onToggleMute} title={muted ? 'Unmute Sound' : 'Mute Sound'}>
           {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
         </button>

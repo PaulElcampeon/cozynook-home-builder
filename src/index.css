@@ -691,6 +691,46 @@ button:disabled {
   margin: 0 2px;
 }
 
+.music-menu-wrap {
+  position: relative;
+}
+
+.music-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 168px;
+  padding: 6px;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  z-index: 40;
+  animation: popIn 0.14s ease;
+}
+
+.music-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  text-align: left;
+}
+
+.music-option:hover {
+  background: var(--cream);
+}
+
+.music-option.active {
+  background: var(--teal);
+  color: #fff;
+}
+
 /* Toast hint */
 .toast-hint {
   position: absolute;

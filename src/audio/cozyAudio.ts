@@ -1,13 +1,22 @@
+export type MusicTrack = 'off' | 'lofi' | 'piano' | 'musicbox';
+
+export const MUSIC_TRACKS: { id: MusicTrack; label: string; emoji: string }[] = [
+  { id: 'off', label: 'Off', emoji: '🔇' },
+  { id: 'lofi', label: 'Lo-Fi Study', emoji: '🎧' },
+  { id: 'piano', label: 'Gentle Piano', emoji: '🎹' },
+  { id: 'musicbox', label: 'Music Box', emoji: '✨' },
+];
+
 /**
- * Synthesized cozy tactile audio + gentle optional ambient lo-fi chime loop.
- * Uses pure Web Audio API (zero external audio files, zero 404s, instant playback).
+ * Synthesized cozy tactile audio + 3 selectable generative background music tracks.
+ * Uses pure Web Audio API (zero external audio files, zero 404s, instant offline playback).
  */
 class CozyAudio {
   private ctx: AudioContext | null = null;
   private muted = false;
-  private musicEnabled = false;
+  private musicTrack: MusicTrack = 'off';
   private musicTimer: number | null = null;
-  private chordIdx = 0;
+  private stepIdx = 0;
   private rainEnabled = false;
   private rainNode: AudioBufferSourceNode | null = null;
   private rainGain: GainNode | null = null;
@@ -31,7 +40,11 @@ class CozyAudio {
   }
 
   isMusicOn(): boolean {
-    return this.musicEnabled;
+    return this.musicTrack !== 'off';
+  }
+
+  getMusicTrack(): MusicTrack {
+    return this.musicTrack;
   }
 
   toggleMute(): boolean {
@@ -40,7 +53,7 @@ class CozyAudio {
       this.stopMusicLoop();
       this.stopRainAudio();
     } else {
-      if (this.musicEnabled) this.startMusicLoop();
+      if (this.musicTrack !== 'off') this.startMusicLoop();
       if (this.rainEnabled) this.startRainAudio();
     }
     return this.muted;
@@ -55,14 +68,19 @@ class CozyAudio {
     }
   }
 
-  toggleMusic(): boolean {
-    this.musicEnabled = !this.musicEnabled;
-    if (this.musicEnabled && !this.muted) {
+  setMusicTrack(track: MusicTrack): MusicTrack {
+    this.musicTrack = track;
+    this.stopMusicLoop();
+    this.stepIdx = 0;
+    if (track !== 'off' && !this.muted) {
       this.startMusicLoop();
-    } else {
-      this.stopMusicLoop();
     }
-    return this.musicEnabled;
+    return this.musicTrack;
+  }
+
+  toggleMusic(): boolean {
+    this.setMusicTrack(this.musicTrack === 'off' ? 'lofi' : 'off');
+    return this.musicTrack !== 'off';
   }
 
   /** Warm wooden marimba-like pop when placing or snapping an item */
@@ -291,36 +309,141 @@ class CozyAudio {
   }
 
   private startMusicLoop(): void {
-    if (this.musicTimer !== null) return;
-    const chords = [
-      [261.63, 329.63, 392.0, 493.88], // Cmaj7
-      [220.0, 261.63, 329.63, 392.0],  // Am7
-      [174.61, 220.0, 261.63, 329.63], // Fmaj7
-      [196.0, 246.94, 293.66, 392.0],  // G6
-    ];
-    const playStep = () => {
-      if (!this.musicEnabled || this.muted) return;
-      const ctx = this.ensureContext();
-      if (!ctx) return;
-      const chord = chords[this.chordIdx % chords.length];
-      this.chordIdx++;
-      const now = ctx.currentTime;
-      chord.forEach((freq, i) => {
+    if (this.musicTimer !== null || this.musicTrack === 'off') return;
+    const track = this.musicTrack;
+
+    if (track === 'lofi') {
+      const bars = [
+        { bass: 130.81, chord: [261.63, 329.63, 392.0, 493.88] }, // Cmaj7
+        { bass: 110.00, chord: [220.00, 261.63, 329.63, 392.00] }, // Am7
+        { bass: 174.61, chord: [220.00, 261.63, 329.63, 349.23] }, // Fmaj7
+        { bass: 196.00, chord: [246.94, 293.66, 329.63, 392.00] }, // G6
+      ];
+      const playBar = () => {
+        if (this.musicTrack !== 'lofi' || this.muted) return;
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const bar = bars[this.stepIdx % bars.length];
+        this.stepIdx++;
+        const now = ctx.currentTime;
+
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 920;
+        lp.connect(ctx.destination);
+
+        const bOsc = ctx.createOscillator();
+        const bGain = ctx.createGain();
+        bOsc.type = 'triangle';
+        bOsc.frequency.setValueAtTime(bar.bass, now);
+        bGain.gain.setValueAtTime(0.0001, now);
+        bGain.gain.linearRampToValueAtTime(0.036, now + 0.08);
+        bGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.6);
+        bOsc.connect(bGain);
+        bGain.connect(lp);
+        bOsc.start(now);
+        bOsc.stop(now + 2.7);
+
+        bar.chord.forEach((freq, i) => {
+          const t = now + i * 0.09;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.linearRampToValueAtTime(0.022, t + 0.06);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 2.35);
+          osc.connect(gain);
+          gain.connect(lp);
+          osc.start(t);
+          osc.stop(t + 2.45);
+        });
+      };
+      playBar();
+      this.musicTimer = window.setInterval(playBar, 2700);
+    } else if (track === 'piano') {
+      const phrases = [
+        [293.66, 369.99, 440.00, 587.33, 554.37, 440.00], // Dmaj7
+        [246.94, 293.66, 369.99, 493.88, 440.00, 369.99], // Bm7
+        [196.00, 293.66, 369.99, 440.00, 392.00, 293.66], // Gmaj7
+        [220.00, 277.18, 329.63, 440.00, 369.99, 329.63], // A6
+      ];
+      const playStep = () => {
+        if (this.musicTrack !== 'piano' || this.muted) return;
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const phrase = phrases[Math.floor(this.stepIdx / 6) % phrases.length];
+        const freq = phrase[this.stepIdx % 6];
+        this.stepIdx++;
+        const now = ctx.currentTime;
+
         const osc = ctx.createOscillator();
+        const over = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now + i * 0.14);
-        gain.gain.setValueAtTime(0.0001, now + i * 0.14);
-        gain.gain.linearRampToValueAtTime(0.022, now + i * 0.14 + 0.15);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.14 + 2.4);
+        const overGain = ctx.createGain();
+        osc.type = 'triangle';
+        over.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        over.frequency.setValueAtTime(freq * 2, now);
+        overGain.gain.value = 0.14;
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.032, now + 0.022);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.55);
+
         osc.connect(gain);
+        over.connect(overGain);
+        overGain.connect(gain);
         gain.connect(ctx.destination);
-        osc.start(now + i * 0.14);
-        osc.stop(now + i * 0.14 + 2.5);
-      });
-    };
-    playStep();
-    this.musicTimer = window.setInterval(playStep, 2800);
+        osc.start(now);
+        over.start(now);
+        osc.stop(now + 1.6);
+        over.stop(now + 1.6);
+      };
+      playStep();
+      this.musicTimer = window.setInterval(playStep, 540);
+    } else if (track === 'musicbox') {
+      const melody = [
+        698.46, 880.00, 1046.50, 783.99,
+        659.25, 880.00, 783.99, 523.25,
+        587.33, 698.46, 880.00, 1046.50,
+        932.33, 880.00, 783.99, 698.46,
+      ];
+      const playNote = () => {
+        if (this.musicTrack !== 'musicbox' || this.muted) return;
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const freq = melody[this.stepIdx % melody.length];
+        this.stepIdx++;
+        const now = ctx.currentTime;
+
+        const osc = ctx.createOscillator();
+        const bell = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const bellGain = ctx.createGain();
+        osc.type = 'sine';
+        bell.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        bell.frequency.setValueAtTime(freq * 3, now);
+        bellGain.gain.setValueAtTime(0.08, now);
+        bellGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.024, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.65);
+
+        osc.connect(gain);
+        bell.connect(bellGain);
+        bellGain.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        bell.start(now);
+        osc.stop(now + 1.7);
+        bell.stop(now + 0.4);
+      };
+      playNote();
+      this.musicTimer = window.setInterval(playNote, 680);
+    }
   }
 
   private stopMusicLoop(): void {

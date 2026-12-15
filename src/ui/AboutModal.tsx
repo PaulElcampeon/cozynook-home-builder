@@ -1,12 +1,11 @@
 import React from 'react';
-import { Heart, Home, Sparkles, Users, X } from 'lucide-react';
+import { Heart, Sparkles, Users, X } from 'lucide-react';
 
 interface Props {
   onClose: () => void;
-  onStartFlipMode: () => void;
 }
 
-export const AboutModal: React.FC<Props> = ({ onClose, onStartFlipMode }) => {
+export const AboutModal: React.FC<Props> = ({ onClose }) => {
   return (
     <div className="modal-backdrop" onClick={onClose} data-testid="about-modal">
       <div className="modal-card panel-glass" onClick={(e) => e.stopPropagation()}>
@@ -36,14 +35,12 @@ export const AboutModal: React.FC<Props> = ({ onClose, onStartFlipMode }) => {
 
           <div className="save-row" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
             <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Sparkles size={15} color="#4c9a98" /> Two Ways to Play
+              <Sparkles size={15} color="#4c9a98" /> Pure Cozy Creative Sandbox
             </strong>
             <span style={{ fontSize: 12.5, color: 'var(--ink-soft)' }}>
-              <strong>🎨 Design Mode:</strong> Pure relaxing creative sandbox—resize the room, swap
-              floors, paint walls, carve real windows, and decorate with zero rules.
-              <br />
-              <strong>🏡 Flip &amp; Sell Mode:</strong> A gentle, timer-free game mode where you tidy up
-              fixer-uppers and decorate them to match charming buyers&apos; tastes!
+              Resize your room, swap floors, paint walls with custom RGB colors, carve real windows,
+              turn on Cozy Rain, pick a relaxing background music track, feed your swimming goldfish,
+              and hang out with your napping Cozy Cat!
             </span>
           </div>
 
@@ -59,20 +56,9 @@ export const AboutModal: React.FC<Props> = ({ onClose, onStartFlipMode }) => {
         </div>
 
         <div style={{ display: 'flex', gap: 8, marginTop: 2 }}>
-          <button
-            type="button"
-            className="btn-pill primary"
-            style={{ flex: 1 }}
-            onClick={() => {
-              onClose();
-              onStartFlipMode();
-            }}
-          >
-            <Home size={15} />
-            Try Flip &amp; Sell Mode
-          </button>
-          <button type="button" className="btn-pill" onClick={onClose}>
-            Back to Room
+          <button type="button" className="btn-pill primary" style={{ flex: 1 }} onClick={onClose}>
+            <Sparkles size={15} />
+            Back to Decorating
           </button>
         </div>
       </div>
