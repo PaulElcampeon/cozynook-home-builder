@@ -44,6 +44,7 @@
 ---
 
 ## Next Up — Near-Term Polish (v1.5)
+- **Android App (Google Play AAB & Sideloadable APK):** Package the 100% offline-bundled `dist/` build (~6–8 MB total) with **Capacitor (`@capacitor/android`)**, native adaptive icons & splash screen, Android hardware back-button & edge-to-edge safe areas, in-app Privacy Policy (zero ads/tracking for Google Play Family/Kids compliance), and signed `cozynook-release.apk` + `cozynook-release.aab` (Target SDK 35).
 - **Catalog Search & Quick Filter:** Instant search bar in the catalog tray (`"lamp"`, `"cat"`, `"window"`, `"bed"`) + optional desktop drag-out-of-catalog placement.
 - **More Buyer Stories & Rooms:** Add Bathroom / Nursery / Sunroom items (bathtub, vanity, crib, bookshelf nook, hanging chair) and 3–5 more Flip & Sell buyer challenges.
 - **Custom Domain Setup:** Point a custom domain (e.g., `cozynook.app` / `playcozynook.com`) on Cloudflare and update canonical URL, `sitemap.xml`, and `og:url`.
