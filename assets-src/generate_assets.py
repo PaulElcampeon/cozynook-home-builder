@@ -489,27 +489,71 @@ def build_mini_succulent():
             )
 
 
+def add_empty(name, loc=(0, 0, 0), parent=None):
+    obj = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(obj)
+    obj.location = Vector(loc)
+    if parent:
+        obj.parent = parent
+    return obj
+
+
 def build_cozy_cat():
-    # Adorable curled-up sleeping / lounging cozy cat!
-    add_sphere("Body", 0.155, (1.18, 0.96, 0.62), (0.0, 0.02, 0.095), segs=20, rings=14, mat="cat_fur")
-    add_sphere("Belly", 0.10, (0.95, 0.85, 0.50), (0.0, -0.05, 0.075), mat="cat_accent")
-    # Head tucked forward
-    add_sphere("Head", 0.092, (1.05, 0.98, 0.92), (-0.09, -0.09, 0.145), segs=18, rings=12, mat="cat_fur")
-    add_sphere("Muzzle", 0.042, (1.1, 0.8, 0.75), (-0.11, -0.165, 0.128), mat="cat_accent")
-    # Pointy cute ears
-    for sx in (-0.055, 0.045):
-        add_cyl("Ear", 0.034, 0.006, 0.065, (-0.09 + sx, -0.085, 0.225), (math.radians(-10), math.radians(-18 if sx < 0 else 18), 0), segs=6, bevel=0.004, mat="cat_fur")
-    # Cute closed happy eyes & nose
-    for sx in (-0.032, 0.026):
-        add_rounded_box("Eye", (0.022, 0.012, 0.008), (-0.105 + sx, -0.175, 0.155), bevel=0.003, mat="dark_detail")
-    add_sphere("Nose", 0.010, (1.2, 0.8, 0.9), (-0.11, -0.195, 0.136), mat="pot")
-    # Front tucked paws connected softly under chin
-    for sx in (-0.042, 0.032):
-        add_sphere("Paw", 0.032, (1.0, 1.35, 0.65), (-0.075 + sx, -0.105, 0.032), mat="cat_accent")
-    # Curled tail wrapping around side with rounded tip
-    tail_pts = [(0.13, 0.07, 0.045), (0.185, -0.02, 0.045), (0.135, -0.12, 0.045), (0.045, -0.145, 0.045)]
-    add_curve_tube("Tail", tail_pts, radius=0.026, mat="cat_fur")
-    add_sphere("TailTip", 0.026, (1, 1, 1), (0.045, -0.145, 0.045), mat="cat_accent")
+    # Articulated low-poly Cozy Cat with clean joint pivots for real Three.js animations:
+    # Standing pose by default (front faces -Y in Blender -> +Z in Three.js, grounded at Z=0!)
+    # Three.js animates CatTorso, CatHead, CatEarL/R, CatEyeOpen/Sleep, CatLegFL/FR/BL/BR, CatTailBase!
+    torso = add_empty("CatTorso", (0.0, 0.0, 0.165))
+
+    body = add_sphere("BodyMesh", 0.115, (0.95, 1.42, 0.86), (0.0, 0.0, 0.0), segs=20, rings=14, mat="cat_fur")
+    body.parent = torso
+    belly = add_sphere("BellyMesh", 0.088, (0.86, 1.15, 0.65), (0.0, -0.015, -0.032), segs=16, rings=10, mat="cat_accent")
+    belly.parent = torso
+
+    # Head pivot at neck front (-Y is forward!)
+    head = add_empty("CatHead", (0.0, -0.155, 0.065), parent=torso)
+    skull = add_sphere("SkullMesh", 0.086, (1.06, 0.96, 0.92), (0.0, -0.025, 0.02), segs=18, rings=12, mat="cat_fur")
+    skull.parent = head
+    muzzle = add_sphere("MuzzleMesh", 0.042, (1.12, 0.82, 0.72), (0.0, -0.095, 0.002), segs=14, rings=10, mat="cat_accent")
+    muzzle.parent = head
+    nose = add_sphere("NoseMesh", 0.011, (1.2, 0.8, 0.9), (0.0, -0.128, 0.014), segs=10, rings=8, mat="pot")
+    nose.parent = head
+
+    # Articulated pointy ears
+    for ename, sx in (("CatEarL", -0.048), ("CatEarR", 0.048)):
+        ear_piv = add_empty(ename, (sx, -0.015, 0.082), parent=head)
+        ear = add_cyl(f"{ename}Mesh", 0.030, 0.006, 0.062, (0.0, 0.0, 0.024), (math.radians(-8), math.radians(-16 if sx < 0 else 16), 0), segs=6, bevel=0.004, mat="cat_fur")
+        ear.parent = ear_piv
+
+    # Awake eyes (bright cute dark beads) + Sleeping eyes (happy closed lines)
+    eyes_open = add_empty("CatEyesOpen", (0.0, 0.0, 0.0), parent=head)
+    eyes_sleep = add_empty("CatEyesSleep", (0.0, 0.0, 0.0), parent=head)
+    for sx in (-0.032, 0.032):
+        eo = add_sphere("EyeOpen", 0.013, (1.0, 0.7, 1.1), (sx, -0.104, 0.030), segs=10, rings=8, mat="dark_detail")
+        eo.parent = eyes_open
+        es = add_rounded_box("EyeSleep", (0.022, 0.010, 0.007), (sx, -0.105, 0.026), bevel=0.002, mat="dark_detail")
+        es.parent = eyes_sleep
+
+    # Four articulated legs pivoted at shoulder/hip (top at local z=0, paw bottom at local z=-0.165!)
+    leg_defs = [
+        ("CatLegFL", (-0.064, -0.095, -0.025)),
+        ("CatLegFR", (0.064, -0.095, -0.025)),
+        ("CatLegBL", (-0.066, 0.095, -0.025)),
+        ("CatLegBR", (0.066, 0.095, -0.025)),
+    ]
+    for lname, lpos in leg_defs:
+        lpiv = add_empty(lname, lpos, parent=torso)
+        limb = add_cyl(f"{lname}Upper", 0.024, 0.028, 0.115, (0.0, 0.0, -0.058), segs=12, bevel=0.006, mat="cat_fur")
+        limb.parent = lpiv
+        paw = add_sphere(f"{lname}Paw", 0.026, (0.95, 1.18, 0.72), (0.0, -0.010, -0.122), segs=12, rings=8, mat="cat_accent")
+        paw.parent = lpiv
+
+    # Articulated upright curved tail pivoted at rump (+Y is back!)
+    tail_base = add_empty("CatTailBase", (0.0, 0.145, 0.025), parent=torso)
+    tail_pts = [(0.0, 0.0, 0.0), (0.0, 0.065, 0.055), (0.0, 0.095, 0.135), (0.0, 0.075, 0.205)]
+    tail_mesh = add_curve_tube("TailMesh", tail_pts, radius=0.022, mat="cat_fur")
+    tail_mesh.parent = tail_base
+    tail_tip = add_sphere("TailTipMesh", 0.023, (1, 1, 1), (0.0, 0.075, 0.205), segs=12, rings=8, mat="cat_accent")
+    tail_tip.parent = tail_base
 
 
 def build_fishbowl():
