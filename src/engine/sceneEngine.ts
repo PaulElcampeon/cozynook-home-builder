@@ -6,6 +6,14 @@ import { MOOD_CONFIGS } from '../data/surfaces';
 import { generateUid, roomStore } from '../store/roomStore';
 import { LightingMood, PlacedItem, RoomState, WallSide } from '../store/types';
 import { GizmoManager } from './gizmoManager';
+import {
+  buildFloorObstacles,
+  findClearFloorSpotAround,
+  findFloorPath,
+  findNearestWalkableFloor,
+  isJumpArcClear,
+  isWalkableFloor,
+} from './catPathfinder';
 import { buildRoom, BuiltRoom, FLOOR_SLAB_HEIGHT, wallToWorld } from './roomBuilder';
 import { createBackdropGridTexture } from './textures';
 
@@ -1540,35 +1548,59 @@ export class SceneEngine {
     const state = roomStore.getState();
     const { width, depth } = state.dimensions;
     const currPos = managed.group.position.clone();
+    const catItem = roomStore.findItem(managed.uid);
+    const obstacles = buildFloorObstacles(state, managed.uid);
 
-    const clampFloor = (x: number, z: number) =>
-      new THREE.Vector3(
-        clamp(x, -width / 2 + 0.52, width / 2 - 0.52),
-        0.025,
-        clamp(z, -depth / 2 + 0.52, depth / 2 - 0.52)
-      );
+    // STEP 1: If cat is currently elevated on furniture, find a truly clear floor landing spot beside it!
+    const prefixSteps: CatStep[] = [];
+    let walkStart = currPos.clone();
 
-    // Collect cozy reachable elevated perches (cat tree, sofas, beds, armchairs, coffee table, desk, dresser!)
-    const perches: { pos: THREE.Vector3; takeoff: THREE.Vector3; parentUid: string }[] = [];
+    if (currPos.y > 0.08) {
+      const host = catItem?.parentUid ? state.items.find((i) => i.uid === catItem.parentUid) : undefined;
+      const centerPref = new THREE.Vector3(0, 0.025, 0);
+      let dropPos = host ? findClearFloorSpotAround(host, centerPref, state, obstacles) : null;
+      if (!dropPos) dropPos = findNearestWalkableFloor(currPos, state, obstacles);
+      if (!dropPos) return; // completely boxed in — stay cozily put!
+
+      const dropArc = Math.max(0.28, (currPos.y - dropPos.y) * 0.30 + 0.16);
+      const ignoreSet = new Set<string>(host ? [host.uid] : []);
+      if (!isJumpArcClear(currPos, dropPos, dropArc, obstacles, ignoreSet)) {
+        // Fallback: try nearest walkable spot even closer to host edge
+        const alt = findNearestWalkableFloor(currPos, state, obstacles);
+        if (!alt) return;
+        dropPos = alt;
+      }
+      prefixSteps.push({ kind: 'jump', to: dropPos, parentUid: '' });
+      walkStart = dropPos;
+    } else if (!isWalkableFloor(currPos.x, currPos.z, state, obstacles)) {
+      const safe = findNearestWalkableFloor(currPos, state, obstacles);
+      if (safe) walkStart = safe;
+    }
+
+    // Collect reachable, unobstructed elevated perches (<= 1.25m high!) with valid clear takeoff spots!
+    const perchCandidates: { pos: THREE.Vector3; takeoff: THREE.Vector3; parentUid: string; weight: number }[] = [];
     for (const other of state.items) {
-      if (other.uid === managed.uid || other.wall) continue;
+      if (other.uid === managed.uid || other.wall || other.uid === catItem?.parentUid) continue;
       const oDef = CATALOG_MAP[other.catalogId];
       if (!oDef?.surfaces || oDef.surfaces.length === 0) continue;
       const surf = oDef.surfaces[0];
-      const lx = (surf.minX + surf.maxX) / 2 + (Math.random() - 0.5) * (surf.maxX - surf.minX) * 0.42;
-      const lz = (surf.minZ + surf.maxZ) / 2 + (Math.random() - 0.5) * (surf.maxZ - surf.minZ) * 0.42;
+      const perchY = other.y + surf.y;
+      if (perchY > 1.25) continue; // realistic cat jump height!
+
+      const takeoff = findClearFloorSpotAround(other, walkStart, state, obstacles);
+      if (!takeoff) continue;
+
+      const lx = (surf.minX + surf.maxX) / 2 + (Math.random() - 0.5) * (surf.maxX - surf.minX) * 0.38;
+      const lz = (surf.minZ + surf.maxZ) / 2 + (Math.random() - 0.5) * (surf.maxZ - surf.minZ) * 0.38;
       const cos = Math.cos(other.rotation);
       const sin = Math.sin(other.rotation);
       const wx = other.x + lx * cos - lz * sin;
       const wz = other.z + lx * sin + lz * cos;
-      const pos = new THREE.Vector3(wx, other.y + surf.y, wz);
+      const pos = new THREE.Vector3(wx, perchY, wz);
       if (pos.distanceTo(currPos) < 0.55) continue;
 
-      // Compute a natural floor takeoff spot right in front of the furniture!
-      const frontDist = Math.max(oDef.size[0], oDef.size[2]) * 0.55 + 0.36;
-      const fx = other.x + Math.sin(other.rotation) * frontDist;
-      const fz = other.z + Math.cos(other.rotation) * frontDist;
-      const takeoff = clampFloor(fx, fz);
+      const upArc = Math.max(0.38, (pos.y - takeoff.y) * 0.55 + 0.24);
+      if (!isJumpArcClear(takeoff, pos, upArc, obstacles, new Set([other.uid]))) continue;
 
       const weight =
         other.catalogId === 'cat_tree'
@@ -1576,41 +1608,59 @@ export class SceneEngine {
           : ['sofa_cozy', 'sectional_sofa', 'cozy_bed', 'armchair_cozy'].includes(other.catalogId)
           ? 2
           : 1;
-      for (let k = 0; k < weight; k++) perches.push({ pos, takeoff, parentUid: other.uid });
-    }
-
-    const steps: CatStep[] = [];
-    let walkFrom = currPos.clone();
-
-    // STEP 1: If cat is currently up on furniture, it MUST jump DOWN to the floor first!
-    if (currPos.y > 0.08) {
-      // Jump toward room center ~0.68m away from current perch
-      const toCenter = new THREE.Vector2(-currPos.x, -currPos.z);
-      if (toCenter.lengthSq() < 0.04) toCenter.set(1, 1);
-      toCenter.normalize().multiplyScalar(0.68);
-      const dropPos = clampFloor(currPos.x + toCenter.x, currPos.z + toCenter.y);
-      steps.push({ kind: 'jump', to: dropPos, parentUid: '' });
-      walkFrom = dropPos;
-    }
-
-    if (perches.length > 0 && Math.random() < 0.72) {
-      const pick = perches[Math.floor(Math.random() * perches.length)];
-      // STEP 2: Walk across the floor to the base of the target furniture
-      if (walkFrom.distanceTo(pick.takeoff) > 0.24) {
-        steps.push({ kind: 'walk', to: pick.takeoff, parentUid: '' });
+      for (let k = 0; k < weight; k++) {
+        perchCandidates.push({ pos, takeoff, parentUid: other.uid, weight });
       }
-      // STEP 3: Crouch & jump UP onto the target furniture!
-      steps.push({ kind: 'jump', to: pick.pos, parentUid: pick.parentUid });
-    } else {
-      // Stroll to a cozy open floor / rug spot
-      const floorSpot = clampFloor((Math.random() - 0.5) * (width - 1.4), (Math.random() - 0.5) * (depth - 1.4));
-      steps.push({ kind: 'walk', to: floorSpot, parentUid: '' });
     }
 
-    brain.steps = steps;
+    // Shuffle candidates and pick the first one with a real obstacle-free A* floor path!
+    for (let i = perchCandidates.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [perchCandidates[i], perchCandidates[j]] = [perchCandidates[j], perchCandidates[i]];
+    }
+
+    const finalSteps: CatStep[] = [...prefixSteps];
+    let planned = false;
+
+    if (perchCandidates.length > 0 && Math.random() < 0.72) {
+      for (const pick of perchCandidates.slice(0, 6)) {
+        const floorWaypoints = findFloorPath(walkStart, pick.takeoff, state, obstacles);
+        if (!floorWaypoints) continue;
+        for (const wp of floorWaypoints) {
+          if (wp.distanceTo(walkStart) > 0.14 || floorWaypoints.length > 1) {
+            finalSteps.push({ kind: 'walk', to: wp, parentUid: '' });
+          }
+        }
+        finalSteps.push({ kind: 'jump', to: pick.pos, parentUid: pick.parentUid });
+        planned = true;
+        break;
+      }
+    }
+
+    // Otherwise find a walkable, obstacle-free floor/rug nap spot via A*!
+    if (!planned) {
+      for (let attempt = 0; attempt < 14; attempt++) {
+        const rx = (Math.random() - 0.5) * (width - 1.1);
+        const rz = (Math.random() - 0.5) * (depth - 1.1);
+        if (!isWalkableFloor(rx, rz, state, obstacles)) continue;
+        const spot = new THREE.Vector3(rx, 0.025, rz);
+        if (spot.distanceTo(walkStart) < 0.65) continue;
+        const floorWaypoints = findFloorPath(walkStart, spot, state, obstacles);
+        if (!floorWaypoints) continue;
+        for (const wp of floorWaypoints) {
+          finalSteps.push({ kind: 'walk', to: wp, parentUid: '' });
+        }
+        planned = true;
+        break;
+      }
+    }
+
+    if (!planned && finalSteps.length === 0) return;
+
+    brain.steps = finalSteps;
     brain.mode = 'waking';
     brain.timer = 0.28;
-    const first = steps[0];
+    const first = finalSteps[0];
     brain.heading = Math.atan2(first.to.x - currPos.x, first.to.z - currPos.z);
   }
 
@@ -1825,6 +1875,15 @@ export class SceneEngine {
         zoom: this.zoom,
         pan: this.pan.toArray(),
       }),
+      getCatState: (uid = 'lr_cat') => {
+        const m = this.objects.get(uid);
+        if (!m?.catBrain) return null;
+        return {
+          mode: m.catBrain.mode,
+          pos: m.group.position.toArray(),
+          remainingSteps: m.catBrain.steps.map((s) => ({ kind: s.kind, to: s.to.toArray() })),
+        };
+      },
       getScreenPos: (uid: string) => {
         const obj = this.getObjectByUid(uid);
         if (!obj) return null;
