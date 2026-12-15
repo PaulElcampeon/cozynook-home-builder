@@ -732,20 +732,6 @@ export const CATALOG: CatalogItem[] = [
     ],
   },
   {
-    id: 'kitchen_island',
-    name: 'Kitchen Island',
-    category: 'kitchen',
-    placement: 'floor',
-    size: [1.50, 0.88, 0.84],
-    model: '/models/kitchen_island.glb',
-    thumb: '/thumbs/kitchen_island.png',
-    surfaces: [{ y: 0.88, minX: -0.66, maxX: 0.66, minZ: -0.34, maxZ: 0.34 }],
-    customizableSlots: [
-      { slot: 'wood_main', label: 'Butcher Block', paletteKey: 'wood' },
-      { slot: 'fabric_accent', label: 'Island Base', paletteKey: 'accent' },
-    ],
-  },
-  {
     id: 'retro_fridge',
     name: 'Retro Fridge',
     category: 'kitchen',
