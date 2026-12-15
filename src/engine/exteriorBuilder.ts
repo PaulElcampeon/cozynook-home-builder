@@ -373,42 +373,192 @@ function buildCityCar(
   return g;
 }
 
+function makeSkyscraperFacadeTexture(
+  style: 'artdeco' | 'modern' | 'curtain',
+  wallHex: string,
+  winDarkHex: string,
+  winLitHex: string,
+  isNight: boolean,
+  cols: number,
+  rows: number,
+  seed: number
+): THREE.CanvasTexture {
+  const w = 256;
+  const h = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = wallHex;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle architectural stone/concrete vertical piers for Art-Deco towers
+  if (style === 'artdeco') {
+    ctx.fillStyle = 'rgba(0,0,0,0.06)';
+    for (let c = 0; c <= cols; c++) {
+      const px = Math.round((c / cols) * w);
+      ctx.fillRect(px - 2, 0, 4, h);
+    }
+  }
+
+  const padX = style === 'curtain' ? 6 : 10;
+  const padY = style === 'curtain' ? 14 : 12;
+  const cellW = (w - padX * 2) / cols;
+  const cellH = (h - padY * 2) / rows;
+
+  for (let r = 0; r < rows; r++) {
+    if (style === 'modern' || style === 'curtain') {
+      ctx.fillStyle = wallHex;
+      ctx.fillRect(0, padY + r * cellH - 3, w, style === 'curtain' ? 8 : 6);
+    }
+    for (let c = 0; c < cols; c++) {
+      const hash = ((r * 37 + c * 17 + seed * 53) % 100 + 100) % 100;
+      const litChance = isNight ? 48 : 28;
+      const isLit = hash < litChance;
+      const insetX = style === 'curtain' ? 2 : style === 'modern' ? 3 : 5;
+      const insetY = style === 'curtain' ? 5 : style === 'modern' ? 5 : 4;
+      const rx = padX + c * cellW + insetX;
+      const ry = padY + r * cellH + insetY;
+      const rw = Math.max(4, cellW - insetX * 2);
+      const rh = Math.max(6, cellH - insetY * 2);
+
+      ctx.fillStyle = isLit ? winLitHex : winDarkHex;
+      ctx.fillRect(rx, ry, rw, rh);
+
+      // Subtle sky reflection band inside glass panes
+      ctx.fillStyle = isLit ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.12)';
+      ctx.fillRect(rx, ry, rw, Math.max(2, rh * 0.28));
+
+      // Crisp dark mullion frame
+      ctx.strokeStyle = 'rgba(20, 26, 36, 0.45)';
+      ctx.lineWidth = style === 'curtain' ? 2 : 1.5;
+      ctx.strokeRect(rx, ry, rw, rh);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+function buildSunLounger(
+  woodMat: THREE.Material,
+  cushionMat: THREE.Material
+): THREE.Group {
+  const g = new THREE.Group();
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.06, 0.50), woodMat);
+  frame.position.set(0, 0.17, 0);
+  frame.castShadow = true;
+  frame.receiveShadow = true;
+  g.add(frame);
+
+  for (const [lx, lz] of [[-0.48, -0.20], [-0.48, 0.20], [0.46, -0.20], [0.46, 0.20]] as [number, number][]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.17, 0.05), woodMat);
+    leg.position.set(lx, 0.085, lz);
+    g.add(leg);
+  }
+
+  const pad = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.065, 0.46), cushionMat);
+  pad.position.set(0.18, 0.23, 0);
+  pad.castShadow = true;
+  pad.receiveShadow = true;
+  g.add(pad);
+
+  const backGroup = new THREE.Group();
+  backGroup.position.set(-0.20, 0.21, 0);
+  backGroup.rotation.z = -0.52;
+  const backWood = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.045, 0.48), woodMat);
+  backWood.position.set(-0.22, 0, 0);
+  const backPad = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.065, 0.45), cushionMat);
+  backPad.position.set(-0.21, 0.048, 0);
+  backPad.castShadow = true;
+  backGroup.add(backWood, backPad);
+  g.add(backGroup);
+
+  const pillow = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.34, 10), cushionMat);
+  pillow.rotation.x = Math.PI / 2;
+  pillow.position.set(-0.46, 0.43, 0);
+  g.add(pillow);
+
+  return g;
+}
+
 function buildSkyscraper(
   w: number,
   h: number,
   d: number,
-  colorHex: string,
-  isNight: boolean,
-  isGolden: boolean,
+  style: 'artdeco' | 'modern',
+  wallHex: string,
+  mood: LightingMood,
+  seed: number,
   disposables: Array<{ dispose: () => void }>
 ): THREE.Group {
   const g = new THREE.Group();
-  const bodyMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.72 });
-  const winLitMat = new THREE.MeshBasicMaterial({
-    color: isNight ? '#FFE39E' : isGolden ? '#FFD48F' : '#CDE4F2',
-  });
-  disposables.push(bodyMat, winLitMat);
+  const isNight = mood === 'night';
+  const isGolden = mood === 'golden';
 
-  const tower = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bodyMat);
-  tower.position.y = h / 2;
+  const winDarkHex = isNight ? '#1B253A' : isGolden ? '#4A5B73' : '#587490';
+  const winLitHex = isNight ? '#FFE099' : isGolden ? '#FFE2B5' : '#D9ECF7';
+  const cols = Math.max(3, Math.round(w * 2.4));
+  const rows = Math.max(8, Math.round(h * 1.8));
+
+  const facadeTex = makeSkyscraperFacadeTexture(style, wallHex, winDarkHex, winLitHex, isNight, cols, rows, seed);
+  const facadeMat = new THREE.MeshStandardMaterial({
+    map: facadeTex,
+    roughness: style === 'modern' ? 0.55 : 0.78,
+    metalness: style === 'modern' ? 0.14 : 0.04,
+  });
+  const roofMat = new THREE.MeshStandardMaterial({
+    color: isNight ? '#2B3447' : isGolden ? '#C5B8AC' : '#BFC8D2',
+    roughness: 0.85,
+  });
+  const trimMat = new THREE.MeshStandardMaterial({
+    color: wallHex,
+    roughness: 0.75,
+  });
+  disposables.push(facadeTex, facadeMat, roofMat, trimMat);
+
+  const sideMats = [facadeMat, facadeMat, roofMat, roofMat, facadeMat, facadeMat];
+  const mainH = style === 'artdeco' ? h * 0.76 : h;
+  const tower = new THREE.Mesh(new THREE.BoxGeometry(w, mainH, d), sideMats);
+  tower.position.y = mainH / 2;
   g.add(tower);
 
-  // Crisp rows of glowing skyline windows on the front-facing sides
-  const rows = Math.max(3, Math.floor(h / 0.52));
-  const cols = Math.max(2, Math.floor(w / 0.34));
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      if ((r * 7 + c * 13) % 3 === 0) continue; // natural lit/unlit pattern
-      const wx = -w / 2 + 0.18 + c * ((w - 0.36) / Math.max(1, cols - 1));
-      const wy = 0.35 + r * ((h - 0.55) / Math.max(1, rows - 1));
-      const paneF = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.20), winLitMat);
-      paneF.position.set(wx, wy, d / 2 + 0.01);
-      g.add(paneF);
-      const paneR = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.20), winLitMat);
-      paneR.rotation.y = Math.PI / 2;
-      paneR.position.set(w / 2 + 0.01, wy, -d / 2 + 0.18 + (c / Math.max(1, cols - 1)) * (d - 0.36));
-      g.add(paneR);
-    }
+  const parapet = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.14, d + 0.08), trimMat);
+  parapet.position.y = mainH + 0.05;
+  g.add(parapet);
+
+  if (style === 'artdeco') {
+    const tier1H = h * 0.15;
+    const tier1 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, tier1H, d * 0.72), sideMats);
+    tier1.position.y = mainH + tier1H / 2;
+    g.add(tier1);
+
+    const tier2H = h * 0.09;
+    const tier2 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.44, tier2H, d * 0.44), sideMats);
+    tier2.position.y = mainH + tier1H + tier2H / 2;
+    g.add(tier2);
+
+    const spireMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#8A9BB8' : '#7D8794',
+      roughness: 0.35,
+      metalness: 0.55,
+    });
+    disposables.push(spireMat);
+    const spireH = 1.15 + (seed % 3) * 0.45;
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.06, spireH, 6), spireMat);
+    spire.position.y = mainH + tier1H + tier2H + spireH / 2;
+    g.add(spire);
+  } else {
+    const mech = new THREE.Mesh(new THREE.BoxGeometry(w * 0.46, 0.38, d * 0.42), roofMat);
+    mech.position.set(0.06, mainH + 0.24, -0.05);
+    g.add(mech);
+    const hvac = new THREE.Mesh(new THREE.BoxGeometry(w * 0.22, 0.22, d * 0.22), trimMat);
+    hvac.position.set(-w * 0.24, mainH + 0.16, d * 0.18);
+    g.add(hvac);
   }
   return g;
 }
@@ -436,8 +586,8 @@ export function buildExterior(state: RoomState): BuiltExterior {
   const cars: AnimatedCar[] = [];
   const clouds: AnimatedCloud[] = [];
 
-  const marginBack = setting === 'penthouse' ? 1.55 : 3.15;
-  const marginFront = setting === 'penthouse' ? 1.65 : 2.45;
+  const marginBack = setting === 'penthouse' ? 0.32 : 3.15;
+  const marginFront = setting === 'penthouse' ? 2.25 : 2.45;
 
   const minX = -width / 2 - T - marginBack;
   const maxX = width / 2 + marginFront;
@@ -492,32 +642,32 @@ export function buildExterior(state: RoomState): BuiltExterior {
       night: ['#384050', '#2E3543', '#495264', '#29303D', '#1E232E'],
     },
   };
-  const [tBase, tDot, tLight, sideCol, underCol] = topPalette[setting][mood];
-  const topTex = makeSpeckledTexture(tBase, tDot, tLight, setting === 'street' ? 3 : 4);
-  const topMat = new THREE.MeshStandardMaterial({ map: topTex, roughness: setting === 'snow' ? 0.65 : rain ? 0.60 : 0.88 });
-  const sideMat = new THREE.MeshStandardMaterial({ color: sideCol, roughness: 0.85 });
-  const underMat = new THREE.MeshStandardMaterial({ color: underCol, roughness: 0.90 });
-  disposables.push(topTex, topMat, sideMat, underMat);
-
-  const grassH = 0.15;
-  const lawnMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(islandW, grassH, islandD),
-    [sideMat, sideMat, topMat, underMat, sideMat, sideMat]
-  );
-  lawnMesh.position.set(centerX, lawnY - grassH / 2, centerZ);
-  lawnMesh.receiveShadow = true;
-  lawnMesh.castShadow = true;
-  group.add(lawnMesh);
-
-  const soilH = setting === 'penthouse' ? 0.42 : 0.22;
-  const soilMesh = new THREE.Mesh(new THREE.BoxGeometry(islandW - 0.14, soilH, islandD - 0.14), underMat);
-  soilMesh.position.set(centerX, lawnY - grassH - soilH / 2, centerZ);
-  soilMesh.castShadow = true;
-  soilMesh.receiveShadow = true;
-  group.add(soilMesh);
-
-  // Soft studio drop shadow beneath the diorama island
   if (setting !== 'penthouse') {
+    const [tBase, tDot, tLight, sideCol, underCol] = topPalette[setting][mood];
+    const topTex = makeSpeckledTexture(tBase, tDot, tLight, setting === 'street' ? 3 : 4);
+    const topMat = new THREE.MeshStandardMaterial({ map: topTex, roughness: setting === 'snow' ? 0.65 : rain ? 0.60 : 0.88 });
+    const sideMat = new THREE.MeshStandardMaterial({ color: sideCol, roughness: 0.85 });
+    const underMat = new THREE.MeshStandardMaterial({ color: underCol, roughness: 0.90 });
+    disposables.push(topTex, topMat, sideMat, underMat);
+
+    const grassH = 0.15;
+    const lawnMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(islandW, grassH, islandD),
+      [sideMat, sideMat, topMat, underMat, sideMat, sideMat]
+    );
+    lawnMesh.position.set(centerX, lawnY - grassH / 2, centerZ);
+    lawnMesh.receiveShadow = true;
+    lawnMesh.castShadow = true;
+    group.add(lawnMesh);
+
+    const soilH = 0.22;
+    const soilMesh = new THREE.Mesh(new THREE.BoxGeometry(islandW - 0.14, soilH, islandD - 0.14), underMat);
+    soilMesh.position.set(centerX, lawnY - grassH - soilH / 2, centerZ);
+    soilMesh.castShadow = true;
+    soilMesh.receiveShadow = true;
+    group.add(soilMesh);
+
+    // Soft studio drop shadow beneath the diorama island
     const islandShadowMat = new THREE.MeshBasicMaterial({
       map: getContactShadowTexture(),
       transparent: true,
@@ -812,10 +962,10 @@ export function buildExterior(state: RoomState): BuiltExterior {
     }
 
     // Neighboring brick/plaster city buildings tucked behind the back walls for urban depth!
-    const bgBldg1 = buildSkyscraper(2.1, 3.6, 1.9, mood === 'night' ? '#323A4A' : '#C98A6B', mood === 'night', mood === 'golden', disposables);
+    const bgBldg1 = buildSkyscraper(2.1, 3.6, 1.9, 'modern', mood === 'night' ? '#323A4A' : '#C98A6B', mood, 11, disposables);
     bgBldg1.position.set(-width / 2 - T - 1.65, lawnY, -depth / 2 - T - 1.55);
     group.add(bgBldg1);
-    const bgBldg2 = buildSkyscraper(1.8, 3.1, 1.6, mood === 'night' ? '#2A3446' : '#7B9AA6', mood === 'night', mood === 'golden', disposables);
+    const bgBldg2 = buildSkyscraper(1.8, 3.1, 1.6, 'modern', mood === 'night' ? '#2A3446' : '#7B9AA6', mood, 17, disposables);
     bgBldg2.position.set(width / 2 - 0.65, lawnY, -depth / 2 - T - 1.65);
     group.add(bgBldg2);
 
@@ -955,97 +1105,234 @@ export function buildExterior(state: RoomState): BuiltExterior {
   }
 
   // ============================================================================
-  // SETTING 5: SKYSCRAPER PENTHOUSE (Rooftop Terrace, Glass Railings, City Skyline & Clouds!)
+  // SETTING 5: LUXURY SKYSCRAPER PENTHOUSE (Manhattan Tower + Sun-Deck Balcony + Dense Skyline)
   // ============================================================================
   if (setting === 'penthouse') {
+    const isNight = mood === 'night';
+    const isGolden = mood === 'golden';
+    const concreteHex = isNight ? '#576072' : isGolden ? '#DDD4C8' : '#E2DED6';
+    const deckHex = isNight ? '#444C5C' : isGolden ? '#CFC3B4' : '#CFCBC3';
+    const deckDotHex = isNight ? '#363D4B' : isGolden ? '#BEB1A1' : '#BDB9B0';
+    const deckLightHex = isNight ? '#535C6E' : isGolden ? '#DFD4C6' : '#DDD9D1';
+
+    const concreteMat = new THREE.MeshStandardMaterial({ color: concreteHex, roughness: 0.72 });
+    const deckTex = makeSpeckledTexture(deckHex, deckDotHex, deckLightHex, 3);
+    const deckMat = new THREE.MeshStandardMaterial({ map: deckTex, roughness: 0.80 });
+    const darkSteelMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#1E242E' : '#2C333E',
+      roughness: 0.38,
+      metalness: 0.45,
+    });
     const glassRailMat = new THREE.MeshStandardMaterial({
-      color: mood === 'night' ? '#6D9BC3' : '#C8E6F5',
-      roughness: 0.1,
-      metalness: 0.15,
+      color: isNight ? '#7FA6CC' : isGolden ? '#C8DCEB' : '#B7D9ED',
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.38,
+      roughness: 0.10,
+      metalness: 0.25,
       depthWrite: false,
     });
-    const metalRailMat = new THREE.MeshStandardMaterial({ color: '#39404A', roughness: 0.35, metalness: 0.6 });
-    const planterMat = new THREE.MeshStandardMaterial({ color: mood === 'night' ? '#3B424E' : '#D2CCC2', roughness: 0.78 });
-    const hedgeMat = new THREE.MeshStandardMaterial({ color: mood === 'night' ? '#254C42' : '#589458', roughness: 0.82 });
-    disposables.push(glassRailMat, metalRailMat, planterMat, hedgeMat);
+    const loungerWoodMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#6E523A' : '#A9784E',
+      roughness: 0.75,
+    });
+    const cushionMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#B8B0A4' : '#F4EEE4',
+      roughness: 0.88,
+    });
+    const planterMat = new THREE.MeshStandardMaterial({ color: isNight ? '#38404E' : '#CFC9BF', roughness: 0.78 });
+    const hedgeMat = new THREE.MeshStandardMaterial({ color: isNight ? '#244C40' : '#538E55', roughness: 0.82 });
+    disposables.push(concreteMat, deckTex, deckMat, darkSteelMat, glassRailMat, loungerWoodMat, cushionMat, planterMat, hedgeMat);
 
-    // Sleek rooftop glass balustrade along the front-right (+X) & front-south (+Z) penthouse terrace edges
-    const railH = 0.52;
-    const railFront = new THREE.Mesh(new THREE.BoxGeometry(islandW - 0.18, railH, 0.04), glassRailMat);
-    railFront.position.set(centerX, lawnY + railH / 2, maxZ - 0.08);
-    group.add(railFront);
-    const capFront = new THREE.Mesh(new THREE.BoxGeometry(islandW - 0.16, 0.04, 0.07), metalRailMat);
-    capFront.position.set(centerX, lawnY + railH + 0.02, maxZ - 0.08);
-    group.add(capFront);
+    // 1. PENTHOUSE DECK + SUN-DECK BALCONY TERRACE (+X side deck + subtle +Z ledge)
+    const deckH = 0.22;
+    const deckY = -0.02;
+    const terraceMinX = -width / 2 - T - 0.10;
+    const terraceMaxX = width / 2 + 2.35;
+    const terraceMinZ = -depth / 2 - T - 0.10;
+    const terraceMaxZ = depth / 2 + 0.55;
+    const terraceW = terraceMaxX - terraceMinX;
+    const terraceD = terraceMaxZ - terraceMinZ;
+    const terraceCX = (terraceMinX + terraceMaxX) / 2;
+    const terraceCZ = (terraceMinZ + terraceMaxZ) / 2;
 
-    const railRight = new THREE.Mesh(new THREE.BoxGeometry(0.04, railH, islandD - 0.18), glassRailMat);
-    railRight.position.set(maxX - 0.08, lawnY + railH / 2, centerZ);
-    group.add(railRight);
-    const capRight = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.04, islandD - 0.16), metalRailMat);
-    capRight.position.set(maxX - 0.08, lawnY + railH + 0.02, centerZ);
-    group.add(capRight);
+    const terraceSlab = new THREE.Mesh(
+      new THREE.BoxGeometry(terraceW, deckH, terraceD),
+      [concreteMat, concreteMat, deckMat, concreteMat, concreteMat, concreteMat]
+    );
+    terraceSlab.position.set(terraceCX, deckY - deckH / 2, terraceCZ);
+    terraceSlab.receiveShadow = true;
+    terraceSlab.castShadow = true;
+    group.add(terraceSlab);
 
-    // Modern terrace concrete planter boxes + warm rooftop bollard lights
+    const fascia = new THREE.Mesh(new THREE.BoxGeometry(terraceW + 0.14, 0.26, terraceD + 0.14), concreteMat);
+    fascia.position.set(terraceCX, deckY - deckH - 0.11, terraceCZ);
+    fascia.receiveShadow = true;
+    group.add(fascia);
+
+    // 2. OUR OWN MULTI-STORY GLASS SKYSCRAPER TOWER SHAFT DESCENDING BELOW!
+    const shaftH = 14.0;
+    const shaftW = terraceW - 0.12;
+    const shaftD = terraceD - 0.12;
+    const curtainTex = makeSkyscraperFacadeTexture(
+      'curtain',
+      concreteHex,
+      isNight ? '#1C2A3E' : isGolden ? '#3F566E' : '#4E7292',
+      isNight ? '#FFCF82' : isGolden ? '#FFD495' : '#A9CCE3',
+      isNight || isGolden,
+      Math.max(5, Math.round(shaftW * 1.1)),
+      6,
+      7
+    );
+    const curtainMat = new THREE.MeshStandardMaterial({
+      map: curtainTex,
+      roughness: 0.26,
+      metalness: 0.28,
+    });
+    disposables.push(curtainTex, curtainMat);
+
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(shaftW, shaftH, shaftD), curtainMat);
+    shaft.position.set(terraceCX, deckY - deckH - 0.22 - shaftH / 2, terraceCZ);
+    group.add(shaft);
+
+    for (let fl = 1; fl <= 5; fl++) {
+      const slabY = deckY - deckH - 0.22 - fl * 2.35;
+      const ledge = new THREE.Mesh(new THREE.BoxGeometry(shaftW + 0.18, 0.22, shaftD + 0.18), concreteMat);
+      ledge.position.set(terraceCX, slabY, terraceCZ);
+      group.add(ledge);
+    }
+
+    // 3. SLEEK GLASS BALUSTRADES + DARK STEEL POSTS AROUND BALCONY
+    const railH = 0.62;
+    const addGlassRailing = (x1: number, z1: number, x2: number, z2: number) => {
+      const dx = x2 - x1;
+      const dz = z2 - z1;
+      const len = Math.hypot(dx, dz);
+      const midX = (x1 + x2) / 2;
+      const midZ = (z1 + z2) / 2;
+      const angle = Math.atan2(dx, dz);
+
+      const pane = new THREE.Mesh(new THREE.BoxGeometry(0.035, railH, len), glassRailMat);
+      pane.position.set(midX, deckY + railH / 2, midZ);
+      pane.rotation.y = angle;
+      group.add(pane);
+
+      const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.045, len + 0.04), darkSteelMat);
+      topRail.position.set(midX, deckY + railH + 0.02, midZ);
+      topRail.rotation.y = angle;
+      group.add(topRail);
+
+      const postCount = Math.max(2, Math.round(len / 1.15) + 1);
+      for (let i = 0; i < postCount; i++) {
+        const f = i / (postCount - 1);
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.055, railH + 0.03, 0.055), darkSteelMat);
+        post.position.set(x1 + dx * f, deckY + railH / 2, z1 + dz * f);
+        group.add(post);
+      }
+    };
+
+    addGlassRailing(terraceMinX + 0.08, terraceMaxZ - 0.08, terraceMaxX - 0.08, terraceMaxZ - 0.08);
+    addGlassRailing(terraceMaxX - 0.08, terraceMinZ + 0.08, terraceMaxX - 0.08, terraceMaxZ - 0.08);
+    addGlassRailing(width / 2 + 0.05, terraceMinZ + 0.08, terraceMaxX - 0.08, terraceMinZ + 0.08);
+
+    // 4. TWO OUTDOOR SUN LOUNGERS + TERRACE PLANTERS ON THE RIGHT BALCONY!
+    const deckCenterX = width / 2 + 1.18;
+    const lounger1 = buildSunLounger(loungerWoodMat, cushionMat);
+    lounger1.position.set(deckCenterX, deckY, -0.45);
+    lounger1.rotation.y = Math.PI / 2;
+    group.add(lounger1);
+
+    const lounger2 = buildSunLounger(loungerWoodMat, cushionMat);
+    lounger2.position.set(deckCenterX, deckY, 1.05);
+    lounger2.rotation.y = Math.PI / 2;
+    group.add(lounger2);
+
     for (const [px, pz, pw, pd] of [
-      [-width / 2 + 0.85, maxZ - 0.42, 1.35, 0.36],
-      [maxX - 0.42, -depth / 2 + 0.95, 0.36, 1.35],
+      [deckCenterX, terraceMinZ + 0.42, 1.35, 0.36],
+      [-width / 2 + 0.85, terraceMaxZ - 0.32, 1.25, 0.28],
     ] as [number, number, number, number][]) {
-      const box = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.30, pd), planterMat);
-      box.position.set(px, lawnY + 0.15, pz);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.28, pd), planterMat);
+      box.position.set(px, deckY + 0.14, pz);
       group.add(box);
       const hedge = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.10, 0.28, pd - 0.10), hedgeMat);
-      hedge.position.set(px, lawnY + 0.36, pz);
+      hedge.position.set(px, deckY + 0.35, pz);
       group.add(hedge);
     }
-    group.add(buildGardenLantern(maxX - 0.45, lawnY, maxZ - 0.45, lanternsLit, postMat, disposables));
-    group.add(buildGardenLantern(-width / 2 - 0.55, lawnY, maxZ - 0.45, lanternsLit, postMat, disposables));
+    group.add(buildGardenLantern(terraceMaxX - 0.36, deckY, terraceMaxZ - 0.36, lanternsLit, postMat, disposables));
+    group.add(buildGardenLantern(terraceMaxX - 0.36, deckY, terraceMinZ + 0.36, lanternsLit, postMat, disposables));
 
-    // Distant illuminated skyscraper skyline rising from below behind the back walls!
-    const towerPalette =
-      mood === 'night'
-        ? ['#242D42', '#2E3952', '#1F273B', '#35425E']
-        : mood === 'golden'
-        ? ['#8B889E', '#A08F96', '#79819B', '#968792']
-        : ['#94AAC0', '#A4B8CB', '#849BB3', '#B0C2D4'];
+    // 5. DENSE MANHATTAN ART-DECO & MODERN SKYSCRAPER SKYLINE ALL AROUND!
+    const towerPalette = isNight
+      ? ['#263147', '#313E59', '#1F283B', '#3A4866', '#2A354D']
+      : isGolden
+      ? ['#D8CEBF', '#C9BBAE', '#B9B5BC', '#E0D4C2', '#C2BAC0']
+      : ['#D4D9DF', '#C4CDD6', '#DFDDD6', '#B8C4D0', '#CFD4D9'];
 
-    const skylineSpecs: [number, number, number, number, number][] = [
-      [-width / 2 - 3.6, -depth / 2 - 2.6, 1.6, 6.2, 1.5],
-      [-width / 2 - 1.5, -depth / 2 - 3.8, 1.8, 7.6, 1.6],
-      [0.8, -depth / 2 - 3.6, 1.7, 6.8, 1.5],
-      [width / 2 + 1.8, -depth / 2 - 2.8, 1.5, 5.9, 1.5],
-      [-width / 2 - 3.8, -0.2, 1.5, 5.4, 1.6],
-      [-width / 2 - 3.4, depth / 2 - 0.6, 1.4, 4.8, 1.4],
+    const skylineSpecs: Array<[number, number, number, number, number, 'artdeco' | 'modern', number]> = [
+      // Dramatic tall Hero Art-Deco Towers behind the penthouse (stepped crowns & spires visible right above roofline!)
+      [width / 2 + 3.6, -depth / 2 - 4.4, 2.4, 11.4, 2.2, 'artdeco', -8.2],
+      [-width / 2 - 4.8, -depth / 2 - 3.6, 2.2, 11.0, 2.1, 'artdeco', -8.4],
+      [-0.6, -depth / 2 - 5.2, 2.5, 10.6, 2.2, 'artdeco', -8.0],
+      // Dense mid-rise row directly behind North (-Z) wall
+      [-width / 2 - 2.0, -depth / 2 - 4.8, 2.1, 9.8, 2.0, 'modern', -8.2],
+      [width / 2 - 0.2, -depth / 2 - 4.4, 2.0, 9.6, 1.9, 'modern', -8.3],
+      [width / 2 + 6.2, -depth / 2 - 3.2, 2.1, 9.8, 2.0, 'modern', -8.5],
+      // Lower neighboring rooftops on the right (+X) so our sun-deck & BOTH loungers stay 100% unobstructed!
+      [width / 2 + 6.2, 0.2, 2.2, 7.6, 2.1, 'modern', -8.8],
+      [width / 2 + 6.6, depth / 2 + 2.4, 2.1, 6.4, 2.0, 'artdeco', -9.2],
+      // Dense West (-X) skyline flanking the left side of the penthouse
+      [-width / 2 - 4.4, -0.8, 2.2, 9.8, 2.2, 'artdeco', -8.4],
+      [-width / 2 - 4.8, 2.0, 2.0, 8.2, 2.0, 'modern', -8.6],
+      [-width / 2 - 7.2, -depth / 2 - 1.2, 2.3, 11.6, 2.1, 'modern', -8.4],
+      [-width / 2 - 7.4, 1.8, 2.1, 9.6, 2.0, 'artdeco', -8.5],
+      [-width / 2 - 4.2, depth / 2 + 3.6, 2.2, 6.4, 2.1, 'modern', -9.2],
+      // Distant background skyline peaks
+      [-width / 2 - 4.0, -depth / 2 - 7.6, 2.5, 13.4, 2.3, 'modern', -8.5],
+      [0.8, -depth / 2 - 8.2, 2.4, 12.8, 2.2, 'modern', -8.5],
+      [width / 2 + 4.8, -depth / 2 - 7.2, 2.4, 13.6, 2.2, 'artdeco', -8.5],
+      // Lower-elevation foreground city rooftops peeking below our balcony
+      [-width / 2 - 1.2, depth / 2 + 5.0, 2.2, 5.2, 2.1, 'modern', -9.6],
+      [width / 2 + 4.8, depth / 2 + 4.6, 2.3, 5.6, 2.1, 'modern', -9.6],
+      [1.8, depth / 2 + 5.6, 2.0, 4.8, 2.0, 'modern', -9.6],
     ];
-    skylineSpecs.forEach(([tx, tz, tw, th, td], idx) => {
-      const bldg = buildSkyscraper(tw, th, td, towerPalette[idx % towerPalette.length], mood === 'night', mood === 'golden', disposables);
-      bldg.position.set(tx, lawnY - 3.8, tz);
+
+    skylineSpecs.forEach(([tx, tz, tw, th, td, style, yOff], idx) => {
+      const bldg = buildSkyscraper(
+        tw,
+        th,
+        td,
+        style,
+        towerPalette[idx % towerPalette.length],
+        mood,
+        idx + 1,
+        disposables
+      );
+      bldg.position.set(tx, deckY + yOff, tz);
       group.add(bldg);
     });
 
-    // Soft puffy 3D clouds drifting lazily past the penthouse!
+    // 6. SOFT ATMOSPHERIC HAZE & PUFFY 3D CLOUDS DRIFTING BETWEEN THE TOWERS!
     const cloudMat = new THREE.MeshBasicMaterial({
-      color: mood === 'night' ? '#3B4869' : mood === 'golden' ? '#FFE1BF' : '#FFFFFF',
+      color: isNight ? '#33405E' : isGolden ? '#FFE6C9' : '#FFFFFF',
       transparent: true,
-      opacity: mood === 'night' ? 0.55 : 0.85,
+      opacity: isNight ? 0.42 : 0.72,
     });
     disposables.push(cloudMat);
     const cloudSpecs: [number, number, number, number][] = [
-      [-width / 2 - 2.6, lawnY - 0.65, -depth / 2 - 1.8, 0.22],
-      [width / 2 + 2.2, lawnY - 0.95, -depth / 2 - 1.4, 0.16],
-      [-width / 2 - 2.8, lawnY - 1.15, depth / 2 + 0.8, 0.19],
+      [-width / 2 - 3.0, deckY + 2.6, -depth / 2 - 6.0, 0.18],
+      [width / 2 + 1.8, deckY + 1.9, -depth / 2 - 5.8, 0.14],
+      [-width / 2 - 5.5, deckY + 0.6, 0.6, 0.16],
+      [width / 2 + 4.5, deckY - 1.2, 2.2, 0.15],
     ];
     cloudSpecs.forEach(([cx, cy, cz, spd], idx) => {
       const cg = new THREE.Group();
-      for (const [ox, oy, oz, r] of [[0, 0, 0, 0.45], [-0.40, -0.06, 0.08, 0.34], [0.42, -0.08, -0.05, 0.35]] as [number, number, number, number][]) {
+      for (const [ox, oy, oz, r] of [[0, 0, 0, 0.72], [-0.62, -0.08, 0.10, 0.52], [0.65, -0.10, -0.08, 0.55]] as [number, number, number, number][]) {
         const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), cloudMat);
         puff.position.set(ox, oy, oz);
         cg.add(puff);
       }
       cg.position.set(cx, cy, cz);
       group.add(cg);
-      clouds.push({ group: cg, minX: minX - 3.5, maxX: maxX + 3.5, speed: spd, baseY: cy, phase: idx * 2.1 });
+      clouds.push({ group: cg, minX: -width / 2 - 8.5, maxX: width / 2 + 8.5, speed: spd, baseY: cy, phase: idx * 2.1 });
     });
   }
 

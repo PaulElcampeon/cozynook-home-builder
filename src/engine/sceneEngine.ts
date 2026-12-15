@@ -687,8 +687,9 @@ export class SceneEngine {
       }
       this.builtExterior = buildExterior(state);
       this.scene.add(this.builtExterior.group);
-      // Keep studio backdrop hidden/deeper in Penthouse mode so distant skyscrapers rise cleanly!
-      this.backdropPlane.position.y = setting === 'penthouse' ? -FLOOR_SLAB_HEIGHT - 4.2 : -FLOOR_SLAB_HEIGHT - 0.44;
+      // Hide studio grid backdrop in Penthouse mode so the skyscraper tower & Manhattan skyline fill the view!
+      this.backdropPlane.visible = setting !== 'penthouse';
+      this.backdropPlane.position.y = -FLOOR_SLAB_HEIGHT - 0.44;
       // Smoothly re-frame camera when user resizes room dimensions!
       if (prevSize && prevSize !== nextSize && !this.closeUpMode && !this.welcomeIdleMode) {
         this.targetZoom = this.getDefaultZoom(state);
