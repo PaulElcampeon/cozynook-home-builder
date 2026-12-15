@@ -4,6 +4,8 @@ A free, relaxing, browser-based **isometric 3D home design & furnishing game** b
 
 - **Play Live:** https://cozynook.paulthedev007.workers.dev
 - **Repository:** https://github.com/PaulElcampeon/cozynook-home-builder
+- **Local HTML Handbook:** [`docs/handbook.html`](./docs/handbook.html)
+- **Notion Project Hub:** [CozyNook — Project Hub](https://app.notion.com/p/CozyNook-Project-Hub-437ef2cd3a2f810c8758d61d2b7975e0)
 
 ---
 

@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CozyNook — Engineering &amp; Project Handbook</title>
+  <style>
+    :root {
+      --bg: #f8f4ec;
+      --bg-card: #ffffff;
+      --bg-soft: #f1e9dc;
+      --sidebar: #efe7d9;
+      --line: #e2d6c3;
+      --text: #33271e;
+      --muted: #6e5b4b;
+      --teal: #3f8e88;
+      --teal-dark: #2f6f6a;
+      --teal-soft: #e2f2f0;
+      --terra: #d97d54;
+      --amber: #e2a23b;
+      --green: #3c8c5b;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.65 var(--sans);
+      display: grid;
+      grid-template-columns: 270px 1fr;
+      min-height: 100vh;
+    }
+    aside {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: var(--sidebar);
+      border-right: 1px solid var(--line);
+      padding: 22px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .brand {
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand .eyebrow {
+      font: 800 10px var(--sans);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--terra);
+    }
+    .brand h1 {
+      margin: 4px 0 2px;
+      font-size: 21px;
+      line-height: 1.2;
+      color: var(--teal-dark);
+    }
+    .brand small { color: var(--muted); font-size: 12px; }
+    #search {
+      width: 100%;
+      padding: 8px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--bg-card);
+      color: var(--text);
+      font: 13px var(--sans);
+      outline: none;
+    }
+    #search:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(63,142,136,0.14); }
+    nav { display: flex; flex-direction: column; gap: 4px; }
+    nav a {
+      text-decoration: none;
+      color: var(--muted);
+      font: 600 13.5px var(--sans);
+      padding: 7px 10px;
+      border-radius: 8px;
+      transition: background 0.15s, color 0.15s;
+    }
+    nav a:hover, nav a.active {
+      background: var(--bg-card);
+      color: var(--text);
+    }
+    nav a.active {
+      border-left: 3px solid var(--teal);
+      color: var(--teal-dark);
+    }
+    .sidebar-links {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12.5px;
+    }
+    .sidebar-links a {
+      color: var(--teal-dark);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .sidebar-links a:hover { text-decoration: underline; }
+    main {
+      padding: 36px 48px 80px;
+      max-width: 1120px;
+      width: 100%;
+    }
+    .hero {
+      background: var(--bg-card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 28px 30px;
+      margin-bottom: 28px;
+      box-shadow: 0 8px 24px rgba(51, 39, 30, 0.05);
+    }
+    .hero-top {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 24px;
+      align-items: center;
+    }
+    .hero img {
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      display: block;
+    }
+    .eyebrow-pill {
+      display: inline-block;
+      background: var(--teal-soft);
+      color: var(--teal-dark);
+      font-weight: 700;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    h2 {
+      margin: 0 0 12px;
+      font-size: 24px;
+      color: var(--text);
+      padding-top: 8px;
+    }
+    h3 {
+      margin: 18px 0 8px;
+      font-size: 16.5px;
+      color: var(--teal-dark);
+    }
+    section {
+      background: var(--bg-card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 26px 28px;
+      margin-bottom: 24px;
+      box-shadow: 0 4px 16px rgba(51, 39, 30, 0.035);
+    }
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .stat {
+      background: var(--bg-soft);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .stat span { color: var(--teal-dark); }
+    .quote {
+      background: #fdf9f2;
+      border-left: 4px solid var(--terra);
+      padding: 12px 16px;
+      border-radius: 0 10px 10px 0;
+      color: var(--muted);
+      margin: 14px 0;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+      margin-top: 12px;
+    }
+    .card {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .card h4 { margin: 0 0 6px; font-size: 15px; color: var(--text); }
+    .card p { margin: 0; font-size: 13.5px; color: var(--muted); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 13.5px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    th {
+      background: var(--bg-soft);
+      font-weight: 700;
+      color: var(--text);
+    }
+    code {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      background: var(--bg-soft);
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: var(--teal-dark);
+    }
+    pre {
+      background: #282019;
+      color: #f6efe4;
+      padding: 14px 16px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font: 13px/1.55 var(--mono);
+    }
+    pre code { background: none; color: inherit; padding: 0; }
+    .thumb-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .thumb-card {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 8px 8px;
+      text-align: center;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .thumb-card img {
+      width: 68px;
+      height: 68px;
+      object-fit: contain;
+      display: block;
+      margin: 0 auto 6px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .b-done { background: #dff4e7; color: var(--green); }
+    .b-next { background: #fef1dc; color: #9c6712; }
+    .b-v2 { background: var(--teal-soft); color: var(--teal-dark); }
+    ul { padding-left: 20px; margin: 8px 0; }
+    li { margin-bottom: 6px; }
+    .hidden { display: none !important; }
+    @media (max-width: 900px) {
+      body { grid-template-columns: 1fr; }
+      aside { position: relative; height: auto; border-right: none; border-bottom: 1px solid var(--line); }
+      main { padding: 20px 18px 60px; }
+      .hero-top { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">
+      <div class="eyebrow">Project Handbook</div>
+      <h1>CozyNook 🛋️✨</h1>
+      <small>Isometric 3D Home Design Game<br/>Updated 15 Dec 2026</small>
+    </div>
+    <input id="search" type="search" placeholder="Filter sections, items, bugs..." />
+    <nav id="nav">
+      <a href="#overview" class="active">Overview &amp; Story</a>
+      <a href="#architecture">Architecture &amp; Stack</a>
+      <a href="#catalog">50-Item Free Catalog</a>
+      <a href="#pets">Living Pets &amp; Cat AI</a>
+      <a href="#buyers">Flip &amp; Sell &amp; Controls</a>
+      <a href="#buildlog">Build Log &amp; Bug Fixes</a>
+      <a href="#quality">Quality Upgrades &amp; Roadmap</a>
+      <a href="#dev">Dev, Blender &amp; Deploy</a>
+    </nav>
+    <div class="sidebar-links">
+      <a href="https://cozynook.paulthedev007.workers.dev" target="_blank" rel="noopener">Play Live (Cloudflare) ↗</a>
+      <a href="https://github.com/PaulElcampeon/cozynook-home-builder" target="_blank" rel="noopener">GitHub Repository ↗</a>
+      <a href="https://app.notion.com/p/CozyNook-Project-Hub-437ef2cd3a2f810c8758d61d2b7975e0" target="_blank" rel="noopener">Notion Project Hub ↗</a>
+    </div>
+  </aside>
+
+  <main>
+    <div class="hero" data-searchable>
+      <div class="hero-top">
+        <div>
+          <div class="eyebrow-pill">Live in Production · Commit 8a8a918</div>
+          <h2 style="padding-top:0; font-size:28px;">CozyNook Engineering &amp; Design Handbook</h2>
+          <p style="margin:0; color:var(--muted);">
+            A free, relaxing, browser-based <strong>isometric 3D home design &amp; furnishing game</strong> built with Three.js, React 19, TypeScript, and a bespoke Blender 5.x low-poly 3D asset library — playable on desktop, tablet, and mobile.
+          </p>
+          <div class="stats">
+            <div class="stat"><span>50</span> Free Items</div>
+            <div class="stat"><span>45</span> Blender GLBs</div>
+            <div class="stat"><span>5</span> Flip &amp; Sell Buyers</div>
+            <div class="stat"><span>2D A*</span> Cat Pathfinding</div>
+            <div class="stat"><span>Full RGB</span> Color Pickers</div>
+          </div>
+        </div>
+        <img src="../public/og-preview.png" alt="CozyNook isometric 3D living room preview" />
+      </div>
+    </div>
+
+    <section id="overview" data-searchable>
+      <h2>Overview &amp; Origin Story</h2>
+      <div class="quote">
+        <strong>Why we built CozyNook:</strong> Created because my wife loves designing houses and playing slower-paced, cozy creative games with zero stress, zero timers, and zero paywalls.
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h4>🎨 Design Mode (Free Sandbox)</h4>
+          <p>Start from 5 live-preview starter rooms (<em>Cozy Living Room</em>, <em>Dream Bedroom</em>, <em>Sunny Kitchen</em>, <em>Cozy Night Studio</em>, or <em>Blank Canvas</em>). Resize rooms live (4–10m), paint walls/floors/trim with curated swatches or custom RGB pickers, and furnish freely.</p>
+        </div>
+        <div class="card">
+          <h4>🏡 Flip &amp; Sell Mode (Buyer Challenges)</h4>
+          <p>Renovate 5 messy fixer-uppers tailored to charming prospective buyers. Tappable wishes jump straight to the right tab or stray clutter; Room &amp; Paint docks on the right so the buyer's live wishlist stays visible on the left.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture" data-searchable>
+      <h2>Architecture &amp; Codebase Map</h2>
+      <p>CozyNook uses a strict separation between the <strong>event-sourced RoomOp state store</strong>, the <strong>Three.js orthographic isometric renderer</strong>, and the <strong>React HUD</strong> — making Undo/Redo, URL sharing, and future 2-player co-op straightforward.</p>
+      <table>
+        <thead>
+          <tr><th>Module</th><th>Responsibility</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>assets-src/generate_assets.py</code></td><td>Headless Blender 5.3.1 procedural pipeline exporting 45 lightweight Y-up GLBs + 50 transparent Cycles CPU isometric PNG thumbnails.</td></tr>
+          <tr><td><code>src/engine/sceneEngine.ts</code></td><td>Three.js orthographic camera, desktop + multi-touch pointer controller, surface stacking, semantic material recoloring, Day/Golden/Night lighting, fireplace/candle flicker, goldfish &amp; Cozy Cat AI, and <code>window.__COZYNOOK__</code> QA hooks.</td></tr>
+          <tr><td><code>src/engine/roomBuilder.ts</code></td><td>Cutaway 2-wall isometric room with raised floor platform, baseboards, procedural floor/wall textures, and real 3D rectangular cutouts for 5 windows &amp; doors (with sky/sunset/night panes, clickable blinds, swinging doors &amp; floor sunbeams).</td></tr>
+          <tr><td><code>src/engine/catPathfinder.ts</code></td><td>2D A* obstacle grid (0.24m cells), rotated-OBB furniture collision avoidance, string-pulling path smoothing, 13-point perimeter takeoff/landing selector, and <code>isJumpArcClear()</code> validation.</td></tr>
+          <tr><td><code>src/engine/gizmoManager.ts</code></td><td>Mint-green selection box, floating curved 3D rotate crown, soft teal hover outline, and glowing mint tabletop snap highlight plane.</td></tr>
+          <tr><td><code>src/engine/textures.ts</code></td><td>Procedural 512×512 canvas PBR textures for 7 floors (with custom RGB tinting) and 5 wall patterns + studio backdrop grid.</td></tr>
+          <tr><td><code>src/store/roomStore.ts</code></td><td>Event-sourced <code>RoomOp</code> command store powering Undo/Redo, autosave, multi-slot <code>localStorage</code> saves, <code>#room=</code> base64 share links, and future WebSocket co-op sync.</td></tr>
+          <tr><td><code>src/audio/cozyAudio.ts</code></td><td>Zero-dependency Web Audio synthesizer (wood pops, chimes, switches, shutter clicks, synthesized cat meow &amp; purr, optional ambient chord loop).</td></tr>
+          <tr><td><code>src/ui/*.tsx</code></td><td>Responsive HUD: <code>WelcomeOverlay</code>, <code>TopBar</code>, <code>CatalogTray</code>, <code>RoomDrawer</code>, <code>ItemInspector</code>, <code>FloatingItemBar</code>, <code>BuyerHud</code>, <code>SaleModal</code>, <code>AboutModal</code>, <code>SaveShareModal</code>, <code>PhotoModeOverlay</code>.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="catalog" data-searchable>
+      <h2>50-Item Free Catalog Gallery</h2>
+      <p>Every item is 100% free, interchangeable, and rendered with its own transparent Cycles isometric thumbnail from <code>public/thumbs/</code>. Every furniture piece exposes semantic material slots (<code>fabric_main</code>, <code>wood_main</code>, <code>cat_fur</code>, etc.) recolorable via presets or custom RGB pickers.</p>
+      <div class="thumb-grid" id="thumbGrid"></div>
+    </section>
+
+    <section id="pets" data-searchable>
+      <h2>Living Pets &amp; 2D A* Cat AI</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h4>🐱 Dual-Pose Articulated Cozy Cat</h4>
+          <ul>
+            <li><strong>Two linked models in <code>cozy_cat.glb</code>:</strong> <code>CatSleepModel</code> (curled donut ball with closed eyes &amp; wrapped tail) and <code>CatActiveModel</code> (articulated torso, head, ears, 4 legs, and tail) sharing <code>cat_fur</code> &amp; <code>cat_accent</code>.</li>
+            <li><strong>Calm 10-Minute Nap Cycle:</strong> Sleeps peacefully with floating <code>z</code> bubbles for 600s before waking naturally — or wakes immediately when poked with a synthesized meow and floating pink hearts.</li>
+            <li><strong>Jump-Down → Walk → Jump-Up:</strong> Never teleports or jumps through furniture. Always hops down to a clear perimeter floor spot, trots via 2D A* smoothed path around obstacles, and crouches to leap onto reachable perches only when <code>isJumpArcClear()</code> passes.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>🐟 Swimming Goldfish &amp; Critical 3D Math Note</h4>
+          <ul>
+            <li><strong>Goldfish Bowl:</strong> Smoothly orbits inside the glass bowl with gentle vertical bobbing and animated tail swish (<code>FishBody</code> / <code>FishTail</code> pivot).</li>
+            <li><strong>Three.js Y-Rotation Convention:</strong> Local <code>(lx, 0, lz)</code> rotated by <code>+θ</code> around <code>+Y</code> maps to World as:<br/>
+            <code>wx = ox + lx*cos(θ) + lz*sin(θ)</code><br/>
+            <code>wz = oz - lx*sin(θ) + lz*cos(θ)</code><br/>
+            Keeping this sign consistent across <code>sceneEngine.ts</code>, <code>catPathfinder.ts</code>, and <code>gizmoManager.ts</code> ensures rotated sofas/beds always place the cat cleanly on the open front cushion.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="buyers" data-searchable>
+      <h2>Flip &amp; Sell Buyers &amp; Controls</h2>
+      <h3>5 Prospective Buyer Profiles</h3>
+      <table>
+        <thead>
+          <tr><th>Buyer</th><th>Theme &amp; Fixer-Upper Goal</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Maya &amp; Mochi</strong></td><td>Warm sunlit living room with tidy floor, warm wood flooring, cozy sofa + rug, 2+ plants, glowing fairy lights, open blinds, and a Cozy Cat for Mochi.</td></tr>
+          <tr><td><strong>Chef Leo</strong></td><td>Bright culinary kitchen with island, stove, retro fridge, sink, counters, and dining area.</td></tr>
+          <tr><td><strong>Sam</strong></td><td>Cozy late-night studio with night lighting mood, glowing fairy lights, study desk, laptop, and comfy seating.</td></tr>
+          <tr><td><strong>Clara</strong></td><td>Serene bedroom sanctuary with cozy bed, nightstand, wardrobe, warm lighting, and soft rug.</td></tr>
+          <tr><td><strong>Grandpa Arthur</strong></td><td>Classic fireside reading nook with glowing hearth fireplace, bookcase, cozy armchair, and warm tones.</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Desktop &amp; Mobile Controls</h3>
+      <table>
+        <thead>
+          <tr><th>Action</th><th>Desktop (Mouse / Keyboard)</th><th>Mobile / Tablet (Touch)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Select / Drag item</td><td>Left-click &amp; drag</td><td>1-finger tap &amp; drag</td></tr>
+          <tr><td>Orbit camera</td><td>Left-drag empty space</td><td>1-finger drag empty space</td></tr>
+          <tr><td>Zoom</td><td>Mouse wheel</td><td>2-finger pinch</td></tr>
+          <tr><td>Pan</td><td>Right-drag or Shift+drag</td><td>2-finger drag</td></tr>
+          <tr><td>Rotate 90° / Flip wall</td><td>Floating bar, green crown, or <code>R</code></td><td>Floating bar or green crown</td></tr>
+          <tr><td>Interact (Lamp/Fire/Blinds/Cat)</td><td>Double-click or Floating bar</td><td>Double-tap or Floating bar</td></tr>
+          <tr><td>Undo / Duplicate / Delete</td><td><code>Ctrl/Cmd+Z</code>, <code>D</code>, <code>Delete</code></td><td>Top bar &amp; Floating bar</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="buildlog" data-searchable>
+      <h2>Build Log &amp; Notable Bug Fixes (Dec 2026)</h2>
+      <ul>
+        <li><span class="badge b-done">Done</span> <strong>Phase 1:</strong> Headless Blender 5.x GLB + Cycles pipeline, Three.js orthographic engine, cutaway room builder with real 3D window/door cutouts, event-sourced <code>RoomOp</code> store, Web Audio synth, and Cloudflare deployment.</li>
+        <li><span class="badge b-done">Done</span> <strong>Phase 2:</strong> Flip &amp; Sell Mode (5 buyers + live wishlist + Sale Offer modal), About Us creator story, full SEO/OG/JSON-LD/sitemap/PWA manifest.</li>
+        <li><span class="badge b-done">Done</span> <strong>Phase 3:</strong> Expanded to 50 free items, custom RGB pickers everywhere, tappable buyer wishes, side-by-side Room &amp; Paint, hover wireframes + mint snap highlight, floating quick-action bar, mobile portrait polish, swimming goldfish, and dual-pose 2D A* Cozy Cat.</li>
+        <li><span class="badge b-done">Fixed</span> <strong>QA Bug Sweep:</strong> Fixed missing favicon 404, active pill hover contrast, window gizmo matrix sync &amp; sunbeam raycast exclusion, tall-furniture drag-start jump, tabletop clutter host priority, mobile portrait TopBar fit, duplicate <code>kitchen_island</code> entry, cat air-jumping, and rotated-sofa Y-rotation sign overlap (<code>8a8a918</code>).</li>
+      </ul>
+    </section>
+
+    <section id="quality" data-searchable>
+      <h2>Quality Upgrade Ideas &amp; Roadmap (v1.5 – v3)</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h4><span class="badge b-next">Visuals</span> Lighting, AO &amp; Weather</h4>
+          <ul>
+            <li><strong>Soft Contact Shadows &amp; Corner AO:</strong> Subtle baked radial shadow quads under furniture and soft wall-floor ambient occlusion for a Pixar/Animal Crossing diorama feel.</li>
+            <li><strong>Material Micro-Detail:</strong> Procedural bump/roughness maps (wood grain sheen, linen weave, glossy ceramic tiles).</li>
+            <li><strong>Living Windows &amp; Cozy Rain:</strong> Drifting clouds, twinkling stars, dust motes in sunbeams, and an optional rain-on-glass + rain audio toggle.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4><span class="badge b-next">3D Craft</span> Models &amp; Custom Swatches</h4>
+          <ul>
+            <li><strong>Hero Model Polish:</strong> Draped throw blankets, stitched cushion seams, and fuller plant foliage in Blender while keeping GLBs under ~40 KB.</li>
+            <li><strong>Fabric &amp; Wood Finishes:</strong> Let players mix patterns (bouclé, velvet, plaid, oak, walnut) with custom RGB colors.</li>
+            <li><strong>Clickable Wall Art Gallery:</strong> Cycle framed art through 5–6 cozy miniature paintings.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4><span class="badge b-next">UX &amp; Delight</span> Tactile Polish &amp; Gameplay</h4>
+          <ul>
+            <li><strong>Catalog Search + Favorites:</strong> Instant search bar &amp; heart-pinned favorites.</li>
+            <li><strong>Drag-From-Tray Ghost Preview:</strong> Translucent live snap preview + soft squash-and-stretch drop bounce.</li>
+            <li><strong>Before/After Flip Slider:</strong> Draggable reveal slider on the Sale Offer modal comparing the fixer-upper to the finished design.</li>
+            <li><strong>More Rooms &amp; Pets:</strong> Bathroom/Nursery/Sunroom items, sleeping puppy, clickable vinyl record player &amp; animated TV channels.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4><span class="badge b-v2">v2 &amp; v3</span> Co-op &amp; Future Vision</h4>
+          <ul>
+            <li><strong>2-Player Live Co-op (Cloudflare Durable Objects):</strong> 6-character invite codes (<code>NOOK-4821</code>), WebSocket <code>RoomOp</code> sync, colored player selection boxes &amp; floating emoji reactions.</li>
+            <li><strong>Custom Domain:</strong> Move from <code>workers.dev</code> to a custom domain with updated canonical/OG/sitemap URLs.</li>
+            <li><strong>Multi-Room Floorplans &amp; Community Gallery:</strong> L-shaped rooms, balconies, and remixable rooms on Cloudflare R2 + D1.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="dev" data-searchable>
+      <h2>Local Development, Blender Pipeline &amp; Deployment</h2>
+      <pre><code># Install dependencies &amp; run local dev server
+npm install
+npm run dev
+
+# Type-check &amp; build production bundle
+npm run build
+
+# Regenerate all 45 Blender GLBs + 50 Cycles PNG thumbnails (Blender 4.x/5.x)
+npm run assets:build
+
+# Deploy to Cloudflare Workers Static Assets
+npx wrangler deploy</code></pre>
+      <p><strong>Notion CLI Shortcut:</strong> Registered as <code>cozynook</code> (<code>437ef2cd-3a2f-810c-8758-d61d2b7975e0</code>). Use <code>notion-cli read cozynook</code> or <code>notion-cli append cozynook --text "..."</code> to keep Notion in sync.</p>
+    </section>
+  </main>
+
+  <script>
+    const THUMBS = [
+      'sofa_cozy','sectional_sofa','armchair_cozy','pouf_ottoman','beanbag','cozy_fireplace',
+      'coffee_table','side_table','dining_table','dining_chair','study_desk','bookcase',
+      'tv_console','smart_tv','dresser','wardrobe','nightstand','cozy_bed',
+      'kitchen_counter','kitchen_island','kitchen_stove','retro_fridge','kitchen_sink','rug_fringed',
+      'rug_round','floor_lamp','table_lamp','string_lights','candle_trio','wall_art_large',
+      'wall_art_small','arch_mirror','wall_shelf','wall_clock','vinyl_player','laptop',
+      'book_stack','coffee_mug','monstera_plant','fiddle_tree','mini_succulent','hanging_plant',
+      'cat_tree','cozy_cat','fishbowl','window_classic','window_arch','window_wide',
+      'door_wood','door_patio'
+    ];
+    const grid = document.getElementById('thumbGrid');
+    grid.innerHTML = THUMBS.map(id => {
+      const label = id.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+      return `<div class="thumb-card"><img src="../public/thumbs/${id}.png" alt="${label}" loading="lazy" /><div>${label}</div></div>`;
+    }).join('');
+
+    const search = document.getElementById('search');
+    const blocks = [...document.querySelectorAll('[data-searchable]')];
+    search.addEventListener('input', () => {
+      const q = search.value.trim().toLowerCase();
+      blocks.forEach(el => {
+        el.classList.toggle('hidden', q && !el.textContent.toLowerCase().includes(q));
+      });
+    });
+
+    const links = [...document.querySelectorAll('#nav a')];
+    const sections = links.map(a => document.querySelector(a.getAttribute('href')));
+    window.addEventListener('scroll', () => {
+      let current = links[0];
+      sections.forEach((sec, i) => {
+        if (sec && sec.getBoundingClientRect().top <= 140) current = links[i];
+      });
+      links.forEach(l => l.classList.toggle('active', l === current));
+    }, { passive: true });
+  </script>
+</body>
+</html>
