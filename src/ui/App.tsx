@@ -196,10 +196,6 @@ export const App: React.FC = () => {
           onSelectPreset={handleSelectPreset}
           onStartPlay={handleStartPlay}
           onShowAbout={() => setShowAbout(true)}
-          onShowRoadmap={() => {
-            setShowWelcome(false);
-            setModalTab('roadmap');
-          }}
         />
       )}
 

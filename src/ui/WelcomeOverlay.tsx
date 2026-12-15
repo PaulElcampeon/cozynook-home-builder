@@ -1,5 +1,5 @@
 import React from 'react';
-import { Heart, Sparkles, Users } from 'lucide-react';
+import { Heart, Sparkles } from 'lucide-react';
 import { ROOM_PRESETS, RoomPreset } from '../data/presets';
 
 interface Props {
@@ -10,7 +10,6 @@ interface Props {
   onSelectPreset: (preset: RoomPreset) => void;
   onStartPlay: () => void;
   onShowAbout: () => void;
-  onShowRoadmap: () => void;
 }
 
 export const WelcomeOverlay: React.FC<Props> = ({
@@ -21,18 +20,12 @@ export const WelcomeOverlay: React.FC<Props> = ({
   onSelectPreset,
   onStartPlay,
   onShowAbout,
-  onShowRoadmap,
 }) => {
   const isResuming = activePresetId === 'autosave' && Boolean(resumeRoomName);
 
   return (
     <div className="welcome-layer" data-testid="welcome-overlay">
       <div className="welcome-card panel-glass">
-        <div className="brand-badge">
-          <Sparkles size={14} />
-          100% FREE COZY 3D SANDBOX • NO TIMERS
-        </div>
-
         <h1 className="welcome-title">
           Cozy<span>Nook</span>
         </h1>
@@ -90,10 +83,6 @@ export const WelcomeOverlay: React.FC<Props> = ({
           <button type="button" className="about-link-btn" data-testid="about-us-btn" onClick={onShowAbout}>
             <Heart size={13} color="#e06b5c" fill="#e06b5c" />
             About Us
-          </button>
-          <button type="button" className="coop-pill" onClick={onShowRoadmap}>
-            <Users size={12} />
-            2P Co-op Roadmap
           </button>
         </div>
       </div>
