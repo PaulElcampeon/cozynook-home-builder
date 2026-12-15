@@ -317,7 +317,7 @@ export function buildRoom(state: RoomState): BuiltRoom {
   const openingRefs = new Map<string, OpeningObjectRef>();
 
   // 1. Raised Diorama Floor Platform (warm wood / tile top + clean architectural side rim)
-  const floorTex = getFloorTexture(state.surfaces.floorId, width, depth);
+  const floorTex = getFloorTexture(state.surfaces.floorId, width, depth, state.surfaces.floorColor);
   disposables.push(floorTex);
   const floorTopMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.68, metalness: 0.02 });
   const slabSideMat = new THREE.MeshStandardMaterial({ color: '#D8BE9A', roughness: 0.72 });

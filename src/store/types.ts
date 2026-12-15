@@ -66,6 +66,7 @@ export interface RoomDimensions {
 
 export interface RoomSurfaces {
   floorId: string;
+  floorColor?: string;
   wallNorthId: string;
   wallWestId: string;
   wallColorNorth: string;

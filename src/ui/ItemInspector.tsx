@@ -25,10 +25,14 @@ export const ItemInspector: React.FC<Props> = ({
   if (!def) return null;
 
   const interactLabel = () => {
-    if (def.interactive === 'light') return item.active !== false ? 'Turn Light Off' : 'Turn Light On';
+    if (def.interactive === 'light') {
+      if (def.id === 'cozy_fireplace') return item.active !== false ? 'Extinguish Fire' : 'Light Fireplace 🔥';
+      if (def.id === 'smart_tv') return item.active !== false ? 'Turn TV Off' : 'Turn TV On 📺';
+      return item.active !== false ? 'Turn Light Off' : 'Turn Light On';
+    }
     if (def.interactive === 'blinds') return item.active ? 'Open Window Blinds' : 'Close Window Blinds';
     if (def.interactive === 'door') return item.active ? 'Close Door' : 'Open Door';
-    if (def.interactive === 'pet') return 'Pet Cozy Cat!';
+    if (def.interactive === 'pet') return 'Poke Cat (Meow & Hop!) 🐱';
     return null;
   };
 
@@ -81,6 +85,17 @@ export const ItemInspector: React.FC<Props> = ({
                   onClick={() => onChangeColor(slotDef.slot, sw.hex)}
                 />
               ))}
+              <label
+                className="rgb-picker-dot"
+                title={`Custom RGB color for ${slotDef.label}`}
+                data-testid={`rgb-picker-${slotDef.slot}`}
+              >
+                <input
+                  type="color"
+                  value={activeHex || swatches[0]?.hex || '#62A8A8'}
+                  onChange={(e) => onChangeColor(slotDef.slot, e.target.value)}
+                />
+              </label>
             </div>
           </div>
         );

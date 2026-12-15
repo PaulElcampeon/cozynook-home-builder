@@ -9,11 +9,24 @@ import { GizmoManager } from './gizmoManager';
 import { buildRoom, BuiltRoom, FLOOR_SLAB_HEIGHT, wallToWorld } from './roomBuilder';
 import { createBackdropGridTexture } from './textures';
 
+interface CatBrain {
+  mode: 'sleeping' | 'walking' | 'jumping';
+  timer: number;
+  startPos: THREE.Vector3;
+  targetPos: THREE.Vector3;
+  targetParentUid?: string;
+  progress: number;
+  duration: number;
+  heading: number;
+}
+
 interface ManagedObject {
   uid: string;
   catalogId: string;
   group: THREE.Group;
   pointLight?: THREE.PointLight;
+  fishPivot?: THREE.Group;
+  catBrain?: CatBrain;
   bounceT: number;
   baseScaleY: number;
 }
@@ -508,15 +521,16 @@ export class SceneEngine {
     if (!def?.interactive) return;
 
     if (def.interactive === 'pet') {
-      cozyAudio.playPurr();
+      cozyAudio.playMeow();
       const obj = this.objects.get(uid);
       if (obj) {
         obj.bounceT = 1.0;
         const pos = new THREE.Vector3();
         obj.group.getWorldPosition(pos);
         this.spawnHearts(pos.x, pos.y + 0.34, pos.z);
+        this.commandCatMove(obj);
       }
-      this.callbacks.onStatusHint?.('Purrrr! The cozy cat loves you 🐱');
+      this.callbacks.onStatusHint?.('Meow! 🐱 Cozy Cat is hopping to a new spot!');
       return;
     }
 
@@ -679,6 +693,40 @@ export class SceneEngine {
           }
         });
         group.add(clone);
+
+        // Set up animated swimming goldfish inside fishbowl!
+        if (item.catalogId === 'fishbowl') {
+          const fishMeshes: THREE.Object3D[] = [];
+          clone.traverse((ch) => {
+            if (ch.name.startsWith('FishBody') || ch.name.startsWith('FishTail')) {
+              fishMeshes.push(ch);
+            }
+          });
+          if (fishMeshes.length > 0) {
+            const pivot = new THREE.Group();
+            pivot.position.set(0, 0.145, 0);
+            clone.add(pivot);
+            for (const fm of fishMeshes) {
+              fm.position.y -= 0.145;
+              pivot.add(fm);
+            }
+            managed.fishPivot = pivot;
+          }
+        }
+
+        // Initialize autonomous living cat brain!
+        if (item.catalogId === 'cozy_cat') {
+          managed.catBrain = {
+            mode: 'sleeping',
+            timer: 5.5 + Math.random() * 5.0,
+            startPos: group.position.clone(),
+            targetPos: group.position.clone(),
+            progress: 1,
+            duration: 1,
+            heading: group.rotation.y,
+          };
+        }
+
         const latest = roomStore.findItem(item.uid);
         if (latest) {
           this.applyItemAppearance(managed, latest, roomStore.getState().mood);
@@ -707,8 +755,11 @@ export class SceneEngine {
       managed.group.position.set(pos.x, pos.y, pos.z);
       managed.group.rotation.set(0, pos.rotY, 0);
     } else {
-      managed.group.position.set(item.x, item.y, item.z);
-      managed.group.rotation.set(0, item.rotation, 0);
+      // Do not snap an actively walking/jumping cat mid-stride unless the user is dragging it!
+      if (!managed.catBrain || managed.catBrain.mode === 'sleeping' || this.dragItemUid === item.uid) {
+        managed.group.position.set(item.x, item.y, item.z);
+        managed.group.rotation.set(0, item.rotation, 0);
+      }
     }
   }
 
@@ -735,11 +786,26 @@ export class SceneEngine {
         } else if (std.userData.defaultColor !== undefined) {
           std.color.setHex(std.userData.defaultColor);
         }
-        if (isLight && (slotName === 'lamp_bulb' || slotName === 'lamp_shade')) {
+        if (isLight && (slotName === 'lamp_bulb' || slotName === 'lamp_shade' || slotName === 'fire_glow' || slotName === 'screen_glow')) {
           if (isLit) {
-            const glowHex = item.colors.lamp_bulb || (slotName === 'lamp_bulb' ? '#FFE299' : '#FFDFB0');
+            const glowHex =
+              item.colors[slotName] ||
+              (slotName === 'fire_glow'
+                ? '#FF8A33'
+                : slotName === 'screen_glow'
+                ? '#8AD2EC'
+                : slotName === 'lamp_bulb'
+                ? '#FFE299'
+                : '#FFDFB0');
             std.emissive.set(glowHex);
-            std.emissiveIntensity = slotName === 'lamp_bulb' ? 2.2 * moodMult : 0.35 * moodMult;
+            std.emissiveIntensity =
+              slotName === 'fire_glow'
+                ? 2.8 * moodMult
+                : slotName === 'screen_glow'
+                ? 1.15
+                : slotName === 'lamp_bulb'
+                ? 2.2 * moodMult
+                : 0.35 * moodMult;
           } else {
             std.emissive.set('#000000');
             std.emissiveIntensity = 0;
@@ -943,6 +1009,13 @@ export class SceneEngine {
       // Prepare smooth item drag (compute offset on floorPlane Y=0 so tall items NEVER jump!)
       this.dragMode = 'item';
       this.dragItemUid = hit.uid;
+      const draggedManaged = this.objects.get(hit.uid);
+      if (draggedManaged?.catBrain) {
+        draggedManaged.catBrain.mode = 'sleeping';
+        draggedManaged.catBrain.timer = 8.0;
+        draggedManaged.group.rotation.x = 0;
+        draggedManaged.group.rotation.z = 0;
+      }
       const item = roomStore.findItem(hit.uid);
       if (item && !item.wall) {
         const startFloorHit = new THREE.Vector3();
@@ -1279,10 +1352,34 @@ export class SceneEngine {
     this.camera.zoom = this.zoom;
     this.camera.updateProjectionMatrix();
 
-    // Living cozy animations (plants swaying, cat breathing, bounce spring pops!)
+    // Living cozy animations (plants swaying, swimming goldfish, autonomous jumping cat, flickering fire!)
     for (const managed of this.objects.values()) {
       const def = CATALOG_MAP[managed.catalogId];
-      if (managed.bounceT > 0) {
+
+      // 1. Animated swimming goldfish inside fishbowl!
+      if (managed.fishPivot) {
+        const t = elapsed * 1.35 + managed.group.position.x * 1.7;
+        const r = 0.048;
+        const fx = Math.cos(t) * r;
+        const fz = Math.sin(t) * r * 0.82;
+        const fy = 0.145 + Math.sin(t * 2.1) * 0.014;
+        managed.fishPivot.position.set(fx, fy, fz);
+        managed.fishPivot.rotation.y = -t + Math.PI / 2 + Math.sin(elapsed * 8.5) * 0.10;
+      }
+
+      // 2. Subtle crackling fireplace / candle flicker
+      if (managed.pointLight && (managed.catalogId === 'cozy_fireplace' || managed.catalogId === 'candle_trio')) {
+        const item = roomStore.findItem(managed.uid);
+        if (item && item.active !== false && def) {
+          const baseI = (def.lightIntensity || 1.5) * MOOD_CONFIGS[roomStore.getState().mood].lampMultiplier;
+          managed.pointLight.intensity = baseI * (0.92 + Math.sin(elapsed * 11.5) * 0.06 + Math.sin(elapsed * 19.3) * 0.04);
+        }
+      }
+
+      // 3. Autonomous Living Cozy Cat (walks, jumps onto sofas/beds/tables/cat tree, naps anywhere!)
+      if (managed.catBrain && this.dragItemUid !== managed.uid) {
+        this.updateCatBrain(managed, dt, elapsed);
+      } else if (managed.bounceT > 0) {
         managed.bounceT = Math.max(0, managed.bounceT - dt * 3.6);
         const s = 1 + Math.sin(managed.bounceT * Math.PI * 2) * 0.10 * managed.bounceT;
         managed.group.scale.set(s, 1 / Math.sqrt(s), s);
@@ -1290,9 +1387,6 @@ export class SceneEngine {
       } else if (def?.sway) {
         const phase = elapsed * 1.45 + managed.group.position.x * 2.1;
         managed.group.rotation.z = Math.sin(phase) * 0.018;
-      } else if (def?.interactive === 'pet') {
-        const breath = 1 + Math.sin(elapsed * 2.2) * 0.032;
-        managed.group.scale.set(1, breath, 1);
       }
     }
 
@@ -1340,6 +1434,130 @@ export class SceneEngine {
       }
     }
   };
+
+  private commandCatMove(managed: ManagedObject): void {
+    const brain = managed.catBrain;
+    if (!brain) return;
+    const state = roomStore.getState();
+    const { width, depth } = state.dimensions;
+    const currPos = managed.group.position.clone();
+
+    // Collect cozy elevated perches (cat tree, sofas, beds, armchairs, tables, dressers!)
+    const perches: { pos: THREE.Vector3; parentUid: string; weight: number }[] = [];
+    for (const other of state.items) {
+      if (other.uid === managed.uid || other.wall) continue;
+      const oDef = CATALOG_MAP[other.catalogId];
+      if (!oDef?.surfaces || oDef.surfaces.length === 0) continue;
+      const surf = oDef.surfaces[0];
+      const lx = (surf.minX + surf.maxX) / 2 + (Math.random() - 0.5) * (surf.maxX - surf.minX) * 0.45;
+      const lz = (surf.minZ + surf.maxZ) / 2 + (Math.random() - 0.5) * (surf.maxZ - surf.minZ) * 0.45;
+      const cos = Math.cos(other.rotation);
+      const sin = Math.sin(other.rotation);
+      const wx = other.x + lx * cos - lz * sin;
+      const wz = other.z + lx * sin + lz * cos;
+      const pos = new THREE.Vector3(wx, other.y + surf.y, wz);
+      if (pos.distanceTo(currPos) < 0.45) continue;
+      const weight = other.catalogId === 'cat_tree' ? 4 : ['sofa_cozy', 'sectional_sofa', 'cozy_bed', 'armchair_cozy'].includes(other.catalogId) ? 2 : 1;
+      for (let k = 0; k < weight; k++) perches.push({ pos, parentUid: other.uid, weight });
+    }
+
+    let targetPos: THREE.Vector3;
+    let targetParentUid: string | undefined;
+
+    if (perches.length > 0 && Math.random() < 0.68) {
+      const pick = perches[Math.floor(Math.random() * perches.length)];
+      targetPos = pick.pos;
+      targetParentUid = pick.parentUid;
+    } else {
+      // Pick a cozy open floor / rug spot inside the room!
+      const rx = clamp((Math.random() - 0.5) * (width - 1.4), -width / 2 + 0.55, width / 2 - 0.55);
+      const rz = clamp((Math.random() - 0.5) * (depth - 1.4), -depth / 2 + 0.55, depth / 2 - 0.55);
+      targetPos = new THREE.Vector3(rx, 0.025, rz);
+      targetParentUid = '';
+    }
+
+    const dist = currPos.distanceTo(targetPos);
+    const dy = Math.abs(targetPos.y - currPos.y);
+    brain.startPos.copy(currPos);
+    brain.targetPos.copy(targetPos);
+    brain.targetParentUid = targetParentUid;
+    brain.progress = 0;
+    brain.heading = Math.atan2(targetPos.x - currPos.x, targetPos.z - currPos.z);
+
+    if (dy > 0.08 || dist < 1.35) {
+      brain.mode = 'jumping';
+      brain.duration = clamp(0.62 + dist * 0.22, 0.65, 1.35);
+    } else {
+      brain.mode = 'walking';
+      brain.duration = clamp(dist / 0.85, 0.8, 3.2);
+    }
+  }
+
+  private updateCatBrain(managed: ManagedObject, dt: number, elapsed: number): void {
+    const brain = managed.catBrain!;
+    if (brain.mode === 'sleeping') {
+      const breath = 1 + Math.sin(elapsed * 2.2) * 0.035;
+      managed.group.scale.set(1, breath, 1);
+      managed.group.rotation.x = 0;
+      managed.group.rotation.z = 0;
+      brain.timer -= dt;
+      if (brain.timer <= 0 && !this.welcomeIdleMode) {
+        this.commandCatMove(managed);
+      }
+      return;
+    }
+
+    brain.progress = Math.min(1, brain.progress + dt / brain.duration);
+    const t = brain.progress;
+    const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+    const x = THREE.MathUtils.lerp(brain.startPos.x, brain.targetPos.x, ease);
+    const z = THREE.MathUtils.lerp(brain.startPos.z, brain.targetPos.z, ease);
+    let y = THREE.MathUtils.lerp(brain.startPos.y, brain.targetPos.y, ease);
+
+    if (brain.mode === 'jumping') {
+      const arcH = Math.max(0.45, Math.abs(brain.targetPos.y - brain.startPos.y) * 0.65 + 0.25);
+      y += Math.sin(t * Math.PI) * arcH;
+      managed.group.rotation.x = -Math.cos(t * Math.PI) * 0.28;
+      managed.group.scale.set(0.95, 1.08, 1.06);
+    } else {
+      // Adorable bouncy trot across the floor!
+      const hop = Math.abs(Math.sin(t * Math.PI * Math.max(4, Math.round(brain.duration * 4.5))));
+      y += hop * 0.09;
+      managed.group.rotation.z = Math.sin(t * Math.PI * 10) * 0.07;
+      managed.group.rotation.x = 0;
+      managed.group.scale.set(1, 0.96 + hop * 0.08, 1);
+    }
+
+    managed.group.position.set(x, y, z);
+    managed.group.rotation.y = brain.heading;
+
+    if (this.selectedUid === managed.uid) {
+      this.refreshGizmo();
+    }
+
+    if (t >= 1) {
+      brain.mode = 'sleeping';
+      brain.timer = 6.5 + Math.random() * 6.5;
+      managed.group.position.copy(brain.targetPos);
+      managed.group.rotation.set(0, brain.heading, 0);
+      managed.group.scale.set(1, 1, 1);
+      managed.bounceT = 0.65;
+      // Commit resting spot silently (without cluttering Undo history!)
+      roomStore.dispatch(
+        {
+          type: 'MOVE_ITEM',
+          uid: managed.uid,
+          x: brain.targetPos.x,
+          y: brain.targetPos.y,
+          z: brain.targetPos.z,
+          rotation: brain.heading,
+          parentUid: brain.targetParentUid ?? '',
+        },
+        false
+      );
+    }
+  }
 
   private exposeDebugHook(): void {
     (window as unknown as Record<string, unknown>).__COZYNOOK__ = {

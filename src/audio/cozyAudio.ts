@@ -126,7 +126,59 @@ class CozyAudio {
     osc.stop(now + 0.09);
   }
 
-  /** Cute gentle cat purr-chirp when petting the cozy cat! */
+  /** Cute warm synthesized cat meow when poking/petting the cozy cat! */
+  playMeow(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const overtone = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    const overGain = ctx.createGain();
+
+    osc.type = 'sawtooth';
+    overtone.type = 'triangle';
+
+    // Sweet rising-then-falling cat "mee-oww" pitch contour
+    const jitter = 0.94 + Math.random() * 0.14;
+    osc.frequency.setValueAtTime(480 * jitter, now);
+    osc.frequency.exponentialRampToValueAtTime(760 * jitter, now + 0.12);
+    osc.frequency.exponentialRampToValueAtTime(620 * jitter, now + 0.24);
+    osc.frequency.exponentialRampToValueAtTime(410 * jitter, now + 0.42);
+
+    overtone.frequency.setValueAtTime(960 * jitter, now);
+    overtone.frequency.exponentialRampToValueAtTime(1520 * jitter, now + 0.12);
+    overtone.frequency.exponentialRampToValueAtTime(820 * jitter, now + 0.42);
+
+    // Vocal formant filter ("ee" -> "aa" -> "oo")
+    filter.type = 'bandpass';
+    filter.Q.value = 3.2;
+    filter.frequency.setValueAtTime(920, now);
+    filter.frequency.exponentialRampToValueAtTime(1650, now + 0.13);
+    filter.frequency.exponentialRampToValueAtTime(780, now + 0.42);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.16, now + 0.05);
+    gain.gain.setValueAtTime(0.14, now + 0.22);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+
+    overGain.gain.value = 0.25;
+
+    osc.connect(filter);
+    overtone.connect(overGain);
+    overGain.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    overtone.start(now);
+    osc.stop(now + 0.46);
+    overtone.stop(now + 0.46);
+  }
+
+  /** Cute gentle cat purr-chirp */
   playPurr(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;

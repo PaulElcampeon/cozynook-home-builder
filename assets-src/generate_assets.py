@@ -65,6 +65,7 @@ DEFAULT_MATS = {
     "coffee_liquid": ("#63422B", 0.25, 0.0, None, 0.0),
     "screen_glow":   ("#9CD5E8", 0.25, 0.0, "#7EC8E3", 0.8),
     "goldfish":      ("#F28538", 0.45, 0.0, None, 0.0),
+    "fire_glow":     ("#FF9B42", 0.30, 0.0, "#FF7B24", 4.2),
 }
 
 
@@ -668,8 +669,143 @@ def build_kitchen_stove():
         add_cyl(f"Dial{i}", 0.026, 0.026, 0.026, (sx, -0.34, 0.78), (math.pi / 2, 0, 0), mat="metal_accent")
 
 
+def build_sectional_sofa():
+    # L-shaped plush corner sectional sofa (2.10m x 1.58m)
+    legs = [(-0.92, -0.32), (0.92, -0.32), (-0.92, 0.32), (0.92, 0.32), (-0.92, -1.08), (-0.28, -1.08)]
+    for sx, sy in legs:
+        add_cyl("Leg", 0.022, 0.032, 0.14, (sx, sy, 0.07), mat="wood_main")
+    # Main horizontal base + cushions
+    add_rounded_box("MainBase", (2.04, 0.78, 0.13), (0, 0.02, 0.19), bevel=0.03, mat="fabric_main")
+    add_rounded_box("ChaiseBase", (0.76, 0.82, 0.13), (-0.64, -0.74, 0.19), bevel=0.03, mat="fabric_main")
+    for sx in (-0.64, 0.0, 0.64):
+        add_rounded_box("SeatCushion", (0.62, 0.68, 0.17), (sx, -0.04, 0.32), bevel=0.045, segments=3, mat="fabric_main")
+    add_rounded_box("ChaiseCushion", (0.68, 0.78, 0.17), (-0.64, -0.75, 0.32), bevel=0.045, segments=3, mat="fabric_main")
+    # Backrest & arms
+    add_rounded_box("BackFrame", (2.04, 0.18, 0.56), (0, 0.33, 0.46), bevel=0.04, mat="fabric_main")
+    for sx in (-0.62, 0.0, 0.62):
+        add_rounded_box("BackCushion", (0.60, 0.17, 0.37), (sx, 0.22, 0.54), rot=(math.radians(-10), 0, 0), bevel=0.045, segments=3, mat="fabric_main")
+    add_rounded_box("ArmR", (0.17, 0.80, 0.42), (0.94, 0.01, 0.38), bevel=0.045, segments=3, mat="fabric_main")
+    add_rounded_box("ArmL", (0.17, 1.56, 0.42), (-0.96, -0.37, 0.38), bevel=0.045, segments=3, mat="fabric_main")
+    # Three cozy accent pillows
+    add_rounded_box("Pillow1", (0.28, 0.12, 0.28), (-0.70, 0.08, 0.50), rot=(math.radians(-16), math.radians(15), math.radians(-24)), bevel=0.04, segments=3, mat="fabric_accent")
+    add_rounded_box("Pillow2", (0.26, 0.11, 0.26), (0.70, 0.08, 0.49), rot=(math.radians(-16), math.radians(-15), math.radians(24)), bevel=0.04, segments=3, mat="fabric_accent")
+    add_rounded_box("Pillow3", (0.24, 0.11, 0.24), (-0.72, -0.35, 0.48), rot=(math.radians(8), math.radians(18), math.radians(78)), bevel=0.04, segments=3, mat="book_c")
+
+
+def build_cozy_fireplace():
+    # Warm hearth fireplace with wooden mantel & glowing fire embers
+    add_rounded_box("Hearth", (1.42, 0.58, 0.10), (0, -0.04, 0.05), bevel=0.016, mat="ceramic")
+    for sx in (-0.48, 0.48):
+        add_rounded_box("Pillar", (0.34, 0.46, 0.73), (sx, 0.02, 0.465), bevel=0.016, mat="ceramic")
+    add_rounded_box("Header", (1.30, 0.46, 0.25), (0, 0.02, 0.955), bevel=0.016, mat="ceramic")
+    add_rounded_box("FireboxBack", (0.66, 0.08, 0.74), (0, 0.21, 0.47), bevel=0.010, mat="dark_detail")
+    add_rounded_box("Mantel", (1.48, 0.54, 0.09), (0, 0.0, 1.13), bevel=0.018, mat="wood_main")
+    # Logs & stylized glowing flames
+    add_cyl("Log1", 0.045, 0.045, 0.44, (0, 0.02, 0.16), (0, math.radians(80), 0.22), mat="wood_dark")
+    add_cyl("Log2", 0.042, 0.042, 0.42, (0.02, 0.05, 0.18), (0, math.radians(-78), -0.32), mat="wood_dark")
+    add_sphere("FlameMain", 0.14, (0.9, 0.7, 1.45), (0, 0.02, 0.30), mat="fire_glow")
+    add_sphere("FlameL", 0.09, (0.85, 0.65, 1.35), (-0.11, 0.03, 0.25), mat="lamp_bulb")
+    add_sphere("FlameR", 0.085, (0.85, 0.65, 1.25), (0.11, 0.02, 0.24), mat="fire_glow")
+
+
+def build_candle_trio():
+    add_cyl("Tray", 0.15, 0.15, 0.022, (0, 0, 0.011), segs=24, bevel=0.006, mat="wood_main")
+    candles = [(-0.055, 0.03, 0.17, 0.034), (0.055, 0.02, 0.13, 0.032), (0.0, -0.055, 0.10, 0.030)]
+    for i, (cx, cy, ch, cr) in enumerate(candles):
+        add_cyl(f"Wax{i}", cr, cr, ch, (cx, cy, 0.02 + ch / 2), segs=18, bevel=0.006, mat="ceramic")
+        add_sphere(f"Flame{i}", 0.018, (0.7, 0.7, 1.6), (cx, cy, 0.025 + ch + 0.022), mat="lamp_bulb")
+
+
+def build_cat_tree():
+    # Cozy multi-level cat scratching tree & high nap perch!
+    add_rounded_box("Base", (0.64, 0.64, 0.06), (0, 0, 0.03), bevel=0.016, mat="fabric_accent")
+    add_cyl("PostMain", 0.055, 0.055, 0.96, (-0.12, 0.08, 0.54), segs=18, mat="wood_main")
+    add_cyl("PostLow", 0.048, 0.048, 0.44, (0.16, -0.10, 0.28), segs=18, mat="wood_main")
+    # Mid step platform
+    add_rounded_box("MidStep", (0.36, 0.36, 0.05), (0.15, -0.08, 0.51), bevel=0.014, mat="fabric_main")
+    # Cozy top padded cat bed perch (top surface at z = 1.06m!)
+    add_cyl("TopPad", 0.27, 0.27, 0.055, (-0.12, 0.08, 1.04), segs=26, bevel=0.014, mat="fabric_accent")
+    add_torus("TopRim", 0.25, 0.045, (-0.12, 0.08, 1.09), major_segs=26, mat="fabric_main")
+    # Dangling toy ball
+    add_cyl("ToyCord", 0.006, 0.006, 0.22, (0.06, -0.05, 0.92), mat="dark_detail")
+    add_sphere("ToyBall", 0.035, (1, 1, 1), (0.06, -0.05, 0.80), mat="pot")
+
+
+def build_fiddle_tree():
+    # Tall lush indoor Fiddle Leaf Fig tree in woven basket
+    add_cyl("Basket", 0.16, 0.21, 0.36, (0, 0, 0.18), segs=22, bevel=0.018, mat="rug_trim")
+    add_torus("BasketRim", 0.21, 0.022, (0, 0, 0.35), major_segs=22, mat="wood_main")
+    add_cyl("Soil", 0.19, 0.19, 0.03, (0, 0, 0.335), segs=18, mat="coffee_liquid")
+    trunk_pts = [(0, 0, 0.32), (0.02, -0.02, 0.72), (-0.01, 0.01, 1.15), (0.01, 0.0, 1.48)]
+    add_curve_tube("Trunk", trunk_pts, radius=0.024, mat="wood_dark")
+    canopy = [
+        (0.0, 0.0, 1.56, 0.26), (-0.18, -0.10, 1.42, 0.24), (0.19, -0.08, 1.44, 0.23),
+        (-0.14, 0.16, 1.36, 0.24), (0.16, 0.15, 1.32, 0.22), (0.0, -0.22, 1.24, 0.21),
+        (-0.22, 0.02, 1.18, 0.20), (0.20, 0.04, 1.16, 0.20), (0.02, 0.20, 1.14, 0.19),
+    ]
+    for i, (lx, ly, lz, r) in enumerate(canopy):
+        add_sphere(f"Canopy{i}", r, (1.15, 1.05, 0.72), (lx, ly, lz), segs=14, rings=10, mat="plant_leaf")
+
+
+def build_nightstand():
+    for sx in (-0.21, 0.21):
+        for sy in (-0.17, 0.17):
+            add_cyl("Leg", 0.016, 0.024, 0.14, (sx, sy, 0.07), mat="wood_dark")
+    add_rounded_box("Body", (0.52, 0.42, 0.44), (0, 0, 0.36), bevel=0.018, mat="wood_main")
+    for idx, z in enumerate([0.26, 0.46]):
+        add_rounded_box(f"Drawer{idx}", (0.44, 0.035, 0.16), (0, -0.205, z), bevel=0.010, mat="fabric_accent")
+        add_sphere("Knob", 0.016, (1, 1, 1), (0, -0.232, z), mat="metal_accent")
+
+
+def build_wardrobe():
+    w, d, h = 1.16, 0.56, 1.96
+    for sx in (-w/2 + 0.08, w/2 - 0.08):
+        for sy in (-d/2 + 0.08, d/2 - 0.08):
+            add_cyl("Leg", 0.024, 0.032, 0.12, (sx, sy, 0.06), mat="wood_dark")
+    add_rounded_box("Body", (w, d, h - 0.16), (0, 0, 0.12 + (h - 0.16) / 2), bevel=0.024, mat="wood_main")
+    add_rounded_box("Crown", (w + 0.05, d + 0.04, 0.055), (0, 0, h - 0.028), bevel=0.014, mat="wood_main")
+    for sx in (-0.26, 0.26):
+        add_rounded_box("Door", (0.50, 0.035, h - 0.28), (sx, -d/2 - 0.005, 0.16 + (h - 0.28) / 2), bevel=0.014, mat="fabric_accent")
+        add_rounded_box("Handle", (0.022, 0.032, 0.22), (sx * 0.20, -d/2 - 0.035, 1.05), bevel=0.006, mat="metal_accent")
+
+
+def build_kitchen_island():
+    w, d, h = 1.44, 0.78, 0.88
+    add_rounded_box("Body", (w - 0.08, d - 0.08, h - 0.08), (0, 0, (h - 0.08) / 2), bevel=0.018, mat="fabric_accent")
+    add_rounded_box("Top", (w + 0.06, d + 0.06, 0.065), (0, 0, h - 0.032), bevel=0.016, mat="wood_main")
+    for sx in (-0.34, 0.34):
+        add_rounded_box("Drawer", (0.58, 0.03, 0.16), (sx, -d/2 + 0.035, 0.68), bevel=0.010, mat="ceramic")
+        add_rounded_box("Handle", (0.14, 0.024, 0.018), (sx, -d/2 + 0.012, 0.68), bevel=0.006, mat="metal_accent")
+    add_rounded_box("OpenShelf", (w - 0.20, d - 0.14, 0.035), (0, 0, 0.24), bevel=0.010, mat="wood_dark")
+
+
+def build_smart_tv():
+    # Sleek low-poly living room TV on splayed legs
+    for sx in (-0.34, 0.34):
+        add_cyl("LegF", 0.012, 0.014, 0.12, (sx, -0.04, 0.06), (math.radians(18), 0, 0), mat="dark_detail")
+        add_cyl("LegB", 0.012, 0.014, 0.12, (sx, 0.04, 0.06), (math.radians(-18), 0, 0), mat="dark_detail")
+    add_rounded_box("Bezel", (1.06, 0.055, 0.64), (0, 0, 0.42), bevel=0.014, mat="dark_detail")
+    add_rounded_box("Screen", (0.98, 0.014, 0.56), (0, -0.028, 0.42), bevel=0.003, mat="screen_glow")
+
+
+def build_hanging_plant():
+    # Wall-mounted ceramic planter with cascading trailing vines
+    add_rounded_box("Mount", (0.14, 0.04, 0.14), (0, 0.02, 0.28), bevel=0.008, mat="wood_main")
+    add_cyl("Pot", 0.085, 0.115, 0.16, (0, -0.08, 0.22), segs=20, bevel=0.014, mat="ceramic")
+    vines = [
+        [(-0.07, -0.10, 0.28), (-0.14, -0.14, 0.14), (-0.16, -0.13, -0.08), (-0.12, -0.12, -0.26)],
+        [(0.0, -0.12, 0.28), (0.02, -0.16, 0.10), (-0.02, -0.15, -0.14), (0.03, -0.14, -0.34)],
+        [(0.07, -0.10, 0.28), (0.14, -0.14, 0.12), (0.16, -0.13, -0.10), (0.11, -0.12, -0.24)],
+    ]
+    for vi, pts in enumerate(vines):
+        add_curve_tube(f"Vine{vi}", pts, radius=0.008, mat="plant_leaf")
+        for pi, (lx, ly, lz) in enumerate(pts[1:]):
+            add_sphere(f"VLeaf{vi}_{pi}", 0.048, (1.2, 0.85, 0.35), (lx, ly - 0.02, lz), rot=(0.4, 0.2, vi * 0.6), segs=10, rings=8, mat="plant_leaf")
+
+
 MODELS = [
     ("sofa_cozy", build_sofa_cozy),
+    ("sectional_sofa", build_sectional_sofa),
     ("armchair_cozy", build_armchair_cozy),
     ("pouf_ottoman", build_pouf_ottoman),
     ("dining_chair", build_dining_chair),
@@ -681,13 +817,18 @@ MODELS = [
     ("tv_console", build_tv_console),
     ("bookcase", build_bookcase),
     ("dresser", build_dresser),
+    ("wardrobe", build_wardrobe),
     ("wall_shelf", build_wall_shelf),
     ("floor_lamp", build_floor_lamp),
     ("table_lamp", build_table_lamp),
     ("string_lights", build_string_lights),
+    ("cozy_fireplace", build_cozy_fireplace),
+    ("candle_trio", build_candle_trio),
     ("monstera_plant", build_monstera_plant),
+    ("fiddle_tree", build_fiddle_tree),
     ("mini_succulent", build_mini_succulent),
     ("cozy_cat", build_cozy_cat),
+    ("cat_tree", build_cat_tree),
     ("fishbowl", build_fishbowl),
     ("rug_fringed", build_rug_fringed),
     ("rug_round", build_rug_round),
@@ -695,13 +836,17 @@ MODELS = [
     ("wall_art_small", build_wall_art_small),
     ("arch_mirror", build_arch_mirror),
     ("wall_clock", build_wall_clock),
+    ("hanging_plant", build_hanging_plant),
     ("coffee_mug", build_coffee_mug),
     ("book_stack", build_book_stack),
     ("laptop", build_laptop),
     ("vinyl_player", build_vinyl_player),
+    ("smart_tv", build_smart_tv),
     ("cozy_bed", build_cozy_bed),
+    ("nightstand", build_nightstand),
     ("kitchen_counter", build_kitchen_counter),
     ("kitchen_sink", build_kitchen_sink),
+    ("kitchen_island", build_kitchen_island),
     ("retro_fridge", build_retro_fridge),
     ("kitchen_stove", build_kitchen_stove),
 ]

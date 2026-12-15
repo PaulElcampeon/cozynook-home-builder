@@ -16,11 +16,13 @@ function shade(hex: string, delta: number): string {
   return `rgb(${cl(r)}, ${cl(g)}, ${cl(b)})`;
 }
 
-export function getFloorTexture(floorId: string, repeatX: number, repeatZ: number): THREE.CanvasTexture {
-  const baseKey = floorId;
+export function getFloorTexture(floorId: string, repeatX: number, repeatZ: number, customHex?: string): THREE.CanvasTexture {
+  const baseKey = customHex ? `${floorId}_${customHex}` : floorId;
   let base = floorCache.get(baseKey);
   if (!base) {
     const preset = FLOOR_PRESETS.find((f) => f.id === floorId) ?? FLOOR_PRESETS[0];
+    const mainColor = customHex || preset.previewColor;
+    const accentColor = customHex ? shade(customHex, -22) : preset.accentColor;
     const canvas = document.createElement('canvas');
     canvas.width = 512;
     canvas.height = 512;
@@ -28,7 +30,7 @@ export function getFloorTexture(floorId: string, repeatX: number, repeatZ: numbe
 
     if (preset.kind === 'oak' || preset.kind === 'birch') {
       // Crisp cozy warm wood planks matching the reference aesthetic!
-      ctx.fillStyle = preset.previewColor;
+      ctx.fillStyle = mainColor;
       ctx.fillRect(0, 0, 512, 512);
       const rows = 8;
       const rowH = 512 / rows;
@@ -40,10 +42,10 @@ export function getFloorTexture(floorId: string, repeatX: number, repeatZ: numbe
         for (let px = -plankW; px < 512 + plankW; px += plankW) {
           const x = px + (offset % plankW);
           const idx = Math.abs(r * 3 + Math.floor(px / plankW)) % tones.length;
-          ctx.fillStyle = shade(preset.previewColor, tones[idx]);
+          ctx.fillStyle = shade(mainColor, tones[idx]);
           ctx.fillRect(x, y, plankW, rowH);
           // Soft subtle wood grain lines
-          ctx.strokeStyle = shade(preset.accentColor, 12);
+          ctx.strokeStyle = shade(accentColor, 12);
           ctx.globalAlpha = 0.16;
           ctx.lineWidth = 1.5;
           for (let g = 0; g < 4; g++) {
@@ -54,8 +56,8 @@ export function getFloorTexture(floorId: string, repeatX: number, repeatZ: numbe
             ctx.stroke();
           }
           ctx.globalAlpha = 1;
-          // Crisp cream-oak bevel seam
-          ctx.strokeStyle = shade(preset.accentColor, -12);
+          // Crisp bevel seam
+          ctx.strokeStyle = shade(accentColor, -12);
           ctx.lineWidth = 2.2;
           ctx.strokeRect(x + 1, y + 1, plankW - 2, rowH - 2);
           // Warm highlight along upper bevel edge
@@ -64,15 +66,15 @@ export function getFloorTexture(floorId: string, repeatX: number, repeatZ: numbe
         }
       }
     } else if (preset.kind === 'walnut_herringbone') {
-      ctx.fillStyle = preset.previewColor;
+      ctx.fillStyle = mainColor;
       ctx.fillRect(0, 0, 512, 512);
       const step = 64;
       for (let y = -step; y < 512 + step; y += step) {
         for (let x = -step; x < 512 + step; x += step) {
           const even = ((Math.floor(x / step) + Math.floor(y / step)) & 1) === 0;
-          ctx.fillStyle = shade(preset.previewColor, even ? 8 : -10);
+          ctx.fillStyle = shade(mainColor, even ? 8 : -10);
           ctx.fillRect(x, y, step, step);
-          ctx.strokeStyle = shade(preset.accentColor, -18);
+          ctx.strokeStyle = shade(accentColor, -18);
           ctx.lineWidth = 2;
           ctx.beginPath();
           if (even) {
@@ -87,14 +89,14 @@ export function getFloorTexture(floorId: string, repeatX: number, repeatZ: numbe
         }
       }
     } else if (preset.kind === 'terracotta') {
-      ctx.fillStyle = preset.accentColor;
+      ctx.fillStyle = customHex ? '#EDE4D8' : accentColor;
       ctx.fillRect(0, 0, 512, 512);
       const cells = 4;
       const s = 512 / cells;
       const deltas = [-8, 5, -3, 9, 4, -6, 7, -4];
       for (let r = 0; r < cells; r++) {
         for (let c = 0; c < cells; c++) {
-          ctx.fillStyle = shade(preset.previewColor, deltas[(r * 4 + c) % deltas.length]);
+          ctx.fillStyle = shade(mainColor, deltas[(r * 4 + c) % deltas.length]);
           ctx.fillRect(c * s + 5, r * s + 5, s - 10, s - 10);
           ctx.fillStyle = 'rgba(255,244,230,0.12)';
           ctx.fillRect(c * s + 7, r * s + 7, s - 14, 6);
@@ -106,7 +108,7 @@ export function getFloorTexture(floorId: string, repeatX: number, repeatZ: numbe
       for (let r = 0; r < cells; r++) {
         for (let c = 0; c < cells; c++) {
           const isA = (r + c) % 2 === 0;
-          ctx.fillStyle = isA ? preset.previewColor : preset.accentColor;
+          ctx.fillStyle = isA ? mainColor : '#F2EAE0';
           ctx.fillRect(c * s, r * s, s, s);
           ctx.strokeStyle = 'rgba(130, 120, 108, 0.22)';
           ctx.lineWidth = 3;
@@ -114,7 +116,7 @@ export function getFloorTexture(floorId: string, repeatX: number, repeatZ: numbe
         }
       }
     } else if (preset.kind === 'terrazzo') {
-      ctx.fillStyle = preset.previewColor;
+      ctx.fillStyle = mainColor;
       ctx.fillRect(0, 0, 512, 512);
       const flecks = ['#C98A63', '#7E9F9A', '#D6B67C', '#B6A89A', '#9A7863'];
       let seed = 42;
@@ -138,11 +140,11 @@ export function getFloorTexture(floorId: string, repeatX: number, repeatZ: numbe
       }
     } else {
       // Plush oatmeal carpet weave
-      ctx.fillStyle = preset.previewColor;
+      ctx.fillStyle = mainColor;
       ctx.fillRect(0, 0, 512, 512);
       for (let y = 0; y < 512; y += 8) {
         for (let x = 0; x < 512; x += 8) {
-          ctx.fillStyle = ((x + y) / 8) % 2 === 0 ? shade(preset.previewColor, 5) : shade(preset.accentColor, -2);
+          ctx.fillStyle = ((x + y) / 8) % 2 === 0 ? shade(mainColor, 5) : shade(accentColor, -2);
           ctx.fillRect(x, y, 7, 7);
         }
       }

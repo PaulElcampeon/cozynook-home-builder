@@ -103,14 +103,38 @@ export const RoomDrawer: React.FC<Props> = ({
 
       {/* Flooring */}
       <div>
-        <div className="swatch-group-label">Flooring</div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 5 }}>
+          <div className="swatch-group-label" style={{ marginBottom: 0 }}>
+            Flooring
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <label className="rgb-picker-pill" title="Custom RGB Floor Color" data-testid="rgb-picker-floor">
+              <span className="rgb-mini-ring" />
+              <span>Custom RGB</span>
+              <input
+                type="color"
+                value={surfaces.floorColor || '#D6AC7B'}
+                onChange={(e) => onChangeSurfaces({ floorColor: e.target.value })}
+              />
+            </label>
+            {surfaces.floorColor && (
+              <button
+                type="button"
+                className="pattern-btn"
+                onClick={() => onChangeSurfaces({ floorColor: undefined })}
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        </div>
         <div className="floor-grid">
           {FLOOR_PRESETS.map((floor) => (
             <button
               key={floor.id}
               type="button"
               className={`surface-chip ${surfaces.floorId === floor.id ? 'active' : ''}`}
-              onClick={() => onChangeSurfaces({ floorId: floor.id })}
+              onClick={() => onChangeSurfaces({ floorId: floor.id, floorColor: undefined })}
             >
               <span
                 className="surface-swatch-mini"
@@ -168,6 +192,9 @@ export const RoomDrawer: React.FC<Props> = ({
               onClick={() => applyWallColor(c.hex)}
             />
           ))}
+          <label className="rgb-picker-dot" title="Custom RGB Wall Paint" data-testid="rgb-picker-wall">
+            <input type="color" value={activeColor} onChange={(e) => applyWallColor(e.target.value)} />
+          </label>
         </div>
       </div>
 
@@ -185,6 +212,13 @@ export const RoomDrawer: React.FC<Props> = ({
               onClick={() => onChangeSurfaces({ trimColor: c.hex })}
             />
           ))}
+          <label className="rgb-picker-dot" title="Custom RGB Trim Color" data-testid="rgb-picker-trim">
+            <input
+              type="color"
+              value={surfaces.trimColor}
+              onChange={(e) => onChangeSurfaces({ trimColor: e.target.value })}
+            />
+          </label>
         </div>
       </div>
     </aside>

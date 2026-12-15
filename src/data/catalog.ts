@@ -38,6 +38,21 @@ export const CATALOG: CatalogItem[] = [
     ],
   },
   {
+    id: 'sectional_sofa',
+    name: 'L-Sectional',
+    category: 'seating',
+    placement: 'floor',
+    size: [2.08, 0.76, 1.58],
+    model: '/models/sectional_sofa.glb',
+    thumb: '/thumbs/sectional_sofa.png',
+    surfaces: [{ y: 0.41, minX: -0.78, maxX: 0.78, minZ: -0.25, maxZ: 0.25 }],
+    customizableSlots: [
+      { slot: 'fabric_main', label: 'Sectional Fabric', paletteKey: 'fabric' },
+      { slot: 'fabric_accent', label: 'Pillows', paletteKey: 'accent' },
+      { slot: 'wood_main', label: 'Legs', paletteKey: 'wood' },
+    ],
+  },
+  {
     id: 'armchair_cozy',
     name: 'Armchair',
     category: 'seating',
@@ -194,6 +209,19 @@ export const CATALOG: CatalogItem[] = [
     ],
   },
   {
+    id: 'wardrobe',
+    name: 'Wardrobe',
+    category: 'storage',
+    placement: 'floor',
+    size: [1.20, 1.96, 0.62],
+    model: '/models/wardrobe.glb',
+    thumb: '/thumbs/wardrobe.png',
+    customizableSlots: [
+      { slot: 'wood_main', label: 'Cabinet Wood', paletteKey: 'wood' },
+      { slot: 'fabric_accent', label: 'Doors', paletteKey: 'accent' },
+    ],
+  },
+  {
     id: 'wall_shelf',
     name: 'Wall Shelf',
     category: 'storage',
@@ -264,6 +292,43 @@ export const CATALOG: CatalogItem[] = [
       { slot: 'lamp_bulb', label: 'Bulb Glow', paletteKey: 'accent' },
     ],
   },
+  {
+    id: 'cozy_fireplace',
+    name: 'Fireplace',
+    category: 'lighting',
+    placement: 'floor',
+    size: [1.48, 1.17, 0.60],
+    model: '/models/cozy_fireplace.glb',
+    thumb: '/thumbs/cozy_fireplace.png',
+    interactive: 'light',
+    lightOffset: [0, 0.42, 0.28],
+    lightColor: '#FFAA58',
+    lightIntensity: 2.3,
+    lightDistance: 6.2,
+    surfaces: [{ y: 1.17, minX: -0.66, maxX: 0.66, minZ: -0.22, maxZ: 0.22 }],
+    customizableSlots: [
+      { slot: 'ceramic', label: 'Hearth Stone', paletteKey: 'ceramic' },
+      { slot: 'wood_main', label: 'Mantel Wood', paletteKey: 'wood' },
+    ],
+  },
+  {
+    id: 'candle_trio',
+    name: 'Candle Trio',
+    category: 'lighting',
+    placement: 'surface',
+    size: [0.30, 0.22, 0.30],
+    model: '/models/candle_trio.glb',
+    thumb: '/thumbs/candle_trio.png',
+    interactive: 'light',
+    lightOffset: [0, 0.22, 0],
+    lightColor: '#FFC978',
+    lightIntensity: 1.1,
+    lightDistance: 3.4,
+    customizableSlots: [
+      { slot: 'ceramic', label: 'Candle Wax', paletteKey: 'ceramic' },
+      { slot: 'wood_main', label: 'Tray', paletteKey: 'wood' },
+    ],
+  },
 
   // ---- PLANTS & PETS ----
   {
@@ -278,6 +343,35 @@ export const CATALOG: CatalogItem[] = [
     customizableSlots: [
       { slot: 'plant_leaf', label: 'Leaves', paletteKey: 'plant' },
       { slot: 'pot', label: 'Planter Pot', paletteKey: 'ceramic' },
+    ],
+  },
+  {
+    id: 'fiddle_tree',
+    name: 'Fiddle Tree',
+    category: 'plants',
+    placement: 'floor',
+    size: [0.70, 1.72, 0.70],
+    model: '/models/fiddle_tree.glb',
+    thumb: '/thumbs/fiddle_tree.png',
+    sway: true,
+    customizableSlots: [
+      { slot: 'plant_leaf', label: 'Foliage', paletteKey: 'plant' },
+      { slot: 'rug_trim', label: 'Woven Basket', paletteKey: 'wood' },
+    ],
+  },
+  {
+    id: 'cat_tree',
+    name: 'Cat Tree',
+    category: 'plants',
+    placement: 'floor',
+    size: [0.72, 1.13, 0.68],
+    model: '/models/cat_tree.glb',
+    thumb: '/thumbs/cat_tree.png',
+    surfaces: [{ y: 1.06, minX: -0.24, maxX: 0.04, minZ: -0.20, maxZ: 0.04 }],
+    customizableSlots: [
+      { slot: 'fabric_main', label: 'Plush Trim', paletteKey: 'fabric' },
+      { slot: 'fabric_accent', label: 'Soft Base', paletteKey: 'accent' },
+      { slot: 'wood_main', label: 'Scratching Posts', paletteKey: 'wood' },
     ],
   },
   {
@@ -407,6 +501,21 @@ export const CATALOG: CatalogItem[] = [
       { slot: 'ceramic', label: 'Clock Face', paletteKey: 'ceramic' },
     ],
   },
+  {
+    id: 'hanging_plant',
+    name: 'Hanging Vine',
+    category: 'wall_art',
+    placement: 'wall',
+    defaultMountY: 1.88,
+    size: [0.44, 0.72, 0.28],
+    model: '/models/hanging_plant.glb',
+    thumb: '/thumbs/hanging_plant.png',
+    sway: true,
+    customizableSlots: [
+      { slot: 'plant_leaf', label: 'Vines', paletteKey: 'plant' },
+      { slot: 'ceramic', label: 'Wall Pot', paletteKey: 'ceramic' },
+    ],
+  },
 
   // ---- WINDOWS & DOORS (real recessed wall cutouts!) ----
   {
@@ -529,6 +638,24 @@ export const CATALOG: CatalogItem[] = [
       { slot: 'wood_main', label: 'Wood Plinth', paletteKey: 'wood' },
     ],
   },
+  {
+    id: 'smart_tv',
+    name: 'Cozy TV',
+    category: 'clutter',
+    placement: 'surface',
+    size: [1.06, 0.74, 0.16],
+    model: '/models/smart_tv.glb',
+    thumb: '/thumbs/smart_tv.png',
+    interactive: 'light',
+    lightOffset: [0, 0.42, 0.22],
+    lightColor: '#9CD5E8',
+    lightIntensity: 0.75,
+    lightDistance: 3.2,
+    customizableSlots: [
+      { slot: 'dark_detail', label: 'TV Frame', paletteKey: 'frame' },
+      { slot: 'screen_glow', label: 'Screen Glow', paletteKey: 'accent' },
+    ],
+  },
 
   // ---- BEDROOM ----
   {
@@ -544,6 +671,20 @@ export const CATALOG: CatalogItem[] = [
       { slot: 'fabric_main', label: 'Duvet Blanket', paletteKey: 'fabric' },
       { slot: 'fabric_accent', label: 'Sheets & Pillows', paletteKey: 'accent' },
       { slot: 'wood_main', label: 'Bed Frame', paletteKey: 'wood' },
+    ],
+  },
+  {
+    id: 'nightstand',
+    name: 'Nightstand',
+    category: 'bedroom',
+    placement: 'floor',
+    size: [0.52, 0.58, 0.46],
+    model: '/models/nightstand.glb',
+    thumb: '/thumbs/nightstand.png',
+    surfaces: [{ y: 0.58, minX: -0.22, maxX: 0.22, minZ: -0.18, maxZ: 0.18 }],
+    customizableSlots: [
+      { slot: 'wood_main', label: 'Wood Frame', paletteKey: 'wood' },
+      { slot: 'fabric_accent', label: 'Drawers', paletteKey: 'accent' },
     ],
   },
 
@@ -563,6 +704,20 @@ export const CATALOG: CatalogItem[] = [
     ],
   },
   {
+    id: 'kitchen_island',
+    name: 'Kitchen Island',
+    category: 'kitchen',
+    placement: 'floor',
+    size: [1.50, 0.88, 0.84],
+    model: '/models/kitchen_island.glb',
+    thumb: '/thumbs/kitchen_island.png',
+    surfaces: [{ y: 0.88, minX: -0.66, maxX: 0.66, minZ: -0.34, maxZ: 0.34 }],
+    customizableSlots: [
+      { slot: 'wood_main', label: 'Butcher Block', paletteKey: 'wood' },
+      { slot: 'fabric_accent', label: 'Island Base', paletteKey: 'accent' },
+    ],
+  },
+  {
     id: 'kitchen_sink',
     name: 'Sink Counter',
     category: 'kitchen',
@@ -574,6 +729,20 @@ export const CATALOG: CatalogItem[] = [
     customizableSlots: [
       { slot: 'wood_main', label: 'Countertop', paletteKey: 'wood' },
       { slot: 'ceramic', label: 'Cabinet Doors', paletteKey: 'ceramic' },
+    ],
+  },
+  {
+    id: 'kitchen_island',
+    name: 'Kitchen Island',
+    category: 'kitchen',
+    placement: 'floor',
+    size: [1.50, 0.88, 0.84],
+    model: '/models/kitchen_island.glb',
+    thumb: '/thumbs/kitchen_island.png',
+    surfaces: [{ y: 0.88, minX: -0.66, maxX: 0.66, minZ: -0.34, maxZ: 0.34 }],
+    customizableSlots: [
+      { slot: 'wood_main', label: 'Butcher Block', paletteKey: 'wood' },
+      { slot: 'fabric_accent', label: 'Island Base', paletteKey: 'accent' },
     ],
   },
   {
