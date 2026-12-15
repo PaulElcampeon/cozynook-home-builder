@@ -263,17 +263,19 @@ export const App: React.FC = () => {
 
           {toast && <div className="toast-hint panel-glass">{toast}</div>}
 
-          {/* Flip & Sell Buyer Brief Card (hidden while RoomDrawer is open so zero overlap) */}
+          {/* Flip & Sell Buyer Brief Card (hidden while RoomDrawer is open; also yields to ItemInspector on mobile via CSS) */}
           {gameMode === 'flip' && !roomDrawerOpen && (
-            <BuyerHud
-              buyer={activeBuyer}
-              evaluation={buyerEvaluation}
-              onSellHouse={handleSellHouse}
-              onSwitchBuyer={() => {
-                setGameMode('flip');
-                setShowWelcome(true);
-              }}
-            />
+            <div className={selectedItem && inspectorOpen ? 'hide-mobile' : ''}>
+              <BuyerHud
+                buyer={activeBuyer}
+                evaluation={buyerEvaluation}
+                onSellHouse={handleSellHouse}
+                onSwitchBuyer={() => {
+                  setGameMode('flip');
+                  setShowWelcome(true);
+                }}
+              />
+            </div>
           )}
 
           {roomDrawerOpen && (

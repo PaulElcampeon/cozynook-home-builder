@@ -432,10 +432,10 @@ def build_string_lights():
         pts.append((x, y, z))
         if i in (3, 7, 11, 15, 18, 21, 25, 29, 33):
             bulb_pts.append((x, y, z))
-    add_curve_tube("Cord", pts, radius=0.008, mat="dark_detail")
+    add_curve_tube("Cord", pts, radius=0.012, mat="dark_detail")
     for idx, (bx, by, bz) in enumerate(bulb_pts):
-        add_cyl(f"Socket{idx}", 0.012, 0.012, 0.028, (bx, by, bz - 0.014), mat="dark_detail")
-        add_sphere(f"Bulb{idx}", 0.032, (0.95, 0.95, 1.15), (bx, by, bz - 0.05), segs=14, rings=10, mat="lamp_bulb")
+        add_cyl(f"Socket{idx}", 0.016, 0.016, 0.032, (bx, by, bz - 0.016), mat="dark_detail")
+        add_sphere(f"Bulb{idx}", 0.048, (0.95, 0.95, 1.15), (bx, by, bz - 0.062), segs=14, rings=10, mat="lamp_bulb")
 
 
 def build_monstera_plant():

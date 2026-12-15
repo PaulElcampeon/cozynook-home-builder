@@ -281,22 +281,35 @@ export class SceneEngine {
 
     let item: PlacedItem;
     if (def.placement === 'wall' || def.placement === 'opening') {
-      // Pick wall with fewer items, and find clear spot along wall
+      // Pick wall with fewer items, and find clear non-overlapping spot along either wall
       const northItems = state.items.filter((i) => i.wall === 'north');
       const westItems = state.items.filter((i) => i.wall === 'west');
-      const wall: WallSide = northItems.length <= westItems.length ? 'north' : 'west';
-      const wallLen = wall === 'north' ? width : depth;
-      let wallPos = wallLen * 0.5;
-      const existing = state.items.filter((i) => i.wall === wall && i.wallPos !== undefined);
-      // Try offsets until clear
-      const candidates = [0.5, 0.3, 0.7, 0.22, 0.78, 0.42, 0.58];
-      for (const frac of candidates) {
-        const p = clamp(wallLen * frac, def.size[0] / 2 + 0.3, wallLen - def.size[0] / 2 - 0.3);
-        const collides = existing.some((e) => Math.abs((e.wallPos ?? 0) - p) < (def.size[0] * 0.65));
-        if (!collides) {
-          wallPos = p;
-          break;
+      const wallOrder: WallSide[] = northItems.length <= westItems.length ? ['north', 'west'] : ['west', 'north'];
+      let wall: WallSide = wallOrder[0];
+      let wallPos = (wall === 'north' ? width : depth) * 0.5;
+      const candidates = [0.5, 0.28, 0.72, 0.2, 0.8, 0.38, 0.62, 0.15, 0.85];
+      let foundSpot = false;
+      for (const candidateWall of wallOrder) {
+        const wallLen = candidateWall === 'north' ? width : depth;
+        const existing = state.items.filter((i) => i.wall === candidateWall && i.wallPos !== undefined);
+        for (const frac of candidates) {
+          const margin = def.size[0] / 2 + 0.22;
+          if (wallLen < margin * 2) continue;
+          const p = clamp(wallLen * frac, margin, wallLen - margin);
+          const collides = existing.some((e) => {
+            const eDef = CATALOG_MAP[e.catalogId];
+            const minGap = ((eDef?.size[0] ?? 0.6) + def.size[0]) * 0.5 + 0.16;
+            const sameBand = def.placement === 'opening' || eDef?.placement === 'opening' || Math.abs((e.y ?? 1.4) - (def.defaultMountY ?? 1.4)) < 0.75;
+            return sameBand && Math.abs((e.wallPos ?? 0) - p) < minGap;
+          });
+          if (!collides) {
+            wall = candidateWall;
+            wallPos = p;
+            foundSpot = true;
+            break;
+          }
         }
+        if (foundSpot) break;
       }
       const mountY = def.id.startsWith('door_')
         ? 0
@@ -354,21 +367,36 @@ export class SceneEngine {
         parentUid,
       };
     } else {
-      // Floor or rug item: find an open spot near center
+      // Floor or rug item: find a genuinely open spot using real AABB footprints!
       let px = 0;
       let pz = 0;
-      const offsets = [
-        [0, 0], [0.9, 0.5], [-0.9, 0.5], [0.5, -0.9], [-0.5, 1.1], [1.2, -0.4], [-1.2, -0.4],
-      ];
+      const halfW = def.size[0] / 2 + 0.08;
+      const halfD = def.size[2] / 2 + 0.08;
       const floorItems = state.items.filter((i) => !i.wall && CATALOG_MAP[i.catalogId]?.placement === 'floor');
-      for (const [ox, oz] of offsets) {
-        const cx = clamp(ox, -width / 2 + 0.6, width / 2 - 0.6);
-        const cz = clamp(oz, -depth / 2 + 0.6, depth / 2 - 0.6);
-        const busy = floorItems.some((f) => Math.hypot(f.x - cx, f.z - cz) < 0.72);
-        if (!busy || def.placement === 'rug') {
-          px = cx;
-          pz = cz;
-          break;
+      if (def.placement !== 'rug') {
+        const offsets: [number, number][] = [
+          [0, 0],
+          [0, -1.2], [-1.3, 0], [1.3, 0], [0, 1.2],
+          [-1.4, -1.3], [1.4, -1.3], [-1.4, 1.3], [1.4, 1.3],
+          [-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7],
+          [-1.9, -0.4], [1.9, -0.4], [-0.4, -1.9], [0.4, 1.8],
+        ];
+        for (const [ox, oz] of offsets) {
+          const cx = clamp(ox, -width / 2 + halfW, width / 2 - halfW);
+          const cz = clamp(oz, -depth / 2 + halfD, depth / 2 - halfD);
+          const overlaps = floorItems.some((f) => {
+            const fDef = CATALOG_MAP[f.catalogId];
+            if (!fDef) return false;
+            const fRot = Math.abs(Math.sin(f.rotation)) > 0.7;
+            const fw = (fRot ? fDef.size[2] : fDef.size[0]) / 2;
+            const fd = (fRot ? fDef.size[0] : fDef.size[2]) / 2;
+            return Math.abs(f.x - cx) < halfW + fw + 0.06 && Math.abs(f.z - cz) < halfD + fd + 0.06;
+          });
+          if (!overlaps) {
+            px = cx;
+            pz = cz;
+            break;
+          }
         }
       }
       item = {
