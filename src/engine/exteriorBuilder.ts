@@ -373,6 +373,63 @@ function buildCityCar(
   return g;
 }
 
+function makeCityGridTexture(isNight: boolean, isGolden: boolean): THREE.CanvasTexture {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+
+  // Concrete city block sidewalk base
+  ctx.fillStyle = isNight ? '#2B3140' : isGolden ? '#B9AEA0' : '#BEC2C6';
+  ctx.fillRect(0, 0, size, size);
+
+  // Subtle sidewalk paving lines
+  ctx.strokeStyle = isNight ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.06)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i < size; i += 32) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i, size);
+    ctx.moveTo(0, i);
+    ctx.lineTo(size, i);
+    ctx.stroke();
+  }
+
+  // Two-lane avenues (horizontal & vertical) forming Manhattan city blocks
+  const roadW = 108;
+  const roadColor = isNight ? '#191E29' : isGolden ? '#4A4D56' : '#4E555E';
+  ctx.fillStyle = roadColor;
+  ctx.fillRect(0, 0, size, roadW);
+  ctx.fillRect(0, 0, roadW, size);
+
+  // Curb edge highlights
+  ctx.fillStyle = isNight ? '#3A4254' : '#D2D4D6';
+  ctx.fillRect(roadW, roadW, size - roadW, 6);
+  ctx.fillRect(roadW, roadW, 6, size - roadW);
+
+  // Dashed yellow/cream center lane lines
+  ctx.fillStyle = isNight ? '#CFA84E' : '#F0CA65';
+  for (let p = roadW + 24; p < size - 12; p += 34) {
+    ctx.fillRect(p, roadW / 2 - 2, 18, 4);
+    ctx.fillRect(roadW / 2 - 2, p, 4, 18);
+  }
+
+  // Crisp white zebra crosswalk stripes around the intersection
+  ctx.fillStyle = isNight ? '#68738A' : '#E8ECEF';
+  for (let s = 14; s < roadW - 14; s += 16) {
+    ctx.fillRect(roadW + 6, s, 14, 8);
+    ctx.fillRect(s, roadW + 6, 8, 14);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(9, 9);
+  return tex;
+}
+
 function makeSkyscraperFacadeTexture(
   style: 'artdeco' | 'modern' | 'curtain',
   wallHex: string,
@@ -586,8 +643,8 @@ export function buildExterior(state: RoomState): BuiltExterior {
   const cars: AnimatedCar[] = [];
   const clouds: AnimatedCloud[] = [];
 
-  const marginBack = setting === 'penthouse' ? 0.32 : 3.15;
-  const marginFront = setting === 'penthouse' ? 2.25 : 2.45;
+  const marginBack = setting === 'penthouse' ? 0.32 : 6.4;
+  const marginFront = setting === 'penthouse' ? 2.25 : 5.4;
 
   const minX = -width / 2 - T - marginBack;
   const maxX = width / 2 + marginFront;
@@ -643,42 +700,23 @@ export function buildExterior(state: RoomState): BuiltExterior {
     },
   };
   if (setting !== 'penthouse') {
-    const [tBase, tDot, tLight, sideCol, underCol] = topPalette[setting][mood];
-    const topTex = makeSpeckledTexture(tBase, tDot, tLight, setting === 'street' ? 3 : 4);
-    const topMat = new THREE.MeshStandardMaterial({ map: topTex, roughness: setting === 'snow' ? 0.65 : rain ? 0.60 : 0.88 });
-    const sideMat = new THREE.MeshStandardMaterial({ color: sideCol, roughness: 0.85 });
-    const underMat = new THREE.MeshStandardMaterial({ color: underCol, roughness: 0.90 });
-    disposables.push(topTex, topMat, sideMat, underMat);
-
-    const grassH = 0.15;
-    const lawnMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(islandW, grassH, islandD),
-      [sideMat, sideMat, topMat, underMat, sideMat, sideMat]
-    );
-    lawnMesh.position.set(centerX, lawnY - grassH / 2, centerZ);
-    lawnMesh.receiveShadow = true;
-    lawnMesh.castShadow = true;
-    group.add(lawnMesh);
-
-    const soilH = 0.22;
-    const soilMesh = new THREE.Mesh(new THREE.BoxGeometry(islandW - 0.14, soilH, islandD - 0.14), underMat);
-    soilMesh.position.set(centerX, lawnY - grassH - soilH / 2, centerZ);
-    soilMesh.castShadow = true;
-    soilMesh.receiveShadow = true;
-    group.add(soilMesh);
-
-    // Soft studio drop shadow beneath the diorama island
-    const islandShadowMat = new THREE.MeshBasicMaterial({
-      map: getContactShadowTexture(),
-      transparent: true,
-      opacity: mood === 'night' ? 0.52 : 0.36,
-      depthWrite: false,
+    const [tBase, tDot, tLight] = topPalette[setting][mood];
+    const groundTex =
+      setting === 'street'
+        ? makeCityGridTexture(mood === 'night', mood === 'golden')
+        : makeSpeckledTexture(tBase, tDot, tLight, 14);
+    const groundMat = new THREE.MeshStandardMaterial({
+      map: groundTex,
+      roughness: setting === 'snow' ? 0.65 : rain ? 0.60 : 0.90,
     });
-    const islandShadow = new THREE.Mesh(new THREE.PlaneGeometry(islandW * 1.15, islandD * 1.15), islandShadowMat);
-    islandShadow.rotation.x = -Math.PI / 2;
-    islandShadow.position.set(centerX + 0.18, lawnY - grassH - soilH - 0.015, centerZ + 0.18);
-    group.add(islandShadow);
-    disposables.push(islandShadowMat);
+    disposables.push(groundTex, groundMat);
+
+    // Expansive continuous world ground stretching seamlessly to the horizon!
+    const worldGround = new THREE.Mesh(new THREE.PlaneGeometry(62, 62), groundMat);
+    worldGround.rotation.x = -Math.PI / 2;
+    worldGround.position.set(0, lawnY, 0);
+    worldGround.receiveShadow = true;
+    group.add(worldGround);
   }
 
   let fireflies: THREE.Points | undefined;
@@ -686,7 +724,7 @@ export function buildExterior(state: RoomState): BuiltExterior {
   let rainLines: THREE.LineSegments | undefined;
 
   // ============================================================================
-  // SETTING 1: COZY GARDEN
+  // SETTING 1: EXPANSIVE COUNTRYSIDE GARDEN & MEADOW
   // ============================================================================
   if (setting === 'garden') {
     const fenceMat = new THREE.MeshStandardMaterial({ color: mood === 'night' ? '#5E534A' : '#DECBB2', roughness: 0.78 });
@@ -695,15 +733,46 @@ export function buildExterior(state: RoomState): BuiltExterior {
       roughness: 0.85,
       flatShading: true,
     });
-    disposables.push(fenceMat, bushMat);
+    const hillMat = new THREE.MeshStandardMaterial({
+      color: mood === 'night' ? '#1E3538' : mood === 'golden' ? '#7E9C52' : '#73A45D',
+      roughness: 0.90,
+      flatShading: true,
+    });
+    disposables.push(fenceMat, bushMat, hillMat);
 
+    // Gentle rolling countryside hills in the background
+    for (const [hx, hz, rx, ry, rz] of [
+      [-width / 2 - 5.5, -depth / 2 - 6.8, 5.2, 1.55, 3.8],
+      [1.2, -depth / 2 - 7.8, 6.0, 1.85, 4.2],
+      [width / 2 + 5.8, -depth / 2 - 6.0, 4.8, 1.45, 3.6],
+      [-width / 2 - 7.4, 0.8, 4.4, 1.35, 5.2],
+    ] as [number, number, number, number, number][]) {
+      const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), hillMat);
+      hill.scale.set(rx, ry, rz);
+      hill.position.set(hx, lawnY - ry * 0.32, hz);
+      hill.receiveShadow = true;
+      group.add(hill);
+    }
+
+    // Lush 16-tree botanical grove (oaks, pines & cherry blossoms across near + far rings!)
     const treeSpecs: Array<{ kind: 'oak' | 'pine' | 'blossom'; x: number; z: number; scale: number; phase: number }> = [
-      { kind: 'oak', x: -width / 2 - T - 1.55, z: -depth / 2 - T - 1.45, scale: 1.18, phase: 0.4 },
-      { kind: 'pine', x: width / 2 - 0.55, z: -depth / 2 - T - 1.65, scale: 1.12, phase: 1.7 },
-      { kind: 'oak', x: width / 2 + 1.25, z: -depth / 2 - T - 0.95, scale: 0.92, phase: 2.2 },
-      { kind: 'blossom', x: -width / 2 - T - 1.58, z: depth / 2 - 0.65, scale: 1.02, phase: 2.9 },
-      { kind: 'pine', x: -width / 2 - T - 1.85, z: 0.12, scale: 0.92, phase: 4.1 },
-      { kind: 'blossom', x: 0.15, z: -depth / 2 - T - 1.85, scale: 0.95, phase: 5.0 },
+      { kind: 'oak', x: -width / 2 - T - 1.7, z: -depth / 2 - T - 1.6, scale: 1.24, phase: 0.4 },
+      { kind: 'pine', x: width / 2 - 0.5, z: -depth / 2 - T - 1.9, scale: 1.18, phase: 1.7 },
+      { kind: 'oak', x: width / 2 + 1.6, z: -depth / 2 - T - 1.1, scale: 0.98, phase: 2.2 },
+      { kind: 'blossom', x: -width / 2 - T - 1.8, z: depth / 2 - 0.6, scale: 1.08, phase: 2.9 },
+      { kind: 'pine', x: -width / 2 - T - 2.1, z: 0.2, scale: 0.96, phase: 4.1 },
+      { kind: 'blossom', x: 0.15, z: -depth / 2 - T - 2.1, scale: 1.02, phase: 5.0 },
+      // Outer sunlit meadow grove
+      { kind: 'oak', x: -width / 2 - 4.4, z: -depth / 2 - 4.2, scale: 1.45, phase: 0.8 },
+      { kind: 'blossom', x: -1.6, z: -depth / 2 - 4.8, scale: 1.32, phase: 1.5 },
+      { kind: 'pine', x: 2.8, z: -depth / 2 - 4.6, scale: 1.42, phase: 2.4 },
+      { kind: 'oak', x: width / 2 + 4.2, z: -depth / 2 - 3.6, scale: 1.35, phase: 3.1 },
+      { kind: 'blossom', x: width / 2 + 4.4, z: -0.2, scale: 1.18, phase: 3.9 },
+      { kind: 'oak', x: width / 2 + 4.8, z: depth / 2 + 2.2, scale: 1.12, phase: 4.7 },
+      { kind: 'pine', x: -width / 2 - 4.6, z: -1.4, scale: 1.32, phase: 5.3 },
+      { kind: 'oak', x: -width / 2 - 4.8, z: 2.4, scale: 1.25, phase: 0.2 },
+      { kind: 'blossom', x: -width / 2 - 3.4, z: depth / 2 + 3.4, scale: 1.05, phase: 1.9 },
+      { kind: 'pine', x: 1.4, z: depth / 2 + 4.6, scale: 0.92, phase: 2.7 },
     ];
     for (const ts of treeSpecs) {
       const built = buildStylizedTree(ts.kind, ts.x, lawnY, ts.z, ts.scale, mood, rain, trunkMat, disposables);
@@ -711,9 +780,9 @@ export function buildExterior(state: RoomState): BuiltExterior {
       trees.push({ crown: built.crown, phase: ts.phase, amp: rain ? 0.036 : 0.018 });
     }
 
-    // Miniature garden pond with pebbles & lotus lily pads
-    const pondX = width / 2 + 1.42;
-    const pondZ = -0.75;
+    // Expanded garden pond with pebbles & lotus lily pads
+    const pondX = width / 2 + 2.05;
+    const pondZ = -0.65;
     const waterMat = new THREE.MeshStandardMaterial({
       color: mood === 'night' ? '#244A64' : mood === 'golden' ? '#6CA6B2' : '#6CC2D4',
       roughness: 0.15,
@@ -723,37 +792,41 @@ export function buildExterior(state: RoomState): BuiltExterior {
     const lotusMat = new THREE.MeshStandardMaterial({ color: '#F5A9BC', roughness: 0.65 });
     disposables.push(waterMat, lilyMat, lotusMat);
 
-    const pondWater = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.72, 0.035, 22), waterMat);
-    pondWater.scale.set(0.88, 1, 1.28);
+    const pondWater = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.12, 0.035, 24), waterMat);
+    pondWater.scale.set(0.92, 1, 1.35);
     pondWater.position.set(pondX, lawnY + 0.008, pondZ);
     group.add(pondWater);
 
-    for (let i = 0; i < 12; i++) {
-      const ang = (i / 12) * Math.PI * 2;
-      const pebble = new THREE.Mesh(new THREE.DodecahedronGeometry(0.075 + (i % 3) * 0.025, 0), stoneMat);
+    for (let i = 0; i < 16; i++) {
+      const ang = (i / 16) * Math.PI * 2;
+      const pebble = new THREE.Mesh(new THREE.DodecahedronGeometry(0.09 + (i % 3) * 0.03, 0), stoneMat);
       pebble.scale.set(1.2, 0.55, 1.0);
-      pebble.position.set(pondX + Math.cos(ang) * 0.60, lawnY + 0.025, pondZ + Math.sin(ang) * 0.86);
+      pebble.position.set(pondX + Math.cos(ang) * 0.94, lawnY + 0.025, pondZ + Math.sin(ang) * 1.36);
       group.add(pebble);
     }
-    for (const [lx, lz, lr] of [[pondX - 0.16, pondZ - 0.18, 0.14], [pondX + 0.14, pondZ + 0.24, 0.12]] as [number, number, number][]) {
+    for (const [lx, lz, lr] of [
+      [pondX - 0.25, pondZ - 0.32, 0.17],
+      [pondX + 0.22, pondZ + 0.38, 0.15],
+      [pondX - 0.12, pondZ + 0.52, 0.13],
+    ] as [number, number, number][]) {
       const pad = new THREE.Mesh(new THREE.CylinderGeometry(lr, lr, 0.012, 14), lilyMat);
       pad.position.set(lx, lawnY + 0.030, lz);
       group.add(pad);
     }
-    const lotus = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), lotusMat);
+    const lotus = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), lotusMat);
     lotus.scale.set(1.1, 0.7, 1.1);
-    lotus.position.set(pondX - 0.16, lawnY + 0.052, pondZ - 0.18);
+    lotus.position.set(pondX - 0.25, lawnY + 0.055, pondZ - 0.32);
     group.add(lotus);
 
     // Wooden bench & red mailbox
     const benchGroup = new THREE.Group();
-    benchGroup.position.set(-width / 2 + 0.75, lawnY, depth / 2 + 1.48);
+    benchGroup.position.set(-width / 2 + 0.75, lawnY, depth / 2 + 1.55);
     benchGroup.rotation.y = Math.PI;
-    const bSeat = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.06, 0.34), fenceMat);
+    const bSeat = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.06, 0.35), fenceMat);
     bSeat.position.set(0, 0.30, 0);
     bSeat.castShadow = true;
     benchGroup.add(bSeat);
-    const bBack = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.28, 0.05), fenceMat);
+    const bBack = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.28, 0.05), fenceMat);
     bBack.position.set(0, 0.50, -0.15);
     bBack.rotation.x = -0.15;
     bBack.castShadow = true;
@@ -766,7 +839,7 @@ export function buildExterior(state: RoomState): BuiltExterior {
     group.add(benchGroup);
 
     const mbGroup = new THREE.Group();
-    mbGroup.position.set(width / 2 + 1.18, lawnY, depth / 2 + 1.55);
+    mbGroup.position.set(width / 2 + 1.25, lawnY, depth / 2 + 1.65);
     const mbPost = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.68, 8), trunkMat);
     mbPost.position.y = 0.34;
     mbGroup.add(mbPost);
@@ -777,32 +850,43 @@ export function buildExterior(state: RoomState): BuiltExterior {
     mbGroup.add(mbBox);
     group.add(mbGroup);
 
-    // Fences, bushes, stepping stones, lanterns
-    const northFence = buildFenceSegment(Math.max(2.6, width + 0.6), fenceMat);
-    northFence.position.set(0.15, lawnY, minZ + 0.28);
+    // Cozy timber yard fences enclosing the inner garden
+    const yardBackZ = -depth / 2 - T - 2.95;
+    const yardLeftX = -width / 2 - T - 2.95;
+    const northFence = buildFenceSegment(Math.max(4.8, width + 3.2), fenceMat);
+    northFence.position.set(0.35, lawnY, yardBackZ);
     group.add(northFence);
-    const westFence = buildFenceSegment(Math.max(2.6, depth + 0.6), fenceMat);
+    const westFence = buildFenceSegment(Math.max(4.8, depth + 3.2), fenceMat);
     westFence.rotation.y = Math.PI / 2;
-    westFence.position.set(minX + 0.28, lawnY, 0.15);
+    westFence.position.set(yardLeftX, lawnY, 0.35);
     group.add(westFence);
 
     const flowerPalette = mood === 'night' ? ['#E8D6A8', '#D8A2B8', '#A5B8D8'] : ['#FFF4CC', '#F28B82', '#F7B764', '#C9A7EB'];
     for (const [bx, bz, bs] of [
-      [width / 2 + 0.75, -depth / 2 + 0.25, 0.98],
-      [width / 2 + 1.65, -depth / 2 + 1.15, 0.85],
-      [width / 2 + 0.88, depth / 2 - 0.55, 0.86],
-      [-width / 2 + 0.25, depth / 2 + 0.78, 0.92],
-      [-width / 2 - 0.85, depth / 2 + 1.45, 0.95],
+      [width / 2 + 0.85, -depth / 2 + 0.25, 1.02],
+      [width / 2 + 2.85, -depth / 2 + 1.35, 0.95],
+      [width / 2 + 0.95, depth / 2 - 0.45, 0.92],
+      [width / 2 + 3.15, depth / 2 + 1.15, 1.08],
+      [-width / 2 + 0.25, depth / 2 + 0.85, 0.95],
+      [-width / 2 - 1.15, depth / 2 + 1.65, 1.05],
+      [-width / 2 - 2.45, depth / 2 + 2.35, 1.12],
+      [0.45, depth / 2 + 2.85, 0.96],
+      [2.55, depth / 2 + 2.55, 1.04],
+      [-width / 2 - 2.85, -0.85, 1.05],
     ] as [number, number, number][]) {
       group.add(buildBushWithFlowers(bx, lawnY, bz, bs, bushMat, flowerPalette, disposables));
     }
 
+    // Winding stepping-stone garden walkway
     for (const [sx, sz, rx, rz] of [
       [0.18, depth / 2 + 0.62, 0.34, 0.22],
-      [0.74, depth / 2 + 0.82, 0.30, 0.22],
-      [1.26, depth / 2 + 1.05, 0.30, 0.22],
-      [width / 2 + 0.58, 0.55, 0.26, 0.32],
-      [width / 2 + 0.66, 1.18, 0.26, 0.30],
+      [0.74, depth / 2 + 0.92, 0.30, 0.22],
+      [1.32, depth / 2 + 1.25, 0.32, 0.22],
+      [1.82, depth / 2 + 1.72, 0.32, 0.24],
+      [2.25, depth / 2 + 2.32, 0.34, 0.24],
+      [2.65, depth / 2 + 2.98, 0.32, 0.24],
+      [width / 2 + 0.62, 0.55, 0.26, 0.32],
+      [width / 2 + 0.70, 1.22, 0.26, 0.30],
     ] as [number, number, number, number][]) {
       const stone = new THREE.Mesh(new THREE.CylinderGeometry(rx, rx * 1.08, 0.045, 8), stoneMat);
       stone.scale.set(1, 1, rz / rx);
@@ -810,25 +894,43 @@ export function buildExterior(state: RoomState): BuiltExterior {
       group.add(stone);
     }
 
-    group.add(buildGardenLantern(width / 2 + 0.92, lawnY, depth / 2 + 0.78, lanternsLit, postMat, disposables));
-    group.add(buildGardenLantern(-width / 2 + 0.95, lawnY, depth / 2 + 0.92, lanternsLit, postMat, disposables));
-    group.add(buildGardenLantern(width / 2 + 0.96, lawnY, -depth / 2 + 0.90, lanternsLit, postMat, disposables));
+    group.add(buildGardenLantern(width / 2 + 0.95, lawnY, depth / 2 + 0.85, lanternsLit, postMat, disposables));
+    group.add(buildGardenLantern(-width / 2 + 0.95, lawnY, depth / 2 + 0.95, lanternsLit, postMat, disposables));
+    group.add(buildGardenLantern(width / 2 + 0.98, lawnY, -depth / 2 + 0.90, lanternsLit, postMat, disposables));
+    group.add(buildGardenLantern(2.95, lawnY, depth / 2 + 2.85, lanternsLit, postMat, disposables));
   }
 
   // ============================================================================
-  // SETTING 2: DEEP WOODLAND FOREST
+  // SETTING 2: DEEP ENCHANTED WOODLAND FOREST
   // ============================================================================
   if (setting === 'forest') {
     const forestTrees: Array<{ kind: 'pine' | 'oak'; x: number; z: number; scale: number; phase: number }> = [
-      { kind: 'pine', x: -width / 2 - T - 1.35, z: -depth / 2 - T - 1.35, scale: 1.42, phase: 0.2 },
-      { kind: 'pine', x: -width / 2 - T - 2.25, z: -depth / 2 - T - 0.35, scale: 1.22, phase: 1.1 },
-      { kind: 'pine', x: -width / 2 - T - 1.55, z: 0.45, scale: 1.18, phase: 2.0 },
-      { kind: 'oak', x: -width / 2 - T - 1.65, z: depth / 2 - 0.55, scale: 1.08, phase: 2.8 },
-      { kind: 'pine', x: -0.45, z: -depth / 2 - T - 1.55, scale: 1.35, phase: 3.4 },
-      { kind: 'oak', x: 1.15, z: -depth / 2 - T - 1.65, scale: 1.15, phase: 4.1 },
-      { kind: 'pine', x: width / 2 + 0.55, z: -depth / 2 - T - 1.25, scale: 1.32, phase: 4.9 },
-      { kind: 'pine', x: width / 2 + 1.55, z: -depth / 2 + 0.35, scale: 1.05, phase: 5.5 },
-      { kind: 'pine', x: -width / 2 - T - 0.45, z: depth / 2 + 1.25, scale: 0.85, phase: 0.9 },
+      // Inner woodland ring
+      { kind: 'pine', x: -width / 2 - T - 1.35, z: -depth / 2 - T - 1.35, scale: 1.48, phase: 0.2 },
+      { kind: 'pine', x: -width / 2 - T - 2.45, z: -depth / 2 - T - 0.25, scale: 1.28, phase: 1.1 },
+      { kind: 'pine', x: -width / 2 - T - 1.65, z: 0.55, scale: 1.24, phase: 2.0 },
+      { kind: 'oak', x: -width / 2 - T - 1.75, z: depth / 2 - 0.55, scale: 1.15, phase: 2.8 },
+      { kind: 'pine', x: -0.45, z: -depth / 2 - T - 1.65, scale: 1.42, phase: 3.4 },
+      { kind: 'oak', x: 1.25, z: -depth / 2 - T - 1.75, scale: 1.22, phase: 4.1 },
+      { kind: 'pine', x: width / 2 + 0.65, z: -depth / 2 - T - 1.35, scale: 1.38, phase: 4.9 },
+      { kind: 'pine', x: width / 2 + 1.85, z: -depth / 2 + 0.35, scale: 1.18, phase: 5.5 },
+      { kind: 'pine', x: -width / 2 - T - 0.65, z: depth / 2 + 1.45, scale: 0.95, phase: 0.9 },
+      // Deep outer spruce & oak canopy!
+      { kind: 'pine', x: -width / 2 - 4.4, z: -depth / 2 - 4.2, scale: 1.75, phase: 0.6 },
+      { kind: 'pine', x: -2.2, z: -depth / 2 - 4.8, scale: 1.68, phase: 1.3 },
+      { kind: 'oak', x: 0.6, z: -depth / 2 - 5.2, scale: 1.52, phase: 2.1 },
+      { kind: 'pine', x: 3.4, z: -depth / 2 - 4.6, scale: 1.65, phase: 2.9 },
+      { kind: 'pine', x: width / 2 + 4.2, z: -depth / 2 - 3.4, scale: 1.58, phase: 3.6 },
+      { kind: 'oak', x: width / 2 + 4.8, z: -0.8, scale: 1.38, phase: 4.2 },
+      { kind: 'pine', x: width / 2 + 4.4, z: 1.8, scale: 1.32, phase: 4.8 },
+      { kind: 'pine', x: width / 2 + 3.6, z: depth / 2 + 3.2, scale: 1.18, phase: 5.4 },
+      { kind: 'pine', x: -width / 2 - 4.6, z: -1.8, scale: 1.62, phase: 0.4 },
+      { kind: 'oak', x: -width / 2 - 5.2, z: 0.8, scale: 1.46, phase: 1.6 },
+      { kind: 'pine', x: -width / 2 - 4.4, z: 3.2, scale: 1.38, phase: 2.5 },
+      { kind: 'pine', x: -width / 2 - 2.4, z: depth / 2 + 3.8, scale: 1.15, phase: 3.2 },
+      { kind: 'oak', x: -0.2, z: depth / 2 + 4.8, scale: 1.05, phase: 4.0 },
+      { kind: 'pine', x: -width / 2 - 7.0, z: -depth / 2 - 2.2, scale: 1.72, phase: 1.8 },
+      { kind: 'pine', x: width / 2 + 6.8, z: -depth / 2 - 1.5, scale: 1.62, phase: 3.9 },
     ];
     for (const ts of forestTrees) {
       const built = buildStylizedTree(ts.kind, ts.x, lawnY, ts.z, ts.scale, mood, rain, trunkMat, disposables);
@@ -836,17 +938,38 @@ export function buildExterior(state: RoomState): BuiltExterior {
       trees.push({ crown: built.crown, phase: ts.phase, amp: rain ? 0.036 : 0.020 });
     }
 
-    // Mossy woodland boulders
+    // Winding crystal forest stream curving along the right & front-right clearing!
+    const streamMat = new THREE.MeshStandardMaterial({
+      color: mood === 'night' ? '#1E3F54' : mood === 'golden' ? '#5A8E9E' : '#5BB0C6',
+      roughness: 0.14,
+      metalness: 0.16,
+    });
     const rockMat = new THREE.MeshStandardMaterial({ color: mood === 'night' ? '#49525E' : '#858B84', roughness: 0.90, flatShading: true });
     const mushCapMat = new THREE.MeshStandardMaterial({ color: '#D65A4F', roughness: 0.65 });
     const mushStemMat = new THREE.MeshStandardMaterial({ color: '#F5EBD8', roughness: 0.8 });
-    disposables.push(rockMat, mushCapMat, mushStemMat);
+    disposables.push(streamMat, rockMat, mushCapMat, mushStemMat);
 
+    for (const [bx, bz, rw, rl, rot] of [
+      [width / 2 + 2.55, -depth / 2 - 1.5, 1.05, 3.6, 0.18],
+      [width / 2 + 2.15, 0.85, 1.15, 3.8, -0.25],
+      [width / 2 + 1.15, depth / 2 + 2.65, 1.20, 4.2, -0.78],
+      [-1.15, depth / 2 + 4.05, 1.25, 4.8, -1.25],
+    ] as [number, number, number, number, number][]) {
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(rw * 0.55, rw * 0.55, 0.03, 14), streamMat);
+      seg.scale.set(1, 1, rl / rw);
+      seg.rotation.y = rot;
+      seg.position.set(bx, lawnY + 0.008, bz);
+      group.add(seg);
+    }
+
+    // Mossy woodland boulders
     for (const [rx, rz, rs] of [
-      [width / 2 + 1.15, 0.35, 0.42],
-      [width / 2 + 1.52, 0.72, 0.28],
-      [-width / 2 + 0.55, depth / 2 + 1.15, 0.36],
-      [0.95, depth / 2 + 1.45, 0.32],
+      [width / 2 + 1.35, 0.35, 0.45],
+      [width / 2 + 1.72, 0.82, 0.30],
+      [width / 2 + 3.05, 1.95, 0.52],
+      [-width / 2 + 0.55, depth / 2 + 1.25, 0.40],
+      [0.95, depth / 2 + 1.65, 0.36],
+      [-width / 2 - 2.65, depth / 2 + 1.85, 0.48],
     ] as [number, number, number][]) {
       const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rs, 0), rockMat);
       rock.scale.set(1.2, 0.72, 1.05);
@@ -855,20 +978,27 @@ export function buildExterior(state: RoomState): BuiltExterior {
       group.add(rock);
     }
 
-    // Fallen hollow log on front-left clearing
-    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 1.35, 9), trunkMat);
-    log.rotation.z = Math.PI / 2;
-    log.rotation.y = 0.35;
-    log.position.set(-width / 2 + 1.35, lawnY + 0.16, depth / 2 + 1.25);
-    log.castShadow = true;
-    group.add(log);
+    // Fallen hollow logs
+    for (const [lx, lz, rot, len] of [
+      [-width / 2 + 1.35, depth / 2 + 1.35, 0.35, 1.55],
+      [width / 2 + 2.85, -1.35, -0.55, 1.45],
+    ] as [number, number, number, number][]) {
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, len, 9), trunkMat);
+      log.rotation.z = Math.PI / 2;
+      log.rotation.y = rot;
+      log.position.set(lx, lawnY + 0.16, lz);
+      log.castShadow = true;
+      group.add(log);
+    }
 
-    // Cute red-capped woodland toadstool mushrooms!
+    // Cute red-capped woodland toadstool mushroom clusters!
     for (const [mx, mz, ms] of [
-      [width / 2 + 0.82, 0.65, 1.0],
-      [width / 2 + 0.98, 0.82, 0.72],
-      [-width / 2 + 0.95, depth / 2 + 0.88, 0.9],
-      [-width / 2 + 1.15, depth / 2 + 0.78, 0.65],
+      [width / 2 + 0.85, 0.65, 1.05],
+      [width / 2 + 1.02, 0.85, 0.75],
+      [-width / 2 + 0.95, depth / 2 + 0.88, 0.95],
+      [-width / 2 + 1.18, depth / 2 + 0.78, 0.68],
+      [-width / 2 - 1.45, depth / 2 + 1.75, 1.0],
+      [0.65, depth / 2 + 2.25, 0.85],
     ] as [number, number, number][]) {
       const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03 * ms, 0.04 * ms, 0.14 * ms, 8), mushStemMat);
       stem.position.set(mx, lawnY + 0.07 * ms, mz);
@@ -878,118 +1008,142 @@ export function buildExterior(state: RoomState): BuiltExterior {
       group.add(cap);
     }
 
-    // Warm woodland trail lanterns
-    group.add(buildGardenLantern(width / 2 + 0.85, lawnY, depth / 2 + 0.85, lanternsLit, postMat, disposables));
-    group.add(buildGardenLantern(-width / 2 + 0.25, lawnY, depth / 2 + 1.35, lanternsLit, postMat, disposables));
+    group.add(buildGardenLantern(width / 2 + 0.88, lawnY, depth / 2 + 0.88, lanternsLit, postMat, disposables));
+    group.add(buildGardenLantern(-width / 2 + 0.25, lawnY, depth / 2 + 1.45, lanternsLit, postMat, disposables));
+    group.add(buildGardenLantern(width / 2 + 1.65, lawnY, -depth / 2 + 1.15, lanternsLit, postMat, disposables));
   }
 
   // ============================================================================
-  // SETTING 3: BUSY CITY STREET (Sidewalk, Asphalt Road, Crosswalk & Cruising Cars!)
+  // SETTING 3: LIVELY CITY STREET BLOCK (Boulevard, Crosswalks, Townhouses & 6 Cars!)
   // ============================================================================
   if (setting === 'street') {
     const asphaltMat = new THREE.MeshStandardMaterial({
       color: mood === 'night' ? '#252A34' : rain ? '#3E4550' : '#4C525C',
       roughness: rain ? 0.42 : 0.85,
     });
+    const sidewalkMat = new THREE.MeshStandardMaterial({
+      color: mood === 'night' ? '#3E4554' : mood === 'golden' ? '#D6C8B8' : '#D5D1C8',
+      roughness: 0.85,
+    });
     const stripeMat = new THREE.MeshBasicMaterial({ color: mood === 'night' ? '#D4CFC2' : '#FAF5E6' });
     const curbMat = new THREE.MeshStandardMaterial({ color: mood === 'night' ? '#586070' : '#B5ADA0', roughness: 0.82 });
     const hydrantMat = new THREE.MeshStandardMaterial({ color: '#D64D42', roughness: 0.48 });
     const planterMat = new THREE.MeshStandardMaterial({ color: '#7D6A5A', roughness: 0.8 });
     const shrubMat = new THREE.MeshStandardMaterial({ color: mood === 'night' ? '#244A40' : '#589456', roughness: 0.82 });
-    disposables.push(asphaltMat, stripeMat, curbMat, hydrantMat, planterMat, shrubMat);
+    disposables.push(asphaltMat, sidewalkMat, stripeMat, curbMat, hydrantMat, planterMat, shrubMat);
 
-    // Wide two-lane asphalt street along the front-south (+Z) & right-east (+X) edges!
-    const roadW = 1.62;
-    const roadZ = maxZ - roadW / 2 - 0.10;
-    const roadFront = new THREE.Mesh(new THREE.BoxGeometry(islandW - 0.08, 0.025, roadW), asphaltMat);
-    roadFront.position.set(centerX, lawnY + 0.012, roadZ);
+    // Raised concrete sidewalk plaza right around our home block
+    const plazaW = width + 3.4;
+    const plazaD = depth + 3.4;
+    const plaza = new THREE.Mesh(new THREE.BoxGeometry(plazaW, 0.08, plazaD), sidewalkMat);
+    plaza.position.set(-0.2, lawnY + 0.04, -0.2);
+    plaza.receiveShadow = true;
+    group.add(plaza);
+
+    // Wide two-lane city boulevard along the front-south (+Z) & right-east (+X) edges stretching far out!
+    const roadW = 2.4;
+    const roadZ = depth / 2 + 2.75;
+    const roadFront = new THREE.Mesh(new THREE.BoxGeometry(44, 0.03, roadW), asphaltMat);
+    roadFront.position.set(0, lawnY + 0.015, roadZ);
     roadFront.receiveShadow = true;
     group.add(roadFront);
 
-    const roadX = maxX - roadW / 2 - 0.10;
-    const roadSide = new THREE.Mesh(new THREE.BoxGeometry(roadW, 0.025, islandD - 0.08), asphaltMat);
-    roadSide.position.set(roadX, lawnY + 0.013, centerZ);
+    const roadX = width / 2 + 2.75;
+    const roadSide = new THREE.Mesh(new THREE.BoxGeometry(roadW, 0.03, 44), asphaltMat);
+    roadSide.position.set(roadX, lawnY + 0.016, 0);
     roadSide.receiveShadow = true;
     group.add(roadSide);
 
-    // Raised sidewalk curb strip separating apartment sidewalk from road
-    const curbFront = new THREE.Mesh(new THREE.BoxGeometry(islandW - roadW - 0.25, 0.06, 0.14), curbMat);
-    curbFront.position.set(minX + (islandW - roadW - 0.25) / 2, lawnY + 0.03, roadZ - roadW / 2 - 0.07);
-    group.add(curbFront);
-    const curbSide = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, islandD - roadW - 0.25), curbMat);
-    curbSide.position.set(roadX - roadW / 2 - 0.07, lawnY + 0.03, minZ + (islandD - roadW - 0.25) / 2);
-    group.add(curbSide);
-
-    // Dashed white lane divider lines along both roads
-    for (let x = minX + 0.45; x < roadX - roadW / 2 - 0.35; x += 0.95) {
-      const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.07), stripeMat);
+    // Crisp dashed lane dividers along both boulevards
+    for (let x = -18; x <= 18; x += 1.25) {
+      if (Math.abs(x - roadX) < roadW * 0.72) continue;
+      const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.08), stripeMat);
       dash.rotation.x = -Math.PI / 2;
-      dash.position.set(x, lawnY + 0.028, roadZ);
+      dash.position.set(x, lawnY + 0.034, roadZ);
       group.add(dash);
     }
-    for (let z = minZ + 0.45; z < roadZ - roadW / 2 - 0.35; z += 0.95) {
-      const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.48), stripeMat);
+    for (let z = -18; z <= 18; z += 1.25) {
+      if (Math.abs(z - roadZ) < roadW * 0.72) continue;
+      const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.62), stripeMat);
       dash.rotation.x = -Math.PI / 2;
-      dash.position.set(roadX, lawnY + 0.029, z);
+      dash.position.set(roadX, lawnY + 0.035, z);
       group.add(dash);
     }
 
-    // Zebra crosswalk right near the corner intersection!
-    for (let i = 0; i < 4; i++) {
-      const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.55), stripeMat);
-      bar.rotation.x = -Math.PI / 2;
-      bar.position.set(roadX - roadW / 2 - 0.48, lawnY + 0.029, roadZ - 0.46 + i * 0.30);
-      group.add(bar);
+    // Zebra crosswalks at the main corner intersection
+    for (let i = 0; i < 5; i++) {
+      const bar1 = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.72), stripeMat);
+      bar1.rotation.x = -Math.PI / 2;
+      bar1.position.set(roadX - roadW / 2 - 0.52, lawnY + 0.036, roadZ - 0.76 + i * 0.38);
+      group.add(bar1);
+      const bar2 = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.22), stripeMat);
+      bar2.rotation.x = -Math.PI / 2;
+      bar2.position.set(roadX - 0.76 + i * 0.38, lawnY + 0.036, roadZ - roadW / 2 - 0.52);
+      group.add(bar2);
     }
 
-    // Tall classic city streetlamps (glow warmly at Golden Hour & Night!)
-    group.add(buildGardenLantern(-width / 2 + 0.35, lawnY, roadZ - roadW / 2 - 0.26, lanternsLit, postMat, disposables, true));
-    group.add(buildGardenLantern(roadX - roadW / 2 - 0.26, lawnY, -depth / 2 + 0.55, lanternsLit, postMat, disposables, true));
+    // Tall glowing city streetlamps along the sidewalk
+    group.add(buildGardenLantern(-width / 2 + 0.35, lawnY + 0.08, roadZ - roadW / 2 - 0.32, lanternsLit, postMat, disposables, true));
+    group.add(buildGardenLantern(width / 2 + 0.75, lawnY + 0.08, roadZ - roadW / 2 - 0.32, lanternsLit, postMat, disposables, true));
+    group.add(buildGardenLantern(roadX - roadW / 2 - 0.32, lawnY + 0.08, -depth / 2 + 0.35, lanternsLit, postMat, disposables, true));
+    group.add(buildGardenLantern(-width / 2 - 3.6, lawnY + 0.08, roadZ - roadW / 2 - 0.32, lanternsLit, postMat, disposables, true));
 
-    // Red fire hydrant & sidewalk planters
+    // Fire hydrant & leafy street trees in sidewalk planters
     const hy = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.38, 10), hydrantMat);
-    hy.position.set(width / 2 + 0.25, lawnY + 0.19, roadZ - roadW / 2 - 0.24);
+    hy.position.set(width / 2 + 0.35, lawnY + 0.27, roadZ - roadW / 2 - 0.28);
     hy.castShadow = true;
     group.add(hy);
 
-    for (const [px, pz] of [[-width / 2 - T - 1.1, depth / 2 - 0.5], [width / 2 - 0.6, -depth / 2 - T - 1.1]] as [number, number][]) {
-      const box = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.30, 0.64), planterMat);
-      box.position.set(px, lawnY + 0.15, pz);
+    for (const [px, pz] of [
+      [-width / 2 - 1.1, depth / 2 + 0.9],
+      [width / 2 + 0.85, -depth / 2 - 0.4],
+      [-width / 2 - 1.2, -depth / 2 + 0.5],
+    ] as [number, number][]) {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.26, 0.72), planterMat);
+      box.position.set(px, lawnY + 0.21, pz);
       group.add(box);
-      const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 1), shrubMat);
-      bush.position.set(px, lawnY + 0.42, pz);
-      group.add(bush);
+      const stree = buildStylizedTree('oak', px, lawnY + 0.30, pz, 0.78, mood, rain, trunkMat, disposables);
+      group.add(stree.group);
+      trees.push({ crown: stree.crown, phase: px, amp: 0.015 });
     }
 
-    // Neighboring brick/plaster city buildings tucked behind the back walls for urban depth!
-    const bgBldg1 = buildSkyscraper(2.1, 3.6, 1.9, 'modern', mood === 'night' ? '#323A4A' : '#C98A6B', mood, 11, disposables);
-    bgBldg1.position.set(-width / 2 - T - 1.65, lawnY, -depth / 2 - T - 1.55);
-    group.add(bgBldg1);
-    const bgBldg2 = buildSkyscraper(1.8, 3.1, 1.6, 'modern', mood === 'night' ? '#2A3446' : '#7B9AA6', mood, 17, disposables);
-    bgBldg2.position.set(width / 2 - 0.65, lawnY, -depth / 2 - T - 1.65);
-    group.add(bgBldg2);
+    // 8 Neighboring City Townhouses, Brick Apartments & Corner Shops!
+    const bldgSpecs: Array<[number, number, number, number, number, 'artdeco' | 'modern', string]> = [
+      [-width / 2 - 2.6, -depth / 2 - 2.6, 2.8, 5.2, 2.5, 'modern', mood === 'night' ? '#323A4A' : '#C98A6B'],
+      [0.4, -depth / 2 - 2.8, 3.0, 4.6, 2.4, 'modern', mood === 'night' ? '#2A3446' : '#85A3AE'],
+      [width / 2 + 0.6, -depth / 2 - 3.2, 2.6, 5.8, 2.4, 'artdeco', mood === 'night' ? '#353F54' : '#D2C4B0'],
+      [-width / 2 - 3.4, 0.6, 2.6, 4.4, 2.6, 'modern', mood === 'night' ? '#3B4254' : '#C2A68C'],
+      [-width / 2 - 5.8, -depth / 2 - 1.8, 2.8, 6.2, 2.6, 'artdeco', mood === 'night' ? '#2B3548' : '#B5BDC4'],
+      [roadX + 3.2, -depth / 2 - 1.8, 2.8, 5.0, 2.6, 'modern', mood === 'night' ? '#313B4D' : '#C9977E'],
+      [roadX + 3.4, 1.2, 2.6, 4.0, 2.5, 'modern', mood === 'night' ? '#2D374A' : '#9EB3AE'],
+      [-width / 2 - 2.2, roadZ + 3.2, 2.8, 3.4, 2.4, 'modern', mood === 'night' ? '#333C4E' : '#C7B8A6'],
+    ];
+    bldgSpecs.forEach(([bx, bz, bw, bh, bd, style, col], idx) => {
+      const bldg = buildSkyscraper(bw, bh, bd, style, col, mood, idx + 11, disposables);
+      bldg.position.set(bx, lawnY, bz);
+      group.add(bldg);
+    });
 
-    // 3 Animated Low-Poly City Cars cruising smoothly along the street!
-    const car1 = buildCityCar('#E06B5C', mood === 'night', disposables);
-    car1.position.set(minX + 1.2, lawnY + 0.025, roadZ + 0.36);
-    group.add(car1);
-    cars.push({ group: car1, axis: 'x', min: minX + 0.55, max: maxX - 0.55, speed: 1.55 });
-
-    const car2 = buildCityCar('#5BA3A8', mood === 'night', disposables);
-    car2.rotation.y = Math.PI;
-    car2.position.set(maxX - 1.6, lawnY + 0.025, roadZ - 0.36);
-    group.add(car2);
-    cars.push({ group: car2, axis: 'x', min: minX + 0.55, max: maxX - 0.55, speed: -1.30 });
-
-    const car3 = buildCityCar('#E5B952', mood === 'night', disposables);
-    car3.rotation.y = -Math.PI / 2;
-    car3.position.set(roadX + 0.36, lawnY + 0.025, minZ + 1.4);
-    group.add(car3);
-    cars.push({ group: car3, axis: 'z', min: minZ + 0.55, max: maxZ - 0.55, speed: 1.42 });
+    // 6 Animated Low-Poly City Cars & Yellow Taxis cruising in both directions!
+    const streetCars: Array<{ x: number; z: number; col: string; axis: 'x' | 'z'; speed: number }> = [
+      { x: -7.0, z: roadZ + 0.55, col: '#E06B5C', axis: 'x', speed: 2.05 },
+      { x: 2.5, z: roadZ + 0.55, col: '#F2C138', axis: 'x', speed: 1.85 },
+      { x: 7.5, z: roadZ - 0.55, col: '#5BA3A8', axis: 'x', speed: -1.75 },
+      { x: -3.5, z: roadZ - 0.55, col: '#E5B952', axis: 'x', speed: -1.95 },
+      { x: roadX + 0.55, z: -6.5, col: '#F2C138', axis: 'z', speed: 1.85 },
+      { x: roadX - 0.55, z: 5.0, col: '#6D88C4', axis: 'z', speed: -1.65 },
+    ];
+    for (const sc of streetCars) {
+      const car = buildCityCar(sc.col, mood === 'night', disposables);
+      car.position.set(sc.x, lawnY + 0.032, sc.z);
+      car.rotation.y = sc.axis === 'x' ? (sc.speed > 0 ? 0 : Math.PI) : (sc.speed > 0 ? -Math.PI / 2 : Math.PI / 2);
+      group.add(car);
+      cars.push({ group: car, axis: sc.axis, min: -16, max: 16, speed: sc.speed });
+    }
   }
 
   // ============================================================================
-  // SETTING 4: SNOWY ALPINE MOUNTAINS (Peaks, Frosted Pines, Snowman & Snowfall!)
+  // SETTING 4: EXPANSIVE SNOWY ALPINE VALLEY & MOUNTAIN RANGE
   // ============================================================================
   if (setting === 'snow') {
     const mountainMat = new THREE.MeshStandardMaterial({
@@ -1011,45 +1165,64 @@ export function buildExterior(state: RoomState): BuiltExterior {
     const scarfMat = new THREE.MeshStandardMaterial({ color: '#D65A5A', roughness: 0.8 });
     disposables.push(mountainMat, snowCapMat, iceMat, carrotMat, scarfMat);
 
-    // Dramatic snow-capped jagged mountain peaks rising behind the back walls!
+    // Majestic 10-peak alpine mountain range wrapping behind & flanking the valley!
     const peaks: [number, number, number, number][] = [
-      [-width / 2 - T - 1.75, -depth / 2 - T - 1.55, 1.55, 4.1],
-      [-0.35, -depth / 2 - T - 1.95, 1.75, 4.6],
-      [width / 2 + 0.35, -depth / 2 - T - 1.65, 1.45, 3.7],
-      [-width / 2 - T - 1.95, 0.25, 1.35, 3.3],
+      [-width / 2 - T - 2.4, -depth / 2 - T - 2.6, 2.4, 5.8],
+      [-0.4, -depth / 2 - T - 3.6, 2.9, 7.2],
+      [width / 2 + 1.8, -depth / 2 - T - 3.0, 2.6, 6.2],
+      [-width / 2 - T - 3.8, 0.2, 2.3, 5.2],
+      [-width / 2 - 5.8, -depth / 2 - 5.4, 3.4, 8.6],
+      [2.6, -depth / 2 - 6.6, 3.6, 9.2],
+      [width / 2 + 5.6, -depth / 2 - 4.8, 3.1, 7.6],
+      [-width / 2 - 6.4, -2.2, 2.8, 6.8],
+      [-width / 2 - 5.8, 3.2, 2.4, 5.0],
+      [width / 2 + 6.4, -0.6, 2.6, 5.8],
     ];
     for (const [px, pz, pr, ph] of peaks) {
       const peak = new THREE.Mesh(new THREE.ConeGeometry(pr, ph, 6), mountainMat);
-      peak.position.set(px, lawnY + ph / 2 - 0.1, pz);
+      peak.position.set(px, lawnY + ph / 2 - 0.15, pz);
       peak.rotation.y = px * 0.7;
       peak.castShadow = true;
       group.add(peak);
       const cap = new THREE.Mesh(new THREE.ConeGeometry(pr * 0.56, ph * 0.44, 6), snowCapMat);
-      cap.position.set(px, lawnY + ph * 0.76 - 0.1, pz);
+      cap.position.set(px, lawnY + ph * 0.76 - 0.15, pz);
       cap.rotation.y = px * 0.7;
       group.add(cap);
     }
 
-    // Snow-frosted alpine pine trees
+    // Dense 18-tree snow-frosted evergreen alpine pine forest!
     for (const ts of [
-      { x: -width / 2 - T - 1.15, z: depth / 2 - 0.75, scale: 1.05, phase: 0.4 },
-      { x: width / 2 + 1.35, z: -depth / 2 + 0.15, scale: 1.08, phase: 1.9 },
-      { x: -width / 2 - T - 1.35, z: -depth / 2 + 0.55, scale: 0.88, phase: 3.1 },
+      { x: -width / 2 - T - 1.35, z: depth / 2 - 0.75, scale: 1.15, phase: 0.4 },
+      { x: width / 2 + 1.55, z: -depth / 2 + 0.15, scale: 1.18, phase: 1.9 },
+      { x: -width / 2 - T - 1.55, z: -depth / 2 + 0.55, scale: 0.96, phase: 3.1 },
+      { x: -width / 2 - 3.2, z: -depth / 2 - 0.8, scale: 1.35, phase: 0.8 },
+      { x: -width / 2 - 3.6, z: 2.2, scale: 1.28, phase: 1.4 },
+      { x: -width / 2 - 2.2, z: depth / 2 + 2.4, scale: 1.08, phase: 2.2 },
+      { x: -0.6, z: -depth / 2 - 1.6, scale: 1.12, phase: 2.8 },
+      { x: 2.2, z: -depth / 2 - 1.5, scale: 1.24, phase: 3.5 },
+      { x: width / 2 + 3.4, z: -depth / 2 - 1.2, scale: 1.42, phase: 4.1 },
+      { x: width / 2 + 3.8, z: 1.4, scale: 1.22, phase: 4.8 },
+      { x: width / 2 + 3.2, z: depth / 2 + 2.6, scale: 1.10, phase: 5.3 },
+      { x: -width / 2 - 5.2, z: -0.2, scale: 1.45, phase: 0.9 },
+      { x: -width / 2 - 4.4, z: 4.2, scale: 1.20, phase: 1.7 },
+      { x: 0.8, z: depth / 2 + 3.8, scale: 0.96, phase: 2.6 },
+      { x: width / 2 + 5.2, z: 3.2, scale: 1.30, phase: 3.9 },
+      { x: width / 2 + 5.4, z: -2.4, scale: 1.48, phase: 4.4 },
     ]) {
       const built = buildStylizedTree('snow_pine', ts.x, lawnY, ts.z, ts.scale, mood, rain, trunkMat, disposables);
       group.add(built.group);
       trees.push({ crown: built.crown, phase: ts.phase, amp: 0.016 });
     }
 
-    // Frozen icy alpine pond on the right lawn
-    const icePond = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.75, 0.03, 20), iceMat);
-    icePond.scale.set(0.86, 1, 1.24);
-    icePond.position.set(width / 2 + 1.35, lawnY + 0.01, 0.45);
+    // Expanded frozen alpine skating pond on the right valley lawn
+    const icePond = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.24, 0.03, 24), iceMat);
+    icePond.scale.set(0.92, 1, 1.32);
+    icePond.position.set(width / 2 + 2.05, lawnY + 0.01, 0.55);
     group.add(icePond);
 
-    // Adorable Cozy Snowman on the front-left lawn!
+    // Adorable Cozy Snowman on the front-left snowy lawn!
     const sm = new THREE.Group();
-    sm.position.set(-width / 2 + 0.85, lawnY, depth / 2 + 1.25);
+    sm.position.set(-width / 2 + 0.85, lawnY, depth / 2 + 1.35);
     const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), snowCapMat);
     b1.position.y = 0.24;
     b1.castShadow = true;
@@ -1066,11 +1239,12 @@ export function buildExterior(state: RoomState): BuiltExterior {
     sm.add(b1, b2, b3, scarf, nose);
     group.add(sm);
 
-    group.add(buildGardenLantern(width / 2 + 0.85, lawnY, depth / 2 + 0.95, lanternsLit, postMat, disposables));
-    group.add(buildGardenLantern(-width / 2 + 0.25, lawnY, depth / 2 + 1.35, lanternsLit, postMat, disposables));
+    group.add(buildGardenLantern(width / 2 + 0.95, lawnY, depth / 2 + 0.95, lanternsLit, postMat, disposables));
+    group.add(buildGardenLantern(-width / 2 + 0.25, lawnY, depth / 2 + 1.45, lanternsLit, postMat, disposables));
+    group.add(buildGardenLantern(width / 2 + 1.45, lawnY, -depth / 2 + 1.15, lanternsLit, postMat, disposables));
 
-    // Gently falling 3D Snowflakes outside the chalet!
-    const flakeCount = 90;
+    // Gently falling 3D Snowflakes across the entire snowy alpine valley!
+    const flakeCount = 150;
     const fPos = new Float32Array(flakeCount * 3);
     const houseMinX = -width / 2 - T - 0.1;
     const houseMaxX = width / 2 + 0.1;
@@ -1078,13 +1252,13 @@ export function buildExterior(state: RoomState): BuiltExterior {
     const houseMaxZ = depth / 2 + 0.1;
     let fIdx = 0;
     let guard = 0;
-    while (fIdx < flakeCount && guard < 1500) {
+    while (fIdx < flakeCount && guard < 2500) {
       guard++;
       const rx = minX + Math.random() * islandW;
       const rz = minZ + Math.random() * islandD;
       if (rx > houseMinX && rx < houseMaxX && rz > houseMinZ && rz < houseMaxZ) continue;
       fPos[fIdx * 3] = rx;
-      fPos[fIdx * 3 + 1] = lawnY + 0.25 + Math.random() * 4.5;
+      fPos[fIdx * 3 + 1] = lawnY + 0.25 + Math.random() * 5.2;
       fPos[fIdx * 3 + 2] = rz;
       fIdx++;
     }
@@ -1169,8 +1343,9 @@ export function buildExterior(state: RoomState): BuiltExterior {
     fascia.receiveShadow = true;
     group.add(fascia);
 
-    // 2. OUR OWN MULTI-STORY GLASS SKYSCRAPER TOWER SHAFT DESCENDING BELOW!
-    const shaftH = 14.0;
+    // 2. OUR OWN MULTI-STORY GLASS SKYSCRAPER TOWER SHAFT DESCENDING TO STREET LEVEL!
+    const streetY = deckY - 8.6;
+    const shaftH = deckY - deckH - 0.22 - streetY;
     const shaftW = terraceW - 0.12;
     const shaftD = terraceD - 0.12;
     const curtainTex = makeSkyscraperFacadeTexture(
@@ -1180,7 +1355,7 @@ export function buildExterior(state: RoomState): BuiltExterior {
       isNight ? '#FFCF82' : isGolden ? '#FFD495' : '#A9CCE3',
       isNight || isGolden,
       Math.max(5, Math.round(shaftW * 1.1)),
-      6,
+      4,
       7
     );
     const curtainMat = new THREE.MeshStandardMaterial({
@@ -1191,14 +1366,44 @@ export function buildExterior(state: RoomState): BuiltExterior {
     disposables.push(curtainTex, curtainMat);
 
     const shaft = new THREE.Mesh(new THREE.BoxGeometry(shaftW, shaftH, shaftD), curtainMat);
-    shaft.position.set(terraceCX, deckY - deckH - 0.22 - shaftH / 2, terraceCZ);
+    shaft.position.set(terraceCX, streetY + shaftH / 2, terraceCZ);
     group.add(shaft);
 
-    for (let fl = 1; fl <= 5; fl++) {
+    for (let fl = 1; fl <= 3; fl++) {
       const slabY = deckY - deckH - 0.22 - fl * 2.35;
+      if (slabY <= streetY + 0.4) continue;
       const ledge = new THREE.Mesh(new THREE.BoxGeometry(shaftW + 0.18, 0.22, shaftD + 0.18), concreteMat);
       ledge.position.set(terraceCX, slabY, terraceCZ);
       group.add(ledge);
+    }
+
+    // 2B. GROUND-LEVEL MANHATTAN CITY STREET GRID + MINIATURE CRUISING YELLOW TAXIS FAR BELOW!
+    const cityGridTex = makeCityGridTexture(isNight, isGolden);
+    const cityGroundMat = new THREE.MeshStandardMaterial({
+      map: cityGridTex,
+      roughness: 0.92,
+    });
+    disposables.push(cityGridTex, cityGroundMat);
+    const cityGround = new THREE.Mesh(new THREE.PlaneGeometry(54, 54), cityGroundMat);
+    cityGround.rotation.x = -Math.PI / 2;
+    cityGround.position.set(0, streetY, 0);
+    cityGround.receiveShadow = true;
+    group.add(cityGround);
+
+    // 4 Miniature NYC Yellow Taxis & City Cars cruising along the avenues far below!
+    const cabConfigs: Array<{ x: number; z: number; col: string; axis: 'x' | 'z'; dir: 1 | -1; speed: number }> = [
+      { x: -6.0, z: depth / 2 + 2.75, col: '#F2C138', axis: 'x', dir: 1, speed: 1.55 },
+      { x: 4.5, z: depth / 2 + 3.45, col: '#E06B5C', axis: 'x', dir: -1, speed: 1.35 },
+      { x: width / 2 + 3.95, z: -4.0, col: '#F2C138', axis: 'z', dir: 1, speed: 1.45 },
+      { x: -width / 2 - 2.35, z: 3.5, col: '#5C93C4', axis: 'z', dir: -1, speed: 1.25 },
+    ];
+    for (const cfg of cabConfigs) {
+      const cab = buildCityCar(cfg.col, isNight, disposables);
+      cab.scale.setScalar(0.62);
+      cab.position.set(cfg.x, streetY + 0.02, cfg.z);
+      cab.rotation.y = cfg.axis === 'x' ? (cfg.dir > 0 ? 0 : Math.PI) : (cfg.dir > 0 ? -Math.PI / 2 : Math.PI / 2);
+      group.add(cab);
+      cars.push({ group: cab, axis: cfg.axis, min: -14, max: 14, speed: cfg.speed * cfg.dir });
     }
 
     // 3. SLEEK GLASS BALUSTRADES + DARK STEEL POSTS AROUND BALCONY
@@ -1302,9 +1507,12 @@ export function buildExterior(state: RoomState): BuiltExterior {
     ];
 
     skylineSpecs.forEach(([tx, tz, tw, th, td, style, yOff], idx) => {
+      // Ground every surrounding skyscraper solidly onto the city street plane (streetY)!
+      const topY = deckY + yOff + th;
+      const groundedH = Math.max(2.6, topY - streetY);
       const bldg = buildSkyscraper(
         tw,
-        th,
+        groundedH,
         td,
         style,
         towerPalette[idx % towerPalette.length],
@@ -1312,7 +1520,7 @@ export function buildExterior(state: RoomState): BuiltExterior {
         idx + 1,
         disposables
       );
-      bldg.position.set(tx, deckY + yOff, tz);
+      bldg.position.set(tx, streetY, tz);
       group.add(bldg);
     });
 
