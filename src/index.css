@@ -678,6 +678,19 @@ button:disabled {
   color: #fff;
 }
 
+.mood-btn.rain-active,
+.mood-btn.rain-active:hover {
+  background: #4e7ca2;
+  color: #fff;
+}
+
+.mood-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+  margin: 0 2px;
+}
+
 /* Toast hint */
 .toast-hint {
   position: absolute;

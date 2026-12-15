@@ -48,6 +48,9 @@ function applyOp(state: RoomState, op: RoomOp): RoomState {
     case 'SET_MOOD':
       next.mood = op.mood;
       return next;
+    case 'SET_RAIN':
+      next.rain = op.rain;
+      return next;
     case 'PLACE_ITEM':
       next.items.push(deepClone(op.item));
       return next;

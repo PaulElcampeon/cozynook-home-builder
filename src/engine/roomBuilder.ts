@@ -1,8 +1,15 @@
 import * as THREE from 'three';
 import { CATALOG_MAP } from '../data/catalog';
-import { MOOD_CONFIGS } from '../data/surfaces';
 import { LightingMood, PlacedItem, RoomState, WallSide } from '../store/types';
-import { getFloorTexture, getWallTexture } from './textures';
+import {
+  createRainGlassTexture,
+  createWindowSkyTexture,
+  getContactShadowTexture,
+  getEdgeAOTexture,
+  getFloorTexture,
+  getSoftDotTexture,
+  getWallTexture,
+} from './textures';
 
 export const WALL_THICKNESS = 0.20;
 export const FLOOR_SLAB_HEIGHT = 0.22;
@@ -13,6 +20,10 @@ export interface OpeningObjectRef {
   blindsGroup?: THREE.Group;
   doorPivot?: THREE.Group;
   sunbeamMesh?: THREE.Mesh;
+  skyTex?: THREE.CanvasTexture;
+  rainTex?: THREE.CanvasTexture;
+  twinkleStars?: THREE.Mesh[];
+  dustMotes?: THREE.Points;
 }
 
 export interface BuiltRoom {
@@ -64,7 +75,9 @@ function buildWallWithCutouts(
   trimMat: THREE.Material,
   openings: PlacedItem[],
   mood: LightingMood,
-  openingRefs: Map<string, OpeningObjectRef>
+  rain: boolean,
+  openingRefs: Map<string, OpeningObjectRef>,
+  disposables: Array<{ dispose: () => void }>
 ): THREE.Group {
   const wallGroup = new THREE.Group();
   const T = WALL_THICKNESS;
@@ -124,7 +137,7 @@ function buildWallWithCutouts(
     }
 
     // Build detailed 3D Window / Door assembly right inside the cutout!
-    const ref = buildOpeningAssembly(iv, mood, side);
+    const ref = buildOpeningAssembly(iv, mood, rain, side, disposables);
     wallGroup.add(ref.group);
     openingRefs.set(iv.item.uid, ref);
 
@@ -138,11 +151,16 @@ function buildWallWithCutouts(
   return wallGroup;
 }
 
-function buildOpeningAssembly(iv: CutoutInterval, mood: LightingMood, side: WallSide): OpeningObjectRef {
+function buildOpeningAssembly(
+  iv: CutoutInterval,
+  mood: LightingMood,
+  rain: boolean,
+  side: WallSide,
+  disposables: Array<{ dispose: () => void }>
+): OpeningObjectRef {
   const { item, center, width, bottom, top } = iv;
   const h = top - bottom;
   const T = WALL_THICKNESS;
-  const moodCfg = MOOD_CONFIGS[mood];
 
   const group = new THREE.Group();
   group.position.set(center, bottom, 0);
@@ -154,6 +172,7 @@ function buildOpeningAssembly(iv: CutoutInterval, mood: LightingMood, side: Wall
   const frameMat = new THREE.MeshStandardMaterial({ color: frameHex, roughness: 0.62 });
   const sillMat = new THREE.MeshStandardMaterial({ color: sillHex, roughness: 0.58 });
   const metalMat = new THREE.MeshStandardMaterial({ color: '#D6B16A', roughness: 0.3, metalness: 0.7 });
+  disposables.push(frameMat, sillMat, metalMat);
 
   const isDoor = item.catalogId.startsWith('door_');
   const isPatio = item.catalogId === 'door_patio';
@@ -166,46 +185,89 @@ function buildOpeningAssembly(iv: CutoutInterval, mood: LightingMood, side: Wall
   group.add(makeBox(ft, h, T + 0.04, frameMat, width / 2 - ft / 2, h / 2, -T / 2));
   group.add(makeBox(width + 0.04, ft, T + 0.04, frameMat, 0, h - ft / 2, -T / 2));
 
-  // Sky / Exterior backdrop pane recessed inside the opening
-  const skyMat = new THREE.MeshBasicMaterial({ color: moodCfg.skyColor });
+  // Living scrolling Sky / Exterior panorama recessed inside the opening
+  const skyTex = createWindowSkyTexture(mood, rain);
+  const skyMat = new THREE.MeshBasicMaterial({ map: skyTex });
+  disposables.push(skyTex, skyMat);
+
   const glassMat = new THREE.MeshStandardMaterial({
-    color: mood === 'night' ? '#253359' : mood === 'golden' ? '#FFE2BF' : '#D5EEF9',
-    roughness: 0.12,
+    color: rain
+      ? mood === 'night' ? '#243554' : '#AFC4D6'
+      : mood === 'night' ? '#253359' : mood === 'golden' ? '#FFE2BF' : '#D5EEF9',
+    roughness: rain ? 0.18 : 0.10,
     metalness: 0.1,
     transparent: true,
-    opacity: 0.42,
+    opacity: rain ? 0.48 : 0.38,
   });
+  disposables.push(glassMat);
 
-  const ref: OpeningObjectRef = { uid: item.uid, group };
+  const ref: OpeningObjectRef = { uid: item.uid, group, skyTex };
 
   if (!isDoor) {
     // Protruding warm wooden window sill!
     group.add(makeBox(width + 0.14, 0.06, T + 0.12, sillMat, 0, 0.025, -T / 2 + 0.035));
 
-    // Exterior sky view + tiny stars at night or warm clouds in morning!
-    const skyPane = makeBox(width - ft * 1.6, h - ft * 1.4, 0.015, skyMat, 0, h / 2, -T + 0.015, false, false);
+    // Exterior sky view with drifting clouds / sunset / night sky!
+    const innerW = width - ft * 1.6;
+    const innerH = h - ft * 1.4;
+    const skyPane = new THREE.Mesh(new THREE.PlaneGeometry(innerW, innerH), skyMat);
+    skyPane.position.set(0, h / 2, -T + 0.02);
     group.add(skyPane);
 
-    if (mood === 'night') {
-      const starMat = new THREE.MeshBasicMaterial({ color: '#FFF6CC' });
+    if (mood === 'night' && !rain) {
+      // Soft glowing moon + twinkling 3D stars inside the window recess
+      const moonMat = new THREE.MeshBasicMaterial({ color: '#FFF4C4' });
+      const moon = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20), moonMat);
+      moon.position.set(width * 0.20, h * 0.74, -T + 0.026);
+      group.add(moon);
+      disposables.push(moonMat);
+
+      const twinkleStars: THREE.Mesh[] = [];
       const stars = [
-        [-0.28, 0.72], [0.22, 0.78], [-0.08, 0.62], [0.30, 0.55], [-0.22, 0.42],
+        [-0.28, 0.72], [0.06, 0.80], [-0.10, 0.58], [0.28, 0.52], [-0.24, 0.42],
       ];
       for (const [sx, sy] of stars) {
-        const star = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), starMat);
-        star.position.set(sx * width * 0.75, sy * h, -T + 0.03);
+        const sMat = new THREE.MeshBasicMaterial({ color: '#FFF8D6', transparent: true, opacity: 0.9 });
+        const star = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), sMat);
+        star.position.set(sx * width * 0.72, sy * h, -T + 0.028);
         group.add(star);
+        twinkleStars.push(star);
+        disposables.push(sMat);
       }
-    } else if (mood === 'morning' || mood === 'golden') {
-      // Soft decorative sun/cloud hint outside
-      const orbMat = new THREE.MeshBasicMaterial({ color: mood === 'golden' ? '#FFE6A8' : '#FFFFFF' });
-      const orb = new THREE.Mesh(new THREE.CircleGeometry(0.14, 16), orbMat);
-      orb.position.set(width * 0.18, h * 0.72, -T + 0.03);
+      ref.twinkleStars = twinkleStars;
+    } else if (!rain && (mood === 'morning' || mood === 'golden')) {
+      // Subtle sun glow orb behind drifting clouds
+      const orbMat = new THREE.MeshBasicMaterial({
+        color: mood === 'golden' ? '#FFE194' : '#FFFDF0',
+        transparent: true,
+        opacity: mood === 'golden' ? 0.85 : 0.65,
+      });
+      const orb = new THREE.Mesh(new THREE.CircleGeometry(mood === 'golden' ? 0.16 : 0.12, 18), orbMat);
+      orb.position.set(width * 0.20, h * (mood === 'golden' ? 0.45 : 0.74), -T + 0.024);
       group.add(orb);
+      disposables.push(orbMat);
     }
 
     // Translucent glass pane
-    group.add(makeBox(width - ft * 1.6, h - ft * 1.4, 0.014, glassMat, 0, h / 2, -T * 0.45, false, false));
+    group.add(makeBox(innerW, innerH, 0.014, glassMat, 0, h / 2, -T * 0.45, false, false));
+
+    // Animated raindrop glass overlay when Cozy Rain is active!
+    if (rain) {
+      const rainTex = createRainGlassTexture();
+      const rainMat = new THREE.MeshBasicMaterial({
+        map: rainTex,
+        transparent: true,
+        opacity: 0.82,
+        depthWrite: false,
+      });
+      const rainPane = new THREE.Mesh(new THREE.PlaneGeometry(innerW, innerH), rainMat);
+      rainPane.position.set(0, h / 2, -T * 0.40);
+      rainPane.userData.ignoreBounds = true;
+      rainPane.userData.ignoreRaycast = true;
+      group.add(rainPane);
+      ref.rainTex = rainTex;
+      disposables.push(rainTex, rainMat);
+    }
 
     // Mullions
     if (isWide) {
@@ -231,11 +293,11 @@ function buildOpeningAssembly(iv: CutoutInterval, mood: LightingMood, side: Wall
     // Interactive Slatted Blinds (open = compactly tucked near top; closed = lowered across window!)
     const blindsGroup = new THREE.Group();
     const slatCount = 10;
-    const innerH = h - 0.14;
+    const innerBlindsH = h - 0.14;
     const isClosed = Boolean(item.active);
     const dropFrac = isClosed ? 0.92 : 0.20;
     for (let i = 0; i < slatCount; i++) {
-      const sy = h - 0.10 - (i / slatCount) * innerH * dropFrac;
+      const sy = h - 0.10 - (i / slatCount) * innerBlindsH * dropFrac;
       const slat = makeBox(width - ft * 2 - 0.02, 0.026, 0.038, sillMat, 0, sy, -0.02, false, false);
       slat.rotation.x = isClosed ? 0.15 : 0.55;
       blindsGroup.add(slat);
@@ -243,22 +305,50 @@ function buildOpeningAssembly(iv: CutoutInterval, mood: LightingMood, side: Wall
     group.add(blindsGroup);
     ref.blindsGroup = blindsGroup;
 
-    // Soft glowing sunlight patch cast onto floor when blinds are open during day/golden hour!
-    if (!isClosed && mood !== 'night') {
+    // Soft glowing sunlight patch + floating golden dust motes when blinds are open & not raining!
+    if (!isClosed && !rain && mood !== 'night') {
       const beamGeo = new THREE.PlaneGeometry(width * 0.92, 1.35);
       const beamMat = new THREE.MeshBasicMaterial({
         color: mood === 'golden' ? '#FFCF88' : '#FFF7DA',
         transparent: true,
-        opacity: mood === 'golden' ? 0.24 : 0.16,
+        opacity: mood === 'golden' ? 0.24 : 0.15,
         depthWrite: false,
       });
       const beam = new THREE.Mesh(beamGeo, beamMat);
       beam.rotation.x = -Math.PI / 2;
-      beam.position.set(0, -bottom + 0.008, 0.78);
+      beam.position.set(0, -bottom + 0.009, 0.78);
       beam.userData.ignoreBounds = true;
       beam.userData.ignoreRaycast = true;
       group.add(beam);
       ref.sunbeamMesh = beam;
+      disposables.push(beamMat);
+
+      // Floating warm dust motes dancing gently in the sunlight shaft
+      const moteCount = 14;
+      const positions = new Float32Array(moteCount * 3);
+      for (let i = 0; i < moteCount; i++) {
+        positions[i * 3] = (Math.random() - 0.5) * width * 0.85;
+        positions[i * 3 + 1] = -bottom + 0.18 + Math.random() * (bottom + h * 0.65);
+        positions[i * 3 + 2] = 0.18 + Math.random() * 1.15;
+      }
+      const moteGeo = new THREE.BufferGeometry();
+      moteGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const moteMat = new THREE.PointsMaterial({
+        map: getSoftDotTexture(),
+        color: mood === 'golden' ? '#FFE2A8' : '#FFFBF0',
+        size: 6.5,
+        sizeAttenuation: false,
+        transparent: true,
+        opacity: mood === 'golden' ? 0.72 : 0.56,
+        depthWrite: false,
+      });
+      const motes = new THREE.Points(moteGeo, moteMat);
+      motes.userData.ignoreBounds = true;
+      motes.userData.ignoreRaycast = true;
+      motes.userData.basePositions = new Float32Array(positions);
+      group.add(motes);
+      ref.dustMotes = motes;
+      disposables.push(moteGeo, moteMat);
     }
   } else {
     // Door assembly (Cozy Wood Door or French Patio Glass Door)
@@ -269,9 +359,27 @@ function buildOpeningAssembly(iv: CutoutInterval, mood: LightingMood, side: Wall
 
     if (isPatio) {
       // Sky backdrop behind glass patio doors
-      group.add(makeBox(leafW, leafH, 0.015, skyMat, 0, leafH / 2, -T + 0.015, false, false));
+      const patioSky = new THREE.Mesh(new THREE.PlaneGeometry(leafW, leafH), skyMat);
+      patioSky.position.set(0, leafH / 2, -T + 0.02);
+      group.add(patioSky);
       const leaf = new THREE.Group();
       leaf.add(makeBox(leafW, leafH, 0.02, glassMat, leafW / 2, leafH / 2, 0, false, false));
+      if (rain) {
+        const rainTex = createRainGlassTexture();
+        const rainMat = new THREE.MeshBasicMaterial({
+          map: rainTex,
+          transparent: true,
+          opacity: 0.78,
+          depthWrite: false,
+        });
+        const rainPane = new THREE.Mesh(new THREE.PlaneGeometry(leafW, leafH), rainMat);
+        rainPane.position.set(leafW / 2, leafH / 2, 0.015);
+        rainPane.userData.ignoreBounds = true;
+        rainPane.userData.ignoreRaycast = true;
+        leaf.add(rainPane);
+        ref.rainTex = rainTex;
+        disposables.push(rainTex, rainMat);
+      }
       leaf.add(makeBox(0.055, leafH, 0.055, frameMat, leafW / 2, leafH / 2, 0.01));
       leaf.add(makeBox(leafW, 0.04, 0.05, frameMat, leafW / 2, leafH * 0.33, 0.01));
       leaf.add(makeBox(leafW, 0.04, 0.05, frameMat, leafW / 2, leafH * 0.66, 0.01));
@@ -281,8 +389,10 @@ function buildOpeningAssembly(iv: CutoutInterval, mood: LightingMood, side: Wall
     } else {
       const doorWood = new THREE.MeshStandardMaterial({ color: item.colors.wood_main || '#B8895A', roughness: 0.62 });
       const doorAccent = new THREE.MeshStandardMaterial({ color: '#966A40', roughness: 0.68 });
+      const hallMat = new THREE.MeshBasicMaterial({ color: '#3E3631' });
+      disposables.push(doorWood, doorAccent, hallMat);
       // Dark hallway hint behind door when swung open
-      group.add(makeBox(leafW, leafH, 0.015, new THREE.MeshBasicMaterial({ color: '#3E3631' }), 0, leafH / 2, -T + 0.015, false, false));
+      group.add(makeBox(leafW, leafH, 0.015, hallMat, 0, leafH / 2, -T + 0.015, false, false));
       doorPivot.add(makeBox(leafW, leafH, 0.055, doorWood, leafW / 2, leafH / 2, 0));
       doorPivot.add(makeBox(leafW - 0.22, 0.72, 0.02, doorAccent, leafW / 2, 1.42, 0.028));
       doorPivot.add(makeBox(leafW - 0.22, 0.64, 0.02, doorAccent, leafW / 2, 0.56, 0.028));
@@ -361,29 +471,84 @@ export function buildRoom(state: RoomState): BuiltRoom {
   const northOpenings = state.items.filter((i) => i.wall === 'north' && CATALOG_MAP[i.catalogId]?.placement === 'opening');
   const westOpenings = state.items.filter((i) => i.wall === 'west' && CATALOG_MAP[i.catalogId]?.placement === 'opening');
 
+  const rain = Boolean(state.rain);
+
   // North Wall: runs along X from -width/2 to +width/2 at Z = -depth/2, facing +Z
-  const northWall = buildWallWithCutouts('north', width, height, wallMatN, outerMat, trimMat, northOpenings, state.mood, openingRefs);
+  const northWall = buildWallWithCutouts('north', width, height, wallMatN, outerMat, trimMat, northOpenings, state.mood, rain, openingRefs, disposables);
   northWall.position.set(-width / 2, 0, -depth / 2);
   group.add(northWall);
 
   // West Wall: runs along Z from -depth/2 to +depth/2 at X = -width/2, facing +X
-  // Local +X of wallGroup maps to world +Z when rotated by -Math.PI/2 around Y!
-  // Wait: let's double check! Rotation Y by +Math.PI/2 maps local (1,0,0) -> (0,0,-1) and local (0,0,1) -> (1,0,0)!
-  // Let's verify: local z=+1 (inward normal) -> world x=+1 (+X inward!) when rotY = +Math.PI/2!
-  // And local x=+1 -> world z=-1. So placing it at (-width/2, 0, +depth/2) makes local x=0..depth map to world z=+depth/2..-depth/2!
-  // Let's make wallPos = 0 start at the back corner (-depth/2) and increase toward front (+depth/2) for intuitive West wall coordinates!
-  // Wait: if rotY = +Math.PI/2: world_z = origin_z - local_x. If we want local_x=0 at back corner (-depth/2), we just map wallPos in sceneEngine cleanly!
-  // Even simpler: with rotY = +Math.PI/2 and origin at (-width/2, 0, +depth/2):
-  //   local_x = 0 -> world (-width/2, 0, +depth/2) [front-left]
-  //   local_x = depth -> world (-width/2, 0, -depth/2) [back corner]
-  //   local_z = +1 -> world (+1, 0, 0) [inward into room!]
-  const westWall = buildWallWithCutouts('west', depth, height, wallMatW, outerMat, trimMat, westOpenings, state.mood, openingRefs);
+  const westWall = buildWallWithCutouts('west', depth, height, wallMatW, outerMat, trimMat, westOpenings, state.mood, rain, openingRefs, disposables);
   westWall.rotation.y = Math.PI / 2;
   westWall.position.set(-width / 2, 0, depth / 2);
   group.add(westWall);
 
   // Solid corner pillar bridging the outer L-corner cleanly at (-width/2 - T/2, height/2, -depth/2 - T/2)
   group.add(makeBox(T, height + 0.026, T, outerMat, -width / 2 - T / 2, (height + 0.026) / 2, -depth / 2 - T / 2));
+
+  // 3. Soft Architectural Ambient Occlusion (floor-wall contact + inner wall corner crease + plinth studio shadow)
+  const aoMat = new THREE.MeshBasicMaterial({
+    map: getEdgeAOTexture(),
+    transparent: true,
+    opacity: state.mood === 'night' ? 0.68 : 0.85,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
+  disposables.push(aoMat);
+
+  const floorAoDepth = 0.54;
+  // North floor-wall AO strip (dark edge at z = -depth/2, fades into +Z)
+  const aoFloorNorth = new THREE.Mesh(new THREE.PlaneGeometry(width, floorAoDepth), aoMat);
+  aoFloorNorth.rotation.x = -Math.PI / 2;
+  aoFloorNorth.position.set(0, 0.0035, -depth / 2 + floorAoDepth / 2);
+  aoFloorNorth.userData.ignoreBounds = true;
+  aoFloorNorth.userData.ignoreRaycast = true;
+  group.add(aoFloorNorth);
+
+  // West floor-wall AO strip (dark edge at x = -width/2, fades into +X)
+  const aoFloorWest = new THREE.Mesh(new THREE.PlaneGeometry(depth, floorAoDepth), aoMat);
+  aoFloorWest.rotation.order = 'YXZ';
+  aoFloorWest.rotation.y = Math.PI / 2;
+  aoFloorWest.rotation.x = -Math.PI / 2;
+  aoFloorWest.position.set(-width / 2 + floorAoDepth / 2, 0.0036, 0);
+  aoFloorWest.userData.ignoreBounds = true;
+  aoFloorWest.userData.ignoreRaycast = true;
+  group.add(aoFloorWest);
+
+  // Inner corner vertical AO crease along North & West walls
+  const creaseW = 0.34;
+  const aoCornerNorth = new THREE.Mesh(new THREE.PlaneGeometry(height, creaseW), aoMat);
+  aoCornerNorth.rotation.z = Math.PI / 2;
+  aoCornerNorth.position.set(-width / 2 + creaseW / 2, height / 2, -depth / 2 + 0.005);
+  aoCornerNorth.userData.ignoreBounds = true;
+  aoCornerNorth.userData.ignoreRaycast = true;
+  group.add(aoCornerNorth);
+
+  const aoCornerWest = new THREE.Mesh(new THREE.PlaneGeometry(height, creaseW), aoMat);
+  aoCornerWest.rotation.order = 'YXZ';
+  aoCornerWest.rotation.y = Math.PI / 2;
+  aoCornerWest.rotation.z = -Math.PI / 2;
+  aoCornerWest.position.set(-width / 2 + 0.005, height / 2, -depth / 2 + creaseW / 2);
+  aoCornerWest.userData.ignoreBounds = true;
+  aoCornerWest.userData.ignoreRaycast = true;
+  group.add(aoCornerWest);
+
+  // Soft studio drop shadow directly underneath the floating diorama plinth
+  const plinthShadowMat = new THREE.MeshBasicMaterial({
+    map: getContactShadowTexture(),
+    transparent: true,
+    opacity: state.mood === 'night' ? 0.55 : 0.42,
+    depthWrite: false,
+  });
+  const plinthShadow = new THREE.Mesh(new THREE.PlaneGeometry(slabW * 1.18, slabD * 1.18), plinthShadowMat);
+  plinthShadow.rotation.x = -Math.PI / 2;
+  plinthShadow.position.set(-T / 2 + 0.14, -H - 0.0455, -T / 2 + 0.14);
+  plinthShadow.userData.ignoreBounds = true;
+  plinthShadow.userData.ignoreRaycast = true;
+  group.add(plinthShadow);
+  disposables.push(plinthShadowMat);
 
   // Invisible raycast hit planes for wall placement & dragging
   const hitMat = new THREE.MeshBasicMaterial({ visible: false });

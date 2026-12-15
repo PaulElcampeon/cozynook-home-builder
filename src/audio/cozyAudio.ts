@@ -8,6 +8,10 @@ class CozyAudio {
   private musicEnabled = false;
   private musicTimer: number | null = null;
   private chordIdx = 0;
+  private rainEnabled = false;
+  private rainNode: AudioBufferSourceNode | null = null;
+  private rainGain: GainNode | null = null;
+  private rainDripTimer: number | null = null;
 
   private ensureContext(): AudioContext | null {
     if (this.muted || typeof window === 'undefined') return null;
@@ -32,9 +36,23 @@ class CozyAudio {
 
   toggleMute(): boolean {
     this.muted = !this.muted;
-    if (this.muted) this.stopMusicLoop();
-    else if (this.musicEnabled) this.startMusicLoop();
+    if (this.muted) {
+      this.stopMusicLoop();
+      this.stopRainAudio();
+    } else {
+      if (this.musicEnabled) this.startMusicLoop();
+      if (this.rainEnabled) this.startRainAudio();
+    }
     return this.muted;
+  }
+
+  setRain(enabled: boolean): void {
+    this.rainEnabled = enabled;
+    if (enabled && !this.muted) {
+      this.startRainAudio();
+    } else {
+      this.stopRainAudio();
+    }
   }
 
   toggleMusic(): boolean {
@@ -287,6 +305,105 @@ class CozyAudio {
       window.clearInterval(this.musicTimer);
       this.musicTimer = null;
     }
+  }
+
+  private startRainAudio(): void {
+    if (this.rainNode) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    // 3-second seamless pink-tinted noise buffer for soft cozy rain on window glass
+    const len = Math.floor(ctx.sampleRate * 3.0);
+    const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + white * 0.0555179;
+      b1 = 0.99332 * b1 + white * 0.0750759;
+      b2 = 0.96900 * b2 + white * 0.1538520;
+      b3 = 0.86650 * b3 + white * 0.3104856;
+      b4 = 0.55000 * b4 + white * 0.5329522;
+      b5 = -0.7616 * b5 - white * 0.0168980;
+      data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.045;
+      b6 = white * 0.115926;
+    }
+    // Gentle crossfade loop boundaries so it never clicks
+    const fade = Math.min(2000, Math.floor(len * 0.08));
+    for (let i = 0; i < fade; i++) {
+      const t = i / fade;
+      data[len - fade + i] = data[len - fade + i] * (1 - t) + data[i] * t;
+    }
+
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 1150;
+    lp.Q.value = 0.5;
+
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 240;
+
+    const gain = ctx.createGain();
+    const now = ctx.currentTime;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.085, now + 0.65);
+
+    src.connect(hp);
+    hp.connect(lp);
+    lp.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now);
+
+    this.rainNode = src;
+    this.rainGain = gain;
+
+    // Occasional soft raindrop tap on glass
+    this.rainDripTimer = window.setInterval(() => {
+      if (!this.rainEnabled || this.muted || !this.ctx) return;
+      if (Math.random() > 0.52) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      const f = 900 + Math.random() * 900;
+      osc.frequency.setValueAtTime(f, t);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.65, t + 0.035);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.014, t + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+      osc.connect(g);
+      g.connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.045);
+    }, 340);
+  }
+
+  private stopRainAudio(): void {
+    if (this.rainDripTimer !== null) {
+      window.clearInterval(this.rainDripTimer);
+      this.rainDripTimer = null;
+    }
+    if (this.rainNode && this.rainGain && this.ctx) {
+      const now = this.ctx.currentTime;
+      try {
+        this.rainGain.gain.cancelScheduledValues(now);
+        this.rainGain.gain.setValueAtTime(this.rainGain.gain.value, now);
+        this.rainGain.gain.linearRampToValueAtTime(0.0001, now + 0.25);
+        const node = this.rainNode;
+        window.setTimeout(() => {
+          try { node.stop(); } catch { /* ignore */ }
+        }, 280);
+      } catch {
+        try { this.rainNode.stop(); } catch { /* ignore */ }
+      }
+    }
+    this.rainNode = null;
+    this.rainGain = null;
   }
 }
 

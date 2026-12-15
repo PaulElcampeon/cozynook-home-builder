@@ -102,6 +102,7 @@ export interface RoomState {
   dimensions: RoomDimensions;
   surfaces: RoomSurfaces;
   mood: LightingMood;
+  rain?: boolean;
   items: PlacedItem[];
 }
 
@@ -116,6 +117,7 @@ export type RoomOp =
   | { type: 'SET_DIMENSIONS'; dimensions: Partial<RoomDimensions> }
   | { type: 'SET_SURFACES'; surfaces: Partial<RoomSurfaces> }
   | { type: 'SET_MOOD'; mood: LightingMood }
+  | { type: 'SET_RAIN'; rain: boolean }
   | { type: 'PLACE_ITEM'; item: PlacedItem }
   | { type: 'MOVE_ITEM'; uid: string; x: number; y: number; z: number; wall?: WallSide; wallPos?: number; parentUid?: string; rotation?: number }
   | { type: 'ROTATE_ITEM'; uid: string; rotation: number }

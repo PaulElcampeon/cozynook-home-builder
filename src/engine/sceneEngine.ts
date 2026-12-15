@@ -15,7 +15,7 @@ import {
   isWalkableFloor,
 } from './catPathfinder';
 import { buildRoom, BuiltRoom, FLOOR_SLAB_HEIGHT, wallToWorld } from './roomBuilder';
-import { createBackdropGridTexture } from './textures';
+import { createBackdropGridTexture, getContactShadowTexture, getSoftDotTexture } from './textures';
 
 interface CatRig {
   activeModel?: THREE.Object3D;
@@ -56,6 +56,7 @@ interface ManagedObject {
   uid: string;
   catalogId: string;
   group: THREE.Group;
+  contactShadow?: THREE.Mesh;
   pointLight?: THREE.PointLight;
   fishPivot?: THREE.Group;
   catBrain?: CatBrain;
@@ -63,7 +64,7 @@ interface ManagedObject {
   baseScaleY: number;
 }
 
-interface FloatingHeart {
+interface FloatingParticle {
   mesh: THREE.Object3D;
   mat: THREE.Material & { opacity: number };
   age: number;
@@ -71,7 +72,8 @@ interface FloatingHeart {
   vx: number;
   vy: number;
   vz: number;
-  spin: boolean;
+  kind: 'heart' | 'zzz' | 'dust';
+  baseScale: number;
 }
 
 export interface EngineCallbacks {
@@ -110,7 +112,7 @@ export class SceneEngine {
   private roomStructKey = '';
   private objects = new Map<string, ManagedObject>();
   private gizmo = new GizmoManager();
-  private hearts: FloatingHeart[] = [];
+  private particles: FloatingParticle[] = [];
   private zzzTexture: THREE.CanvasTexture | null = null;
 
   // Camera spherical orbit state (smooth damped)
@@ -468,6 +470,9 @@ export class SceneEngine {
 
     roomStore.dispatch({ type: 'PLACE_ITEM', item });
     cozyAudio.playPop(1.08);
+    if (!item.wall) {
+      this.spawnDustPuff(item.x, item.y, item.z, Math.max(def.size[0], def.size[2]) * 0.45);
+    }
     this.selectItem(uid);
     return item;
   }
@@ -514,7 +519,10 @@ export class SceneEngine {
     const nextRot = (Math.round(item.rotation / (Math.PI / 2)) + 1) * (Math.PI / 2);
     roomStore.dispatch({ type: 'ROTATE_ITEM', uid: item.uid, rotation: nextRot });
     const managed = this.objects.get(item.uid);
-    if (managed) managed.bounceT = 1.0;
+    if (managed) {
+      managed.bounceT = 0.85;
+      this.spawnDustPuff(item.x, item.y, item.z, Math.max(def.size[0], def.size[2]) * 0.35, 4);
+    }
     cozyAudio.playTick(1.05);
   }
 
@@ -539,6 +547,10 @@ export class SceneEngine {
     }
     roomStore.dispatch({ type: 'PLACE_ITEM', item: copy });
     cozyAudio.playPop(1.15);
+    if (!copy.wall) {
+      const copyDef = CATALOG_MAP[copy.catalogId];
+      this.spawnDustPuff(copy.x, copy.y, copy.z, Math.max(copyDef?.size[0] ?? 0.6, copyDef?.size[2] ?? 0.6) * 0.42);
+    }
     this.selectItem(uid);
   }
 
@@ -596,14 +608,16 @@ export class SceneEngine {
   // ---- STATE SYNCHRONIZATION ----
 
   private syncFromState(state: RoomState): void {
-    this.applyMood(state.mood);
+    const rain = Boolean(state.rain);
+    this.applyMood(state.mood, rain);
+    cozyAudio.setRain(rain);
 
-    // Build structural signature (dimensions + surfaces + mood + all opening items)
+    // Build structural signature (dimensions + surfaces + mood + rain + all opening items)
     const openingsSig = state.items
       .filter((i) => CATALOG_MAP[i.catalogId]?.placement === 'opening')
       .map((i) => `${i.uid}:${i.catalogId}:${i.wall}:${i.wallPos}:${i.y}:${i.active ? 1 : 0}:${JSON.stringify(i.colors)}`)
       .join('|');
-    const structKey = `${state.dimensions.width}x${state.dimensions.depth}x${state.dimensions.height}|${JSON.stringify(state.surfaces)}|${state.mood}|${openingsSig}`;
+    const structKey = `${state.dimensions.width}x${state.dimensions.depth}x${state.dimensions.height}|${JSON.stringify(state.surfaces)}|${state.mood}|r${rain ? 1 : 0}|${openingsSig}`;
 
     if (structKey !== this.roomStructKey) {
       this.roomStructKey = structKey;
@@ -633,7 +647,7 @@ export class SceneEngine {
       const existing = this.objects.get(item.uid);
       if (existing) {
         this.applyItemTransform(existing, item, state);
-        this.applyItemAppearance(existing, item, state.mood);
+        this.applyItemAppearance(existing, item, state.mood, rain);
       } else {
         this.loadAndMountItem(item, state);
       }
@@ -681,9 +695,30 @@ export class SceneEngine {
       uid: item.uid,
       catalogId: item.catalogId,
       group,
-      bounceT: 0.75,
+      bounceT: 0.9,
       baseScaleY: 1,
     };
+
+    // Soft warm elliptical contact shadow grounding every floor & tabletop item!
+    if (def.placement === 'floor' || def.placement === 'surface') {
+      const sw = Math.max(0.24, def.size[0] * 1.18);
+      const sd = Math.max(0.24, def.size[2] * 1.18);
+      const shMat = new THREE.MeshBasicMaterial({
+        map: getContactShadowTexture(),
+        transparent: true,
+        opacity: def.placement === 'surface' ? 0.58 : 0.78,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+      });
+      const shMesh = new THREE.Mesh(new THREE.PlaneGeometry(sw, sd), shMat);
+      shMesh.rotation.x = -Math.PI / 2;
+      shMesh.position.y = def.placement === 'surface' ? 0.0025 : 0.0045;
+      shMesh.userData.ignoreBounds = true;
+      shMesh.userData.ignoreRaycast = true;
+      group.add(shMesh);
+      managed.contactShadow = shMesh;
+    }
 
     // Real warm point light for lamps & string lights!
     if (def.lightOffset) {
@@ -784,7 +819,8 @@ export class SceneEngine {
 
         const latest = roomStore.findItem(item.uid);
         if (latest) {
-          this.applyItemAppearance(managed, latest, roomStore.getState().mood);
+          const st = roomStore.getState();
+          this.applyItemAppearance(managed, latest, st.mood, Boolean(st.rain));
         }
         if (this.selectedUid === item.uid) {
           this.refreshGizmo();
@@ -818,11 +854,11 @@ export class SceneEngine {
     }
   }
 
-  private applyItemAppearance(managed: ManagedObject, item: PlacedItem, mood: LightingMood): void {
+  private applyItemAppearance(managed: ManagedObject, item: PlacedItem, mood: LightingMood, rain = false): void {
     const def = CATALOG_MAP[item.catalogId];
     const isLight = def?.interactive === 'light';
     const isLit = isLight ? item.active !== false : false;
-    const moodMult = MOOD_CONFIGS[mood].lampMultiplier;
+    const moodMult = MOOD_CONFIGS[mood].lampMultiplier * (rain ? 1.24 : 1.0);
 
     if (managed.pointLight && def) {
       managed.pointLight.intensity = isLit ? (def.lightIntensity || 1.5) * moodMult : 0;
@@ -870,26 +906,34 @@ export class SceneEngine {
     });
   }
 
-  private applyMood(mood: LightingMood): void {
+  private applyMood(mood: LightingMood, rain = false): void {
     const cfg = MOOD_CONFIGS[mood];
-    this.scene.background = new THREE.Color(cfg.bgColor);
-    this.ambientLight.color.set(cfg.ambientColor);
-    this.ambientLight.intensity = cfg.ambientIntensity;
-    this.hemiLight.color.set(cfg.hemiSky);
+    const bgColor = rain
+      ? mood === 'night' ? '#13192B' : mood === 'golden' ? '#DFD4CE' : '#E3E9EE'
+      : cfg.bgColor;
+    const gridColor = rain
+      ? mood === 'night' ? '#1C253D' : mood === 'golden' ? '#CFC1BA' : '#D2DCE3'
+      : cfg.gridColor;
+
+    this.scene.background = new THREE.Color(bgColor);
+    this.ambientLight.color.set(rain && mood !== 'night' ? '#DFE8F2' : cfg.ambientColor);
+    this.ambientLight.intensity = cfg.ambientIntensity * (rain ? 0.96 : 1.0);
+    this.hemiLight.color.set(rain && mood !== 'night' ? '#D6E4F0' : cfg.hemiSky);
     this.hemiLight.groundColor.set(cfg.hemiGround);
-    this.hemiLight.intensity = cfg.hemiIntensity;
-    this.sunLight.color.set(cfg.sunColor);
-    this.sunLight.intensity = cfg.sunIntensity;
+    this.hemiLight.intensity = cfg.hemiIntensity * (rain ? 0.90 : 1.0);
+    this.sunLight.color.set(rain ? (mood === 'night' ? '#7090C8' : '#CFE0EE') : cfg.sunColor);
+    this.sunLight.intensity = cfg.sunIntensity * (rain ? 0.56 : 1.0);
     this.sunLight.position.set(...cfg.sunPos);
-    this.fillLight.color.set(cfg.fillColor);
-    this.fillLight.intensity = cfg.fillIntensity;
+    this.fillLight.color.set(rain ? '#AFC4DC' : cfg.fillColor);
+    this.fillLight.intensity = cfg.fillIntensity * (rain ? 1.12 : 1.0);
 
     const bgMat = this.backdropPlane.material as THREE.MeshBasicMaterial;
-    if (bgMat.userData.mood !== mood) {
+    const key = `${mood}_${rain ? 'r' : 'c'}`;
+    if (bgMat.userData.moodKey !== key) {
       bgMat.map?.dispose();
-      bgMat.map = createBackdropGridTexture(cfg.bgColor, cfg.gridColor);
+      bgMat.map = createBackdropGridTexture(bgColor, gridColor);
       bgMat.needsUpdate = true;
-      bgMat.userData.mood = mood;
+      bgMat.userData.moodKey = key;
     }
   }
 
@@ -920,7 +964,7 @@ export class SceneEngine {
       mesh.position.set(x + (Math.random() - 0.5) * 0.22, y + i * 0.05, z + (Math.random() - 0.5) * 0.22);
       mesh.scale.set(1.1, 1.0, 0.5);
       this.scene.add(mesh);
-      this.hearts.push({
+      this.particles.push({
         mesh,
         mat,
         age: -i * 0.08,
@@ -928,7 +972,42 @@ export class SceneEngine {
         vx: (Math.random() - 0.5) * 0.25,
         vy: 0.72 + Math.random() * 0.22,
         vz: (Math.random() - 0.5) * 0.25,
-        spin: true,
+        kind: 'heart',
+        baseScale: 1.0,
+      });
+    }
+  }
+
+  /** Soft radial dust puffs when placing, dropping, or rotating furniture */
+  private spawnDustPuff(x: number, y: number, z: number, radius = 0.45, count = 6): void {
+    const r = clamp(radius, 0.18, 0.85);
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+      const mat = new THREE.SpriteMaterial({
+        map: getSoftDotTexture(),
+        color: '#F2E7D5',
+        transparent: true,
+        opacity: 0.65,
+        depthWrite: false,
+      });
+      const sprite = new THREE.Sprite(mat);
+      const startR = r * 0.55;
+      sprite.position.set(x + Math.cos(ang) * startR, y + 0.06, z + Math.sin(ang) * startR);
+      const s = 0.16 + Math.random() * 0.08;
+      sprite.scale.set(s, s, 1);
+      sprite.userData.ignoreBounds = true;
+      sprite.userData.ignoreRaycast = true;
+      this.scene.add(sprite);
+      this.particles.push({
+        mesh: sprite,
+        mat,
+        age: 0,
+        maxAge: 0.42 + Math.random() * 0.12,
+        vx: Math.cos(ang) * (0.42 + Math.random() * 0.22),
+        vy: 0.22 + Math.random() * 0.16,
+        vz: Math.sin(ang) * (0.42 + Math.random() * 0.22),
+        kind: 'dust',
+        baseScale: s,
       });
     }
   }
@@ -965,7 +1044,7 @@ export class SceneEngine {
     sprite.position.set(x + (Math.random() - 0.5) * 0.08, y + 0.28, z + (Math.random() - 0.5) * 0.08);
     sprite.scale.set(0.18, 0.18, 1);
     this.scene.add(sprite);
-    this.hearts.push({
+    this.particles.push({
       mesh: sprite,
       mat,
       age: 0,
@@ -973,7 +1052,8 @@ export class SceneEngine {
       vx: (Math.random() - 0.5) * 0.08,
       vy: 0.26,
       vz: (Math.random() - 0.5) * 0.08,
-      spin: false,
+      kind: 'zzz',
+      baseScale: 0.16,
     });
   }
 
@@ -1234,6 +1314,15 @@ export class SceneEngine {
       this.selectItem(null);
     } else if (this.dragMode === 'item' && this.dragMoved) {
       cozyAudio.playPop(0.95);
+      if (this.dragItemUid) {
+        const dropped = this.objects.get(this.dragItemUid);
+        const item = roomStore.findItem(this.dragItemUid);
+        const def = item ? CATALOG_MAP[item.catalogId] : null;
+        if (dropped && item && def && !item.wall) {
+          dropped.bounceT = 1.0;
+          this.spawnDustPuff(item.x, item.y, item.z, Math.max(def.size[0], def.size[2]) * 0.44);
+        }
+      }
     }
 
     this.gizmo.hideSnapSurface();
@@ -1472,7 +1561,8 @@ export class SceneEngine {
       if (managed.pointLight && (managed.catalogId === 'cozy_fireplace' || managed.catalogId === 'candle_trio')) {
         const item = roomStore.findItem(managed.uid);
         if (item && item.active !== false && def) {
-          const baseI = (def.lightIntensity || 1.5) * MOOD_CONFIGS[roomStore.getState().mood].lampMultiplier;
+          const st = roomStore.getState();
+          const baseI = (def.lightIntensity || 1.5) * MOOD_CONFIGS[st.mood].lampMultiplier * (st.rain ? 1.24 : 1.0);
           managed.pointLight.intensity = baseI * (0.92 + Math.sin(elapsed * 11.5) * 0.06 + Math.sin(elapsed * 19.3) * 0.04);
         }
       }
@@ -1480,10 +1570,16 @@ export class SceneEngine {
       // 3. Autonomous Living Cozy Cat (walks, jumps onto sofas/beds/tables/cat tree, naps anywhere!)
       if (managed.catBrain && this.dragItemUid !== managed.uid) {
         this.updateCatBrain(managed, dt, elapsed);
+        if (managed.contactShadow) {
+          const shMat = managed.contactShadow.material as THREE.MeshBasicMaterial;
+          shMat.opacity = managed.catBrain.mode === 'jumping' ? 0.14 : 0.62;
+        }
       } else if (managed.bounceT > 0) {
-        managed.bounceT = Math.max(0, managed.bounceT - dt * 3.6);
-        const s = 1 + Math.sin(managed.bounceT * Math.PI * 2) * 0.10 * managed.bounceT;
-        managed.group.scale.set(s, 1 / Math.sqrt(s), s);
+        managed.bounceT = Math.max(0, managed.bounceT - dt * 3.1);
+        const p = 1 - managed.bounceT;
+        const sY = 1 - Math.sin(p * Math.PI * 2.2) * 0.14 * managed.bounceT;
+        const sXZ = 1 / Math.sqrt(Math.max(0.7, sY));
+        managed.group.scale.set(sXZ, sY, sXZ);
         if (managed.bounceT === 0) managed.group.scale.set(1, 1, 1);
       } else if (def?.sway) {
         const phase = elapsed * 1.45 + managed.group.position.x * 2.1;
@@ -1491,26 +1587,73 @@ export class SceneEngine {
       }
     }
 
-    // Floating hearts & sleep zZz bubbles
-    for (let i = this.hearts.length - 1; i >= 0; i--) {
-      const h = this.hearts[i];
+    // Living Windows: drifting clouds, falling raindrops, twinkling stars & floating sunbeam dust motes!
+    if (this.builtRoom) {
+      for (const ref of this.builtRoom.openingRefs.values()) {
+        if (ref.skyTex) {
+          ref.skyTex.offset.x = (elapsed * 0.014) % 1;
+        }
+        if (ref.rainTex) {
+          ref.rainTex.offset.y = (elapsed * 0.85) % 1;
+          ref.rainTex.offset.x = (-elapsed * 0.14) % 1;
+        }
+        if (ref.twinkleStars) {
+          ref.twinkleStars.forEach((star, idx) => {
+            const tw = 0.62 + 0.38 * Math.sin(elapsed * (2.4 + idx * 0.55) + idx * 1.9);
+            star.scale.setScalar(0.75 + tw * 0.45);
+            const sm = star.material as THREE.MeshBasicMaterial;
+            sm.opacity = tw;
+          });
+        }
+        if (ref.dustMotes) {
+          const posAttr = ref.dustMotes.geometry.getAttribute('position') as THREE.BufferAttribute;
+          const base = ref.dustMotes.userData.basePositions as Float32Array;
+          if (posAttr && base) {
+            for (let i = 0; i < posAttr.count; i++) {
+              const bx = base[i * 3];
+              const by = base[i * 3 + 1];
+              const bz = base[i * 3 + 2];
+              posAttr.setXYZ(
+                i,
+                bx + Math.sin(elapsed * 0.65 + i * 1.7) * 0.08,
+                by + Math.cos(elapsed * 0.48 + i * 1.3) * 0.06,
+                bz + Math.sin(elapsed * 0.52 + i * 2.1) * 0.07
+              );
+            }
+            posAttr.needsUpdate = true;
+          }
+        }
+      }
+    }
+
+    // Floating hearts, sleep zZz bubbles & placement dust puffs
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const h = this.particles[i];
       h.age += dt;
       if (h.age < 0) continue;
       h.mesh.position.x += h.vx * dt;
       h.mesh.position.y += h.vy * dt;
       h.mesh.position.z += h.vz * dt;
-      if (h.spin) {
+      const frac = Math.min(1, h.age / h.maxAge);
+      if (h.kind === 'heart') {
         h.mesh.rotation.y += dt * 3;
-      } else {
-        const s = 0.16 + (h.age / h.maxAge) * 0.12;
+        h.mat.opacity = Math.max(0, 1 - frac);
+      } else if (h.kind === 'dust') {
+        h.vx *= Math.exp(-4.5 * dt);
+        h.vz *= Math.exp(-4.5 * dt);
+        const s = h.baseScale * (1 + frac * 1.35);
         h.mesh.scale.set(s, s, 1);
+        h.mat.opacity = Math.max(0, 0.62 * (1 - frac));
+      } else {
+        const s = h.baseScale + frac * 0.12;
+        h.mesh.scale.set(s, s, 1);
+        h.mat.opacity = Math.max(0, 1 - frac);
       }
-      h.mat.opacity = Math.max(0, 1 - h.age / h.maxAge);
       if (h.age >= h.maxAge) {
         this.scene.remove(h.mesh);
         if (h.mesh instanceof THREE.Mesh) h.mesh.geometry.dispose();
         h.mat.dispose();
-        this.hearts.splice(i, 1);
+        this.particles.splice(i, 1);
       }
     }
 
@@ -1862,6 +2005,7 @@ export class SceneEngine {
       getItemCount: () => roomStore.getState().items.length,
       selectItem: (uid: string | null) => this.selectItem(uid),
       setMood: (mood: LightingMood) => roomStore.dispatch({ type: 'SET_MOOD', mood }),
+      setRain: (rain: boolean) => roomStore.dispatch({ type: 'SET_RAIN', rain }),
       spawnItem: (catalogId: string) => this.spawnCatalogItem(catalogId),
       rotateSelected: () => this.rotateSelected(),
       triggerInteraction: (uid: string) => this.triggerInteraction(uid),
@@ -1913,6 +2057,7 @@ export class SceneEngine {
 
   dispose(): void {
     this.disposed = true;
+    cozyAudio.setRain(false);
     cancelAnimationFrame(this.rafId);
     this.unsubStore();
     window.removeEventListener('keydown', this.onKeyDown);

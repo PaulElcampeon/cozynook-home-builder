@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Camera,
+  CloudRain,
   Heart,
   Home,
   LocateFixed,
@@ -22,6 +23,7 @@ import { LightingMood } from '../store/types';
 
 interface Props {
   mood: LightingMood;
+  rain: boolean;
   canUndo: boolean;
   canRedo: boolean;
   roomDrawerOpen: boolean;
@@ -31,6 +33,7 @@ interface Props {
   onOpenWelcome: () => void;
   onToggleRoomDrawer: () => void;
   onSetMood: (mood: LightingMood) => void;
+  onToggleRain: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onCamRotate: (dir: -1 | 1) => void;
@@ -45,6 +48,7 @@ interface Props {
 
 export const TopBar: React.FC<Props> = ({
   mood,
+  rain,
   canUndo,
   canRedo,
   roomDrawerOpen,
@@ -54,6 +58,7 @@ export const TopBar: React.FC<Props> = ({
   onOpenWelcome,
   onToggleRoomDrawer,
   onSetMood,
+  onToggleRain,
   onUndo,
   onRedo,
   onCamRotate,
@@ -120,6 +125,18 @@ export const TopBar: React.FC<Props> = ({
         >
           <Moon size={15} />
           <span className="hide-mobile">Night</span>
+        </button>
+        <span className="mood-divider" aria-hidden="true" />
+        <button
+          type="button"
+          className={`mood-btn ${rain ? 'rain-active' : ''}`}
+          data-testid="rain-toggle-btn"
+          onClick={onToggleRain}
+          title={rain ? 'Turn Off Cozy Rain' : 'Turn On Cozy Rain'}
+          aria-pressed={rain}
+        >
+          <CloudRain size={15} />
+          <span className="hide-tablet">Rain</span>
         </button>
       </div>
 

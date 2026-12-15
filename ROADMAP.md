@@ -34,6 +34,11 @@
   - **Dual-Pose Articulated Cozy Cat** (`CatSleepModel` curled donut ball with floating **`z`** bubbles + `CatActiveModel` 4-legged articulated rig with diagonal trot, crouch-coil-leap-land, upright swishing tail, ear twitches, and synthesized **meow** when poked).
   - **2D A\* Obstacle-Grid Pathfinder** (`src/engine/catPathfinder.ts`) with rotated-OBB furniture collision avoidance, string-pulling path smoothing, clear perimeter takeoff/landing selection, and clear-arc jump validation—verified live with **0 furniture collisions across 82 sampled walk/jump frames**.
 
+### ✅ Phase 4 — Diorama Visual Polish, Cozy Weather & Placement Juice
+- **Soft Contact Shadows & Corner Ambient Occlusion:** Added baked warm radial contact shadows under every floor/tabletop item (`sceneEngine.ts`), architectural floor-wall & inner-corner AO strips + floating diorama plinth shadow (`roomBuilder.ts`).
+- **Living Windows & Cozy Rain Toggle:** Upgraded window & patio-door skies to scrolling painted panoramas (drifting clouds in Day/Golden, moon & twinkling stars at Night), added floating golden dust motes in sunbeams, and shipped a TopBar **Cozy Rain** toggle (`rain` op in `roomStore.ts`) with animated falling rain streaks on window glass, moody rain lighting with extra-warm lamps, and zero-dependency synthesized Web Audio rain patter & window drips (`cozyAudio.ts`).
+- **Tactile Placement Juice:** Upgraded squash-and-stretch spring settle and added radial warm dust puff particles whenever items are spawned, dropped after dragging, duplicated, or rotated.
+
 ---
 
 ## Next Up — Near-Term Polish (v1.5)

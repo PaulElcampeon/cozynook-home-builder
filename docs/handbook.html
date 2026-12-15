@@ -308,7 +308,7 @@
     <div class="hero" data-searchable>
       <div class="hero-top">
         <div>
-          <div class="eyebrow-pill">Live in Production · Commit 8a8a918</div>
+          <div class="eyebrow-pill">Live in Production · Phase 4 Visual &amp; Atmosphere Polish</div>
           <h2 style="padding-top:0; font-size:28px;">CozyNook Engineering &amp; Design Handbook</h2>
           <p style="margin:0; color:var(--muted);">
             A free, relaxing, browser-based <strong>isometric 3D home design &amp; furnishing game</strong> built with Three.js, React 19, TypeScript, and a bespoke Blender 5.x low-poly 3D asset library — playable on desktop, tablet, and mobile.
@@ -317,8 +317,8 @@
             <div class="stat"><span>50</span> Free Items</div>
             <div class="stat"><span>45</span> Blender GLBs</div>
             <div class="stat"><span>5</span> Flip &amp; Sell Buyers</div>
-            <div class="stat"><span>2D A*</span> Cat Pathfinding</div>
-            <div class="stat"><span>Full RGB</span> Color Pickers</div>
+            <div class="stat"><span>Cozy Rain</span> + Living Skies</div>
+            <div class="stat"><span>AO &amp; Juice</span> Diorama Polish</div>
           </div>
         </div>
         <img src="../public/og-preview.png" alt="CozyNook isometric 3D living room preview" />
@@ -351,13 +351,13 @@
         </thead>
         <tbody>
           <tr><td><code>assets-src/generate_assets.py</code></td><td>Headless Blender 5.3.1 procedural pipeline exporting 45 lightweight Y-up GLBs + 50 transparent Cycles CPU isometric PNG thumbnails.</td></tr>
-          <tr><td><code>src/engine/sceneEngine.ts</code></td><td>Three.js orthographic camera, desktop + multi-touch pointer controller, surface stacking, semantic material recoloring, Day/Golden/Night lighting, fireplace/candle flicker, goldfish &amp; Cozy Cat AI, and <code>window.__COZYNOOK__</code> QA hooks.</td></tr>
-          <tr><td><code>src/engine/roomBuilder.ts</code></td><td>Cutaway 2-wall isometric room with raised floor platform, baseboards, procedural floor/wall textures, and real 3D rectangular cutouts for 5 windows &amp; doors (with sky/sunset/night panes, clickable blinds, swinging doors &amp; floor sunbeams).</td></tr>
+          <tr><td><code>src/engine/sceneEngine.ts</code></td><td>Three.js orthographic camera, desktop + multi-touch pointer controller, per-item soft contact shadows, surface stacking, semantic material recoloring, Day/Golden/Night + Cozy Rain lighting, fireplace/candle flicker, placement bounce &amp; dust puffs, goldfish &amp; Cozy Cat AI, and <code>window.__COZYNOOK__</code> QA hooks.</td></tr>
+          <tr><td><code>src/engine/roomBuilder.ts</code></td><td>Cutaway 2-wall isometric room with raised floor platform, floor-wall &amp; inner-corner Ambient Occlusion, studio plinth shadow, baseboards, procedural floor/wall textures, and real 3D rectangular cutouts for 5 windows &amp; doors (scrolling cloud skies, twinkling night stars, golden sunbeam dust motes, animated raindrop glass, clickable blinds &amp; swinging doors).</td></tr>
           <tr><td><code>src/engine/catPathfinder.ts</code></td><td>2D A* obstacle grid (0.24m cells), rotated-OBB furniture collision avoidance, string-pulling path smoothing, 13-point perimeter takeoff/landing selector, and <code>isJumpArcClear()</code> validation.</td></tr>
           <tr><td><code>src/engine/gizmoManager.ts</code></td><td>Mint-green selection box, floating curved 3D rotate crown, soft teal hover outline, and glowing mint tabletop snap highlight plane.</td></tr>
           <tr><td><code>src/engine/textures.ts</code></td><td>Procedural 512×512 canvas PBR textures for 7 floors (with custom RGB tinting) and 5 wall patterns + studio backdrop grid.</td></tr>
           <tr><td><code>src/store/roomStore.ts</code></td><td>Event-sourced <code>RoomOp</code> command store powering Undo/Redo, autosave, multi-slot <code>localStorage</code> saves, <code>#room=</code> base64 share links, and future WebSocket co-op sync.</td></tr>
-          <tr><td><code>src/audio/cozyAudio.ts</code></td><td>Zero-dependency Web Audio synthesizer (wood pops, chimes, switches, shutter clicks, synthesized cat meow &amp; purr, optional ambient chord loop).</td></tr>
+          <tr><td><code>src/audio/cozyAudio.ts</code></td><td>Zero-dependency Web Audio synthesizer (wood pops, chimes, switches, shutter clicks, synthesized cat meow &amp; purr, cozy filtered rain patter + window glass drips, and optional ambient chord loop).</td></tr>
           <tr><td><code>src/ui/*.tsx</code></td><td>Responsive HUD: <code>WelcomeOverlay</code>, <code>TopBar</code>, <code>CatalogTray</code>, <code>RoomDrawer</code>, <code>ItemInspector</code>, <code>FloatingItemBar</code>, <code>BuyerHud</code>, <code>SaleModal</code>, <code>AboutModal</code>, <code>SaveShareModal</code>, <code>PhotoModeOverlay</code>.</td></tr>
         </tbody>
       </table>
@@ -432,7 +432,8 @@
         <li><span class="badge b-done">Done</span> <strong>Phase 1:</strong> Headless Blender 5.x GLB + Cycles pipeline, Three.js orthographic engine, cutaway room builder with real 3D window/door cutouts, event-sourced <code>RoomOp</code> store, Web Audio synth, and Cloudflare deployment.</li>
         <li><span class="badge b-done">Done</span> <strong>Phase 2:</strong> Flip &amp; Sell Mode (5 buyers + live wishlist + Sale Offer modal), About Us creator story, full SEO/OG/JSON-LD/sitemap/PWA manifest.</li>
         <li><span class="badge b-done">Done</span> <strong>Phase 3:</strong> Expanded to 50 free items, custom RGB pickers everywhere, tappable buyer wishes, side-by-side Room &amp; Paint, hover wireframes + mint snap highlight, floating quick-action bar, mobile portrait polish, swimming goldfish, and dual-pose 2D A* Cozy Cat.</li>
-        <li><span class="badge b-done">Fixed</span> <strong>QA Bug Sweep:</strong> Fixed missing favicon 404, active pill hover contrast, window gizmo matrix sync &amp; sunbeam raycast exclusion, tall-furniture drag-start jump, tabletop clutter host priority, mobile portrait TopBar fit, duplicate <code>kitchen_island</code> entry, cat air-jumping, and rotated-sofa Y-rotation sign overlap (<code>8a8a918</code>).</li>
+        <li><span class="badge b-done">Done</span> <strong>Phase 4 (Diorama Visuals, Weather &amp; Juice):</strong> Added warm radial contact shadows under furniture, architectural floor-wall &amp; inner-corner Ambient Occlusion + plinth drop shadow, scrolling cloud/sunset/starry-night window skies, floating golden sunbeam dust motes, a TopBar <strong>Cozy Rain</strong> toggle (animated raindrop glass + moody lighting + warm lamp boost + Web Audio rain patter), and springy squash-and-stretch placement bounce + dust puffs on spawn/drop/rotate.</li>
+        <li><span class="badge b-done">Fixed</span> <strong>QA Bug Sweep:</strong> Fixed missing favicon 404, active pill hover contrast, window gizmo matrix sync &amp; sunbeam raycast exclusion, tall-furniture drag-start jump, tabletop clutter host priority, mobile portrait TopBar fit, duplicate <code>kitchen_island</code> entry, cat air-jumping, rotated-sofa Y-rotation sign overlap (<code>8a8a918</code>), and orthographic CSS-pixel dust mote sizing.</li>
       </ul>
     </section>
 
@@ -440,11 +441,11 @@
       <h2>Quality Upgrade Ideas &amp; Roadmap (v1.5 – v3)</h2>
       <div class="grid-2">
         <div class="card">
-          <h4><span class="badge b-next">Visuals</span> Lighting, AO &amp; Weather</h4>
+          <h4><span class="badge b-done">Shipped</span> Visuals, AO &amp; Cozy Weather</h4>
           <ul>
-            <li><strong>Soft Contact Shadows &amp; Corner AO:</strong> Subtle baked radial shadow quads under furniture and soft wall-floor ambient occlusion for a Pixar/Animal Crossing diorama feel.</li>
-            <li><strong>Material Micro-Detail:</strong> Procedural bump/roughness maps (wood grain sheen, linen weave, glossy ceramic tiles).</li>
-            <li><strong>Living Windows &amp; Cozy Rain:</strong> Drifting clouds, twinkling stars, dust motes in sunbeams, and an optional rain-on-glass + rain audio toggle.</li>
+            <li>✅ <strong>Soft Contact Shadows &amp; Corner AO:</strong> Shipped baked radial shadows under furniture, floor-wall &amp; corner AO, and plinth drop shadow.</li>
+            <li>✅ <strong>Living Windows &amp; Cozy Rain:</strong> Shipped drifting clouds, twinkling stars, dust motes in sunbeams, raindrop glass &amp; rain audio toggle.</li>
+            <li><strong>Next — Material Micro-Detail:</strong> Add procedural bump/roughness maps (wood grain sheen, matte linen weave, glossy ceramic tiles).</li>
           </ul>
         </div>
         <div class="card">
@@ -458,8 +459,8 @@
         <div class="card">
           <h4><span class="badge b-next">UX &amp; Delight</span> Tactile Polish &amp; Gameplay</h4>
           <ul>
-            <li><strong>Catalog Search + Favorites:</strong> Instant search bar &amp; heart-pinned favorites.</li>
-            <li><strong>Drag-From-Tray Ghost Preview:</strong> Translucent live snap preview + soft squash-and-stretch drop bounce.</li>
+            <li>✅ <strong>Placement Bounce &amp; Dust Puffs:</strong> Shipped springy squash-and-stretch drop settle + radial dust puffs on spawn, drag-drop &amp; rotate.</li>
+            <li><strong>Catalog Search + Favorites &amp; Drag-From-Tray:</strong> Instant search filter, heart-pinned favorites &amp; live ghost placement preview.</li>
             <li><strong>Before/After Flip Slider:</strong> Draggable reveal slider on the Sale Offer modal comparing the fixer-upper to the finished design.</li>
             <li><strong>More Rooms &amp; Pets:</strong> Bathroom/Nursery/Sunroom items, sleeping puppy, clickable vinyl record player &amp; animated TV channels.</li>
           </ul>

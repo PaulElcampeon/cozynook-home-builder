@@ -230,6 +230,13 @@ export const App: React.FC = () => {
     cozyAudio.playChime();
   };
 
+  const handleToggleRain = () => {
+    const nextRain = !roomState.rain;
+    roomStore.dispatch({ type: 'SET_RAIN', rain: nextRain });
+    cozyAudio.playSwitch(nextRain);
+    showToast(nextRain ? 'Cozy Rain on 🌧️ Listen to the window!' : 'Skies cleared ☀️');
+  };
+
   const handleChangeDimensions = (dimensions: Partial<RoomDimensions>) => {
     roomStore.dispatch({ type: 'SET_DIMENSIONS', dimensions }, false);
   };
@@ -280,6 +287,7 @@ export const App: React.FC = () => {
         <>
           <TopBar
             mood={roomState.mood}
+            rain={Boolean(roomState.rain)}
             canUndo={roomStore.canUndo()}
             canRedo={roomStore.canRedo()}
             roomDrawerOpen={roomDrawerOpen}
@@ -296,6 +304,7 @@ export const App: React.FC = () => {
               });
             }}
             onSetMood={handleSetMood}
+            onToggleRain={handleToggleRain}
             onUndo={() => {
               if (roomStore.undo()) cozyAudio.playTick(0.92);
             }}

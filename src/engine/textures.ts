@@ -4,6 +4,16 @@ import { FLOOR_PRESETS } from '../data/surfaces';
 const floorCache = new Map<string, THREE.CanvasTexture>();
 const wallCache = new Map<string, THREE.CanvasTexture>();
 
+function mulberry32(seed: number): () => number {
+  let s = seed | 0;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 function hexToRgb(hex: string): [number, number, number] {
   const c = hex.replace('#', '');
   const n = parseInt(c.length === 3 ? c.split('').map((x) => x + x).join('') : c, 16);
@@ -265,6 +275,205 @@ export function createBackdropGridTexture(bgHex: string, lineHex: string): THREE
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(34, 34);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+let cachedContactShadow: THREE.CanvasTexture | null = null;
+/** Soft warm radial contact shadow placed directly under furniture feet/bases */
+export function getContactShadowTexture(): THREE.CanvasTexture {
+  if (cachedContactShadow) return cachedContactShadow;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
+  g.addColorStop(0.0, 'rgba(42, 28, 16, 0.34)');
+  g.addColorStop(0.45, 'rgba(42, 28, 16, 0.17)');
+  g.addColorStop(0.78, 'rgba(42, 28, 16, 0.05)');
+  g.addColorStop(1.0, 'rgba(42, 28, 16, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  cachedContactShadow = new THREE.CanvasTexture(c);
+  cachedContactShadow.colorSpace = THREE.SRGBColorSpace;
+  return cachedContactShadow;
+}
+
+let cachedEdgeAO: THREE.CanvasTexture | null = null;
+/** Smooth linear ambient occlusion gradient (dark at top/edge v=1 -> clear at v=0) */
+export function getEdgeAOTexture(): THREE.CanvasTexture {
+  if (cachedEdgeAO) return cachedEdgeAO;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createLinearGradient(0, 0, 0, 64);
+  g.addColorStop(0.0, 'rgba(44, 30, 18, 0.24)');
+  g.addColorStop(0.35, 'rgba(44, 30, 18, 0.10)');
+  g.addColorStop(0.72, 'rgba(44, 30, 18, 0.025)');
+  g.addColorStop(1.0, 'rgba(44, 30, 18, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  cachedEdgeAO = new THREE.CanvasTexture(c);
+  cachedEdgeAO.colorSpace = THREE.SRGBColorSpace;
+  return cachedEdgeAO;
+}
+
+let cachedSoftDot: THREE.CanvasTexture | null = null;
+/** Soft radial glow dot used for sunbeam dust motes & placement dust puffs */
+export function getSoftDotTexture(): THREE.CanvasTexture {
+  if (cachedSoftDot) return cachedSoftDot;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  g.addColorStop(0.0, 'rgba(255, 250, 236, 1.0)');
+  g.addColorStop(0.45, 'rgba(255, 246, 224, 0.55)');
+  g.addColorStop(1.0, 'rgba(255, 246, 224, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  cachedSoftDot = new THREE.CanvasTexture(c);
+  cachedSoftDot.colorSpace = THREE.SRGBColorSpace;
+  return cachedSoftDot;
+}
+
+/** Seamless horizontally-scrolling sky & cloud/star panorama rendered inside recessed windows */
+export function createWindowSkyTexture(mood: 'morning' | 'golden' | 'night', rain: boolean): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  if (rain) {
+    if (mood === 'night') {
+      g.addColorStop(0, '#131A2D');
+      g.addColorStop(1, '#25334F');
+    } else if (mood === 'golden') {
+      g.addColorStop(0, '#5A617A');
+      g.addColorStop(0.65, '#8A8191');
+      g.addColorStop(1, '#C5A49B');
+    } else {
+      g.addColorStop(0, '#728CA3');
+      g.addColorStop(0.65, '#9DB3C4');
+      g.addColorStop(1, '#C7D5DF');
+    }
+  } else if (mood === 'night') {
+    g.addColorStop(0, '#121936');
+    g.addColorStop(0.65, '#1D2954');
+    g.addColorStop(1, '#2E3D72');
+  } else if (mood === 'golden') {
+    g.addColorStop(0, '#85A3CF');
+    g.addColorStop(0.42, '#F4A97E');
+    g.addColorStop(0.78, '#FFD28E');
+    g.addColorStop(1, '#FFF0BF');
+  } else {
+    g.addColorStop(0, '#88C8EE');
+    g.addColorStop(0.6, '#B8E0F7');
+    g.addColorStop(1, '#E6F5FC');
+  }
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+
+  const drawCloud = (cx: number, cy: number, s: number, color: string, alpha: number) => {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    const puffs = [
+      [0, 0, 22],
+      [-20, 4, 15],
+      [20, 5, 16],
+      [-8, -10, 14],
+      [10, -8, 13],
+    ];
+    for (const wrap of [-256, 0, 256]) {
+      for (const [dx, dy, r] of puffs) {
+        ctx.beginPath();
+        ctx.arc(cx + wrap + dx * s, cy + dy * s, r * s, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  };
+
+  if (rain) {
+    const col = mood === 'night' ? '#36476A' : mood === 'golden' ? '#B9AEBD' : '#CFDCE6';
+    drawCloud(52, 66, 1.35, col, 0.72);
+    drawCloud(164, 92, 1.45, col, 0.65);
+    drawCloud(228, 52, 1.15, col, 0.60);
+    drawCloud(112, 132, 1.2, col, 0.45);
+  } else if (mood === 'night') {
+    // Soft glowing stars scattered seamlessly across sky
+    const rand = mulberry32(4049);
+    for (let i = 0; i < 34; i++) {
+      const sx = rand() * 256;
+      const sy = 14 + rand() * 190;
+      const sr = 1.0 + rand() * 2.0;
+      ctx.fillStyle = i % 5 === 0 ? '#FFE8A6' : '#FFFDF2';
+      ctx.globalAlpha = 0.5 + rand() * 0.5;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  } else if (mood === 'golden') {
+    drawCloud(68, 76, 1.05, '#FFE8C7', 0.82);
+    drawCloud(186, 112, 1.2, '#FFD3A6', 0.74);
+    drawCloud(128, 52, 0.78, '#FFF2DC', 0.68);
+  } else {
+    drawCloud(56, 72, 1.05, '#FFFFFF', 0.88);
+    drawCloud(176, 108, 1.22, '#FFFFFF', 0.82);
+    drawCloud(124, 54, 0.72, '#FFFFFF', 0.76);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** Seamless vertically-scrolling raindrop streaks & glistening glass droplets */
+export function createRainGlassTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, 256, 256);
+
+  const rand = mulberry32(9917);
+  // Crisp diagonal rain streaks wrapping seamlessly vertically & horizontally
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 42; i++) {
+    const x = rand() * 256;
+    const y = rand() * 256;
+    const len = 18 + rand() * 26;
+    const tilt = -4 - rand() * 3;
+    const alpha = 0.22 + rand() * 0.34;
+    ctx.strokeStyle = `rgba(225, 240, 255, ${alpha.toFixed(2)})`;
+    ctx.lineWidth = 1.4 + rand() * 1.4;
+    for (const wy of [-256, 0, 256]) {
+      ctx.beginPath();
+      ctx.moveTo(x, y + wy);
+      ctx.lineTo(x + tilt, y + wy + len);
+      ctx.stroke();
+    }
+  }
+  // Tiny glistening droplets clinging to the pane
+  for (let i = 0; i < 28; i++) {
+    const x = rand() * 256;
+    const y = rand() * 256;
+    const r = 1.6 + rand() * 2.2;
+    ctx.fillStyle = `rgba(236, 246, 255, ${(0.28 + rand() * 0.30).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
