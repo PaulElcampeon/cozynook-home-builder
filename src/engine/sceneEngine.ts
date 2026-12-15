@@ -328,7 +328,8 @@ export class SceneEngine {
   }
 
   zoomBy(factor: number): void {
-    this.targetZoom = clamp(this.targetZoom * factor, 0.55, 3.2);
+    const minZoom = this.getDefaultZoom(roomStore.getState());
+    this.targetZoom = clamp(this.targetZoom * factor, minZoom, 3.2);
   }
 
   selectItem(uid: string | null): void {
