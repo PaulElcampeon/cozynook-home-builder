@@ -61,7 +61,9 @@ export const WelcomeOverlay: React.FC<Props> = ({
           </>
         )}
 
-        <div className="preset-section-label">Or pick a fresh starter room (preview live!)</div>
+        <div className="preset-section-label">
+          {resumeRoomName ? 'Or pick a fresh starter room (preview live!)' : 'Pick a starter room (preview live!)'}
+        </div>
         <div className="preset-grid">
           {ROOM_PRESETS.map((preset) => (
             <button
