@@ -3,7 +3,7 @@ import { cozyAudio, MUSIC_TRACKS, MusicTrack } from '../audio/cozyAudio';
 import { ROOM_PRESETS, RoomPreset } from '../data/presets';
 import { SceneEngine } from '../engine/sceneEngine';
 import { roomStore } from '../store/roomStore';
-import { CategoryId, LightingMood, RoomDimensions, RoomState, RoomSurfaces } from '../store/types';
+import { CategoryId, ExteriorSetting, LightingMood, RoomDimensions, RoomState, RoomSurfaces } from '../store/types';
 import { AboutModal } from './AboutModal';
 import { CatalogTray } from './CatalogTray';
 import { FloatingItemBar } from './FloatingItemBar';
@@ -139,6 +139,11 @@ export const App: React.FC = () => {
     cozyAudio.playChime();
   };
 
+  const handleChangeSetting = (setting: ExteriorSetting) => {
+    roomStore.dispatch({ type: 'SET_SETTING', setting });
+    cozyAudio.playChime();
+  };
+
   const handleSnapPostcard = () => {
     const dataUrl = engineRef.current?.capturePostcard();
     if (!dataUrl) return;
@@ -237,9 +242,11 @@ export const App: React.FC = () => {
             <RoomDrawer
               dimensions={roomState.dimensions}
               surfaces={roomState.surfaces}
+              setting={roomState.setting || 'garden'}
               musicTrack={musicTrack}
               onChangeDimensions={handleChangeDimensions}
               onChangeSurfaces={handleChangeSurfaces}
+              onChangeSetting={handleChangeSetting}
               onSelectMusicTrack={handleSelectMusicTrack}
               onClose={() => setRoomDrawerOpen(false)}
             />

@@ -9,16 +9,9 @@ A free, relaxing, browser-based **isometric 3D home design & furnishing game** b
 
 ---
 
-## Two Ways to Play (100% Free, Zero Timers, Zero Paywalls)
+## 100% Free Creative Sandbox (Zero Timers, Zero Paywalls)
 
-### 🎨 Design Mode (Free Creative Sandbox)
-Start from 5 live-preview starter templates (*Cozy Living Room*, *Dream Bedroom*, *Sunny Kitchen*, *Cozy Night Studio*, or *Blank Canvas*) and customize every inch of the room at your own pace.
-
-### 🏡 Flip & Sell Mode (Cozy Buyer Challenges)
-Renovate 5 messy fixer-uppers tailored to charming prospective buyers (**Maya & Mochi**, **Chef Leo**, **Sam**, **Clara**, and **Grandpa Arthur**):
-- **Tappable Buyer Wishes:** Click any uncompleted wish to jump straight to **Room & Paint**, the exact catalog tab, mood switcher, or stray floor clutter.
-- **Side-by-Side Layout:** Opening **Room & Paint** docks cleanly on the right so the buyer's live wishlist & star meter stay visible on the left.
-- **Live Star Rating & Celebratory Offers:** Wishes check off with chimes in real time; click **Show & Sell** anytime for a personalized buyer reaction, offer value, and saved `Sold ⭐` badge.
+Start from 5 live-preview starter templates (*Cozy Living Room*, *Dream Bedroom*, *Kitchen Diner*, *Cozy Home Office*, or *Blank Canvas*) and customize every inch of the room — inside and out — at your own pace.
 
 ---
 
@@ -26,7 +19,14 @@ Renovate 5 messy fixer-uppers tailored to charming prospective buyers (**Maya & 
 - **75 Free, Interchangeable Items**: 70 bespoke low-poly Blender GLB models across 12 categories (including Living Room, **Home Office / Computers** with L-Desk, Desktop PC, Dual Monitors, Gaming Chair & Printer, **Kitchen Diner** with Island, Bar Stools, Retro Fridge/Microwave/Toaster & Espresso Maker, **Bathroom & Spa**, **Radiators**, **Tiger/Checker/Cloud Rugs**, Upright Piano, Canopy Bed, Baby Crib, Plush Pet Bed, articulated Cozy Cat & swimming Goldfish) + 5 procedural recessed Windows & Doors.
 - **Custom Room Size & Full RGB Color Pickers**: Live sliders for Width (`4–10m`), Depth (`4–10m`), and Wall Height (`2.6–4.2m`); 7 flooring styles + 5 wall patterns; curated palettes **plus full custom RGB color pickers** for every furniture part, flooring, walls (left/right/both), and baseboards.
 - **Real Recessed Windows, Living Skies & Cozy Rain**: Dynamic 3D wall cutouts with interior sills, scrolling painted cloud/sunset/starry-night panoramas, twinkling night stars, floating sunbeam dust motes, clickable slatted blinds, swinging doors, and a **Cozy Rain** toggle (animated raindrop glass, moody rain lighting with warmer interior lamps, and synthesized Web Audio rain patter).
-- **Living Floating Garden Outside**: Handcrafted isometric meadow & terracotta island surrounding the house (scales automatically with room size) featuring swaying oak, pine & cherry-blossom trees, wooden garden fence, flower bushes, stepping stones, glowing night/golden pathway lanterns, fluttering butterflies, night fireflies, and 3D falling rain outside during Cozy Rain.
+- **5 Selectable 3D Outside Worlds**: Switch the exterior setting anytime in **Room & Paint**:
+  - **🏡 Garden:** Meadow & terracotta island, swaying oak/pine/blossom grove, garden pond with lotus lily pads, bench, mailbox, wooden fence, flower bushes, stepping stones, butterflies & fireflies.
+  - **🌲 Forest:** Deep mossy woodland floor, towering pine & oak grove, mossy boulders, fallen hollow log, toadstool mushrooms, woodland lanterns & fireflies.
+  - **🏙️ Busy Street:** Sidewalk & two-lane asphalt road with zebra crosswalk, glowing streetlamps, fire hydrant, neighboring city buildings & **3 animated cruising low-poly cars**.
+  - **🏔️ Snowy Peaks:** Snow-blanketed terrain, snow-capped alpine mountains, snow-frosted pines, frozen blue pond, cozy snowman & **swirling 3D falling snowflakes**.
+  - **🌆 Penthouse:** Sleek slate rooftop terrace with glass railings, planters, glowing bollards, **illuminated skyscraper skyline** below & **drifting 3D clouds**.
+- **3 Cozy Background Music Tracks**: Switch between synthesized **🎧 Lo-Fi Study**, **🎹 Gentle Piano**, and **✨ Music Box** directly from the TopBar music picker or Room & Paint.
+- **Resizable Rugs & Interactive Goldfish Feeding**: Resize any rug (`50%–200%` or `S / M / L / XL`) with full Undo/Redo support, and feed the swimming Goldfish to drop food flakes, rising bubbles, and happy hearts.
 - **Diorama Lighting, Contact Shadows & Tactile Juice**: Soft warm radial contact shadows under furniture, architectural floor-wall & inner-corner Ambient Occlusion, studio plinth shadow, and springy squash-and-stretch bounce + dust puffs whenever you place, drag-drop, or rotate items.
 - **Surface Snapping & Stackable Clutter**: Mugs, books, laptops, TVs, candles, table lamps, succulents, goldfish bowls, and the Cozy Cat snap onto tables, desks, counters, beds, fireplace mantels, and the Cat Tree (with a glowing mint tabletop snap highlight while dragging!).
 - **Living Animated Pets**:
@@ -55,27 +55,27 @@ Renovate 5 messy fixer-uppers tailored to charming prospective buyers (**Maya & 
 assets-src/
   generate_assets.py       # Headless Blender 5.x procedural GLB + Cycles thumbnail generator
 public/
-  models/*.glb             # 45 lightweight low-poly GLB assets (semantic recolorable slots)
-  thumbs/*.png             # 50 matching transparent Cycles isometric thumbnails
+  models/*.glb             # 70 lightweight low-poly GLB assets (semantic recolorable slots)
+  thumbs/*.png             # 75 matching transparent Cycles isometric thumbnails
   og-preview.png           # 1200x630 Open Graph / social preview image
   robots.txt, sitemap.xml, manifest.webmanifest, icon.svg
 src/
-  audio/cozyAudio.ts       # Web Audio synthesized SFX (wood pops, chimes, meow, purr, shutter) + ambient loop
+  audio/cozyAudio.ts       # Web Audio synthesized SFX (wood pops, chimes, meow, purr, bubbles, shutter) + 3 selectable music tracks
   data/
-    catalog.ts             # All 50 items, footprints, stack surfaces, interactive flags, customizable slots
+    catalog.ts             # All 75 items, footprints, stack surfaces, interactive flags, customizable slots
     surfaces.ts            # Floors, wall patterns, curated palettes, Day/Golden/Night lighting moods
-    presets.ts             # 5 Design Mode starter rooms
-    buyers.ts              # 5 Flip & Sell Mode buyer profiles, fixer-uppers, and live goal evaluator
+    presets.ts             # 5 Design Mode starter rooms (Living, Bedroom, Kitchen Diner, Home Office, Blank)
   engine/
     textures.ts            # Procedural canvas PBR floor & wall textures (with custom RGB tinting)
     roomBuilder.ts         # Cutaway 2-wall room with raised platform, baseboards & real window/door cutouts
+    exteriorBuilder.ts     # 5 selectable 3D exterior worlds (Garden, Forest, Busy Street, Snowy Peaks, Penthouse)
     gizmoManager.ts        # Selection box, floating rotate crown, hover outline & tabletop snap glow
     catPathfinder.ts       # 2D A* floor obstacle grid, string-pulling smoothing & clear-arc jump validator
     sceneEngine.ts         # Three.js orthographic engine, multi-touch controls, living animations & debug hooks
   store/
     types.ts, roomStore.ts # Event-sourced RoomOp store (Undo/Redo, localStorage saves, URL hash sharing, co-op ready)
   ui/                      # React HUD (WelcomeOverlay, TopBar, CatalogTray, RoomDrawer, ItemInspector,
-                           # FloatingItemBar, BuyerHud, SaleModal, AboutModal, SaveShareModal, PhotoModeOverlay)
+                           # FloatingItemBar, AboutModal, SaveShareModal, PhotoModeOverlay)
 ```
 
 ---

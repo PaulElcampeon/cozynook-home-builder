@@ -2,6 +2,8 @@ export type WallSide = 'north' | 'west';
 
 export type LightingMood = 'morning' | 'golden' | 'night';
 
+export type ExteriorSetting = 'garden' | 'forest' | 'street' | 'snow' | 'penthouse';
+
 export type PlacementKind = 'floor' | 'rug' | 'surface' | 'wall' | 'opening';
 
 export type CategoryId =
@@ -106,6 +108,7 @@ export interface RoomState {
   surfaces: RoomSurfaces;
   mood: LightingMood;
   rain?: boolean;
+  setting?: ExteriorSetting;
   items: PlacedItem[];
 }
 
@@ -121,6 +124,7 @@ export type RoomOp =
   | { type: 'SET_SURFACES'; surfaces: Partial<RoomSurfaces> }
   | { type: 'SET_MOOD'; mood: LightingMood }
   | { type: 'SET_RAIN'; rain: boolean }
+  | { type: 'SET_SETTING'; setting: ExteriorSetting }
   | { type: 'PLACE_ITEM'; item: PlacedItem }
   | { type: 'MOVE_ITEM'; uid: string; x: number; y: number; z: number; wall?: WallSide; wallPos?: number; parentUid?: string; rotation?: number }
   | { type: 'ROTATE_ITEM'; uid: string; rotation: number }

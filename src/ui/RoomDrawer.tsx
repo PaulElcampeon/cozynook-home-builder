@@ -2,14 +2,17 @@ import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { MUSIC_TRACKS, MusicTrack } from '../audio/cozyAudio';
 import { FLOOR_PRESETS, TRIM_COLORS, WALL_COLORS, WALL_PATTERNS } from '../data/surfaces';
-import { RoomDimensions, RoomSurfaces } from '../store/types';
+import { EXTERIOR_SETTINGS } from '../engine/exteriorBuilder';
+import { ExteriorSetting, RoomDimensions, RoomSurfaces } from '../store/types';
 
 interface Props {
   dimensions: RoomDimensions;
   surfaces: RoomSurfaces;
+  setting: ExteriorSetting;
   musicTrack: MusicTrack;
   onChangeDimensions: (dims: Partial<RoomDimensions>) => void;
   onChangeSurfaces: (surf: Partial<RoomSurfaces>) => void;
+  onChangeSetting: (setting: ExteriorSetting) => void;
   onSelectMusicTrack: (track: MusicTrack) => void;
   onClose: () => void;
 }
@@ -17,9 +20,11 @@ interface Props {
 export const RoomDrawer: React.FC<Props> = ({
   dimensions,
   surfaces,
+  setting,
   musicTrack,
   onChangeDimensions,
   onChangeSurfaces,
+  onChangeSetting,
   onSelectMusicTrack,
   onClose,
 }) => {
@@ -55,6 +60,24 @@ export const RoomDrawer: React.FC<Props> = ({
         <button type="button" className="btn-icon" onClick={onClose} title="Close">
           <X size={16} />
         </button>
+      </div>
+
+      {/* Outside World / Terrain Setting */}
+      <div>
+        <div className="swatch-group-label">Outside Setting</div>
+        <div className="pattern-row" data-testid="setting-picker">
+          {EXTERIOR_SETTINGS.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              className={`pattern-btn ${setting === s.id ? 'active' : ''}`}
+              data-testid={`setting-${s.id}`}
+              onClick={() => onChangeSetting(s.id)}
+            >
+              {s.emoji} {s.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Room Dimensions */}

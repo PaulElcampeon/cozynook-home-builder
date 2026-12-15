@@ -290,9 +290,9 @@
     <nav id="nav">
       <a href="#overview" class="active">Overview &amp; Story</a>
       <a href="#architecture">Architecture &amp; Stack</a>
-      <a href="#catalog">50-Item Free Catalog</a>
+      <a href="#catalog">75-Item Free Catalog</a>
       <a href="#pets">Living Pets &amp; Cat AI</a>
-      <a href="#buyers">Flip &amp; Sell &amp; Controls</a>
+      <a href="#buyers">Worlds &amp; Controls</a>
       <a href="#buildlog">Build Log &amp; Bug Fixes</a>
       <a href="#quality">Quality Upgrades &amp; Roadmap</a>
       <a href="#dev">Dev, Blender &amp; Deploy</a>
@@ -308,16 +308,16 @@
     <div class="hero" data-searchable>
       <div class="hero-top">
         <div>
-          <div class="eyebrow-pill">Live in Production · Phase 4 Visual &amp; Atmosphere Polish</div>
+          <div class="eyebrow-pill">Live in Production · Phase 5 Worlds, Audio &amp; 75-Item Sandbox</div>
           <h2 style="padding-top:0; font-size:28px;">CozyNook Engineering &amp; Design Handbook</h2>
           <p style="margin:0; color:var(--muted);">
             A free, relaxing, browser-based <strong>isometric 3D home design &amp; furnishing game</strong> built with Three.js, React 19, TypeScript, and a bespoke Blender 5.x low-poly 3D asset library — playable on desktop, tablet, and mobile.
           </p>
           <div class="stats">
             <div class="stat"><span>75</span> Free Items</div>
-            <div class="stat"><span>70</span> Blender GLBs</div>
-            <div class="stat"><span>5</span> Flip &amp; Sell Buyers</div>
-            <div class="stat"><span>Cozy Rain</span> + Garden Pond</div>
+            <div class="stat"><span>5</span> Outside Worlds</div>
+            <div class="stat"><span>3</span> Cozy Music Tracks</div>
+            <div class="stat"><span>Cozy Rain</span> + Snowflakes</div>
             <div class="stat"><span>1.5x Mobile DPR</span> Perf</div>
           </div>
         </div>
@@ -332,12 +332,12 @@
       </div>
       <div class="grid-2">
         <div class="card">
-          <h4>🎨 Design Mode (Free Sandbox)</h4>
-          <p>Start from 5 live-preview starter rooms (<em>Cozy Living Room</em>, <em>Dream Bedroom</em>, <em>Sunny Kitchen</em>, <em>Cozy Night Studio</em>, or <em>Blank Canvas</em>). Resize rooms live (4–10m), paint walls/floors/trim with curated swatches or custom RGB pickers, and furnish freely.</p>
+          <h4>🎨 Pure Design Mode (Free Sandbox)</h4>
+          <p>Start from 5 live-preview starter rooms (<em>Cozy Living Room</em>, <em>Dream Bedroom</em>, <em>Kitchen Diner</em>, <em>Cozy Home Office</em>, or <em>Blank Canvas</em>). Resize rooms live (4–10m), paint walls/floors/trim with curated swatches or custom RGB pickers, resize rugs (50%–200%), and furnish freely.</p>
         </div>
         <div class="card">
-          <h4>🏡 Flip &amp; Sell Mode (Buyer Challenges)</h4>
-          <p>Renovate 5 messy fixer-uppers tailored to charming prospective buyers. Tappable wishes jump straight to the right tab or stray clutter; Room &amp; Paint docks on the right so the buyer's live wishlist stays visible on the left.</p>
+          <h4>🌍 5 Living Outside Worlds &amp; 3 Cozy Music Tracks</h4>
+          <p>Place your home in a <strong>Garden</strong>, <strong>Forest</strong>, <strong>Busy Street</strong> (with cruising cars), <strong>Snowy Peaks</strong> (with falling snow), or <strong>Skyscraper Penthouse</strong> (with illuminated skyline &amp; drifting clouds) — paired with 3 selectable synthesized music tracks.</p>
         </div>
       </div>
     </section>
@@ -350,22 +350,22 @@
           <tr><th>Module</th><th>Responsibility</th></tr>
         </thead>
         <tbody>
-          <tr><td><code>assets-src/generate_assets.py</code></td><td>Headless Blender 5.3.1 procedural pipeline exporting 45 lightweight Y-up GLBs + 50 transparent Cycles CPU isometric PNG thumbnails.</td></tr>
-          <tr><td><code>src/engine/sceneEngine.ts</code></td><td>Three.js orthographic camera, desktop + multi-touch pointer controller, per-item soft contact shadows, surface stacking, semantic material recoloring, Day/Golden/Night + Cozy Rain lighting, fireplace/candle flicker, placement bounce &amp; dust puffs, goldfish &amp; Cozy Cat AI, and <code>window.__COZYNOOK__</code> QA hooks.</td></tr>
+          <tr><td><code>assets-src/generate_assets.py</code></td><td>Headless Blender 5.3.1 procedural pipeline exporting 70 lightweight Y-up GLBs + 75 transparent Cycles CPU isometric PNG thumbnails.</td></tr>
+          <tr><td><code>src/engine/sceneEngine.ts</code></td><td>Three.js orthographic camera, desktop + multi-touch pointer controller, per-item soft contact shadows, surface stacking, semantic material recoloring, rug scaling, Day/Golden/Night + Cozy Rain lighting, fireplace/candle flicker, placement bounce &amp; dust puffs, interactive Goldfish feeding, Cozy Cat AI, animated exterior cars/clouds/snow, and <code>window.__COZYNOOK__</code> QA hooks.</td></tr>
           <tr><td><code>src/engine/roomBuilder.ts</code></td><td>Cutaway 2-wall isometric room with raised floor platform, floor-wall &amp; inner-corner Ambient Occlusion, studio plinth shadow, baseboards, procedural floor/wall textures, and real 3D rectangular cutouts for 5 windows &amp; doors (scrolling cloud skies, twinkling night stars, golden sunbeam dust motes, animated raindrop glass, clickable blinds &amp; swinging doors).</td></tr>
-          <tr><td><code>src/engine/exteriorBuilder.ts</code></td><td>Procedural floating miniature garden diorama outside the house (dynamically scales to any room size) with meadow grass &amp; terracotta base, swaying oak/pine/cherry-blossom trees, wooden fence, flower-dotted bushes, stepping stones, glowing night/golden pathway lanterns, fluttering butterflies, night fireflies, and 3D outdoor falling rain streaks.</td></tr>
+          <tr><td><code>src/engine/exteriorBuilder.ts</code></td><td>Procedural 5-world exterior builder (dynamically scales to any room size): <strong>Garden</strong> (meadow, pond, bench, mailbox, grove, butterflies), <strong>Forest</strong> (mossy floor, tall pines/oaks, boulders, fallen log, toadstools), <strong>Busy Street</strong> (sidewalk, two-lane road, zebra crosswalk, streetlamps, city buildings &amp; 3 animated cars), <strong>Snowy Peaks</strong> (alpine mountains, snow-frosted pines, frozen pond, snowman &amp; 90 falling snowflakes), and <strong>Penthouse</strong> (rooftop terrace, glass railings, skyline skyscrapers &amp; drifting 3D clouds).</td></tr>
           <tr><td><code>src/engine/catPathfinder.ts</code></td><td>2D A* obstacle grid (0.24m cells), rotated-OBB furniture collision avoidance, string-pulling path smoothing, 13-point perimeter takeoff/landing selector, and <code>isJumpArcClear()</code> validation.</td></tr>
           <tr><td><code>src/engine/gizmoManager.ts</code></td><td>Mint-green selection box, floating curved 3D rotate crown, soft teal hover outline, and glowing mint tabletop snap highlight plane.</td></tr>
           <tr><td><code>src/engine/textures.ts</code></td><td>Procedural 512×512 canvas PBR textures for 7 floors (with custom RGB tinting) and 5 wall patterns + studio backdrop grid.</td></tr>
-          <tr><td><code>src/store/roomStore.ts</code></td><td>Event-sourced <code>RoomOp</code> command store powering Undo/Redo, autosave, multi-slot <code>localStorage</code> saves, <code>#room=</code> base64 share links, and future WebSocket co-op sync.</td></tr>
-          <tr><td><code>src/audio/cozyAudio.ts</code></td><td>Zero-dependency Web Audio synthesizer (wood pops, chimes, switches, shutter clicks, synthesized cat meow &amp; purr, cozy filtered rain patter + window glass drips, and optional ambient chord loop).</td></tr>
-          <tr><td><code>src/ui/*.tsx</code></td><td>Responsive HUD: <code>WelcomeOverlay</code>, <code>TopBar</code>, <code>CatalogTray</code>, <code>RoomDrawer</code>, <code>ItemInspector</code>, <code>FloatingItemBar</code>, <code>BuyerHud</code>, <code>SaleModal</code>, <code>AboutModal</code>, <code>SaveShareModal</code>, <code>PhotoModeOverlay</code>.</td></tr>
+          <tr><td><code>src/store/roomStore.ts</code></td><td>Event-sourced <code>RoomOp</code> command store (including <code>SCALE_ITEM</code> and <code>SET_SETTING</code>) powering Undo/Redo, autosave, multi-slot <code>localStorage</code> saves, <code>#room=</code> base64 share links, and future WebSocket co-op sync.</td></tr>
+          <tr><td><code>src/audio/cozyAudio.ts</code></td><td>Zero-dependency Web Audio synthesizer (wood pops, chimes, switches, shutter clicks, synthesized cat meow &amp; purr, fish bubbles, cozy filtered rain patter + window glass drips, and 3 selectable background music tracks: <em>Lo-Fi Study</em>, <em>Gentle Piano</em>, <em>Music Box</em>).</td></tr>
+          <tr><td><code>src/ui/*.tsx</code></td><td>Responsive HUD: <code>WelcomeOverlay</code>, <code>TopBar</code> (with Music &amp; Rain controls), <code>CatalogTray</code>, <code>RoomDrawer</code> (with Outside Setting selector), <code>ItemInspector</code> (with Rug Size slider), <code>FloatingItemBar</code>, <code>AboutModal</code>, <code>SaveShareModal</code>, <code>PhotoModeOverlay</code>.</td></tr>
         </tbody>
       </table>
     </section>
 
     <section id="catalog" data-searchable>
-      <h2>50-Item Free Catalog Gallery</h2>
+      <h2>75-Item Free Catalog Gallery</h2>
       <p>Every item is 100% free, interchangeable, and rendered with its own transparent Cycles isometric thumbnail from <code>public/thumbs/</code>. Every furniture piece exposes semantic material slots (<code>fabric_main</code>, <code>wood_main</code>, <code>cat_fur</code>, etc.) recolorable via presets or custom RGB pickers.</p>
       <div class="thumb-grid" id="thumbGrid"></div>
     </section>
@@ -395,18 +395,18 @@
     </section>
 
     <section id="buyers" data-searchable>
-      <h2>Flip &amp; Sell Buyers &amp; Controls</h2>
-      <h3>5 Prospective Buyer Profiles</h3>
+      <h2>5 Selectable Outside Worlds &amp; Controls</h2>
+      <h3>Exterior Terrain Settings</h3>
       <table>
         <thead>
-          <tr><th>Buyer</th><th>Theme &amp; Fixer-Upper Goal</th></tr>
+          <tr><th>World</th><th>Atmosphere &amp; Living Details</th></tr>
         </thead>
         <tbody>
-          <tr><td><strong>Maya &amp; Mochi</strong></td><td>Warm sunlit living room with tidy floor, warm wood flooring, cozy sofa + rug, 2+ plants, glowing fairy lights, open blinds, and a Cozy Cat for Mochi.</td></tr>
-          <tr><td><strong>Chef Leo</strong></td><td>Bright culinary kitchen with island, stove, retro fridge, sink, counters, and dining area.</td></tr>
-          <tr><td><strong>Sam</strong></td><td>Cozy late-night studio with night lighting mood, glowing fairy lights, study desk, laptop, and comfy seating.</td></tr>
-          <tr><td><strong>Clara</strong></td><td>Serene bedroom sanctuary with cozy bed, nightstand, wardrobe, warm lighting, and soft rug.</td></tr>
-          <tr><td><strong>Grandpa Arthur</strong></td><td>Classic fireside reading nook with glowing hearth fireplace, bookcase, cozy armchair, and warm tones.</td></tr>
+          <tr><td><strong>🏡 Garden</strong></td><td>Meadow &amp; terracotta island, 6-tree oak/pine/blossom grove, lotus pond, garden bench, red mailbox, wooden fence, flower bushes, stepping stones, lanterns, butterflies &amp; fireflies.</td></tr>
+          <tr><td><strong>🌲 Forest</strong></td><td>Deep mossy woodland floor, 9 towering pines &amp; oaks, mossy boulders, fallen hollow log, red-capped toadstool mushrooms, woodland trail lanterns &amp; fireflies.</td></tr>
+          <tr><td><strong>🏙️ Busy Street</strong></td><td>Sidewalk &amp; two-lane asphalt road with dashed lane markings &amp; zebra crosswalk, glowing streetlamps, fire hydrant, neighboring city buildings &amp; 3 animated cruising cars.</td></tr>
+          <tr><td><strong>🏔️ Snowy Peaks</strong></td><td>Snow-blanketed terrain, snow-capped mountain peaks, snow-frosted pines, frozen blue pond, cozy snowman with scarf &amp; carrot nose, alpine lanterns &amp; 90 swirling 3D snowflakes.</td></tr>
+          <tr><td><strong>🌆 Penthouse</strong></td><td>Sleek slate rooftop terrace with glass railings &amp; metal cap, concrete planters, glowing bollards, illuminated skyscraper skyline rising from below &amp; 3D drifting clouds.</td></tr>
         </tbody>
       </table>
 
@@ -434,6 +434,7 @@
         <li><span class="badge b-done">Done</span> <strong>Phase 2:</strong> Flip &amp; Sell Mode (5 buyers + live wishlist + Sale Offer modal), About Us creator story, full SEO/OG/JSON-LD/sitemap/PWA manifest.</li>
         <li><span class="badge b-done">Done</span> <strong>Phase 3:</strong> Expanded to 50 free items, custom RGB pickers everywhere, tappable buyer wishes, side-by-side Room &amp; Paint, hover wireframes + mint snap highlight, floating quick-action bar, mobile portrait polish, swimming goldfish, and dual-pose 2D A* Cozy Cat.</li>
         <li><span class="badge b-done">Done</span> <strong>Phase 4 (Diorama Visuals, Weather, Mobile UX &amp; Exterior Garden):</strong> Added warm radial contact shadows under furniture, architectural floor-wall &amp; inner-corner Ambient Occlusion, scrolling cloud/sunset/starry-night window skies, floating golden sunbeam dust motes, TopBar <strong>Cozy Rain</strong> toggle (raindrop glass + moody lighting + Web Audio rain), springy placement bounce + dust puffs, thumb-friendly mobile bottom-sheet color inspector, and a full living <strong>Floating Garden Environment</strong> outside the room (swaying oak/pine/blossom trees, fence, flower bushes, stepping stones, glowing garden lanterns, butterflies, fireflies &amp; 3D outdoor rain).</li>
+        <li><span class="badge b-done">Done</span> <strong>Phase 5 (75 Items, Interactive Goldfish, Resizable Rugs, 3 Music Tracks &amp; 5 Outside Worlds):</strong> Expanded catalog to 75 free items (Home Office PCs/desks, Kitchen Diner, Bathroom &amp; Spa, Radiators, Tiger/Checker/Cloud Rugs), added interactive Goldfish feeding with bubbles &amp; flakes, added Undo-aware rug resizing (<code>50%–200%</code>), streamlined the game into pure Design Mode, composed 3 selectable Web Audio background music tracks (<em>Lo-Fi Study</em>, <em>Gentle Piano</em>, <em>Music Box</em>), and built 5 selectable 3D exterior worlds (<strong>Garden</strong>, <strong>Forest</strong>, <strong>Busy Street</strong>, <strong>Snowy Peaks</strong>, <strong>Penthouse</strong>).</li>
         <li><span class="badge b-done">Fixed</span> <strong>QA Bug Sweep:</strong> Fixed missing favicon 404, active pill hover contrast, window gizmo matrix sync &amp; sunbeam raycast exclusion, tall-furniture drag-start jump, tabletop clutter host priority, mobile portrait TopBar fit, duplicate <code>kitchen_island</code> entry, cat air-jumping, rotated-sofa Y-rotation sign overlap (<code>8a8a918</code>), and orthographic CSS-pixel dust mote sizing.</li>
       </ul>
     </section>

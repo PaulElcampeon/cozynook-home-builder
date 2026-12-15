@@ -4,7 +4,7 @@ import { cozyAudio } from '../audio/cozyAudio';
 import { CATALOG_MAP } from '../data/catalog';
 import { MOOD_CONFIGS } from '../data/surfaces';
 import { generateUid, roomStore } from '../store/roomStore';
-import { LightingMood, PlacedItem, RoomState, WallSide } from '../store/types';
+import { ExteriorSetting, LightingMood, PlacedItem, RoomState, WallSide } from '../store/types';
 import { GizmoManager } from './gizmoManager';
 import {
   buildFloorObstacles,
@@ -674,8 +674,9 @@ export class SceneEngine {
       this.sunLight.shadow.camera.updateProjectionMatrix();
     }
 
-    // Build / rebuild surrounding floating garden environment whenever size, mood, or rain changes
-    const extKey = `${state.dimensions.width}x${state.dimensions.depth}|${state.mood}|r${rain ? 1 : 0}`;
+    // Build / rebuild surrounding exterior world whenever size, mood, rain, or setting changes
+    const setting = state.setting || 'garden';
+    const extKey = `${state.dimensions.width}x${state.dimensions.depth}|${state.mood}|r${rain ? 1 : 0}|${setting}`;
     if (extKey !== this.exteriorKey) {
       const prevSize = this.exteriorKey.split('|')[0];
       const nextSize = `${state.dimensions.width}x${state.dimensions.depth}`;
@@ -686,6 +687,8 @@ export class SceneEngine {
       }
       this.builtExterior = buildExterior(state);
       this.scene.add(this.builtExterior.group);
+      // Keep studio backdrop hidden/deeper in Penthouse mode so distant skyscrapers rise cleanly!
+      this.backdropPlane.position.y = setting === 'penthouse' ? -FLOOR_SLAB_HEIGHT - 4.2 : -FLOOR_SLAB_HEIGHT - 0.44;
       // Smoothly re-frame camera when user resizes room dimensions!
       if (prevSize && prevSize !== nextSize && !this.closeUpMode && !this.welcomeIdleMode) {
         this.targetZoom = this.getDefaultZoom(state);
@@ -1807,6 +1810,39 @@ export class SceneEngine {
         const fMat = ff.material as THREE.PointsMaterial;
         fMat.opacity = 0.62 + 0.35 * Math.sin(elapsed * 2.8);
       }
+      // Cruising low-poly city cars on Busy Street!
+      for (const car of this.builtExterior.cars) {
+        if (car.axis === 'x') {
+          car.group.position.x += car.speed * dt;
+          if (car.speed > 0 && car.group.position.x > car.max) car.group.position.x = car.min;
+          if (car.speed < 0 && car.group.position.x < car.min) car.group.position.x = car.max;
+        } else {
+          car.group.position.z += car.speed * dt;
+          if (car.speed > 0 && car.group.position.z > car.max) car.group.position.z = car.min;
+          if (car.speed < 0 && car.group.position.z < car.min) car.group.position.z = car.max;
+        }
+      }
+      // Drifting penthouse clouds!
+      for (const cl of this.builtExterior.clouds) {
+        cl.group.position.x += cl.speed * dt;
+        if (cl.group.position.x > cl.maxX) cl.group.position.x = cl.minX;
+        cl.group.position.y = cl.baseY + Math.sin(elapsed * 0.6 + cl.phase) * 0.08;
+      }
+      // Gently swirling 3D Snowflakes in Snowy Mountains!
+      if (this.builtExterior.snowFlakes) {
+        const posAttr = this.builtExterior.snowFlakes.geometry.getAttribute('position') as THREE.BufferAttribute;
+        const arr = posAttr.array as Float32Array;
+        const floorCut = -FLOOR_SLAB_HEIGHT - 0.05;
+        for (let i = 0; i < arr.length; i += 3) {
+          arr[i] += Math.sin(elapsed * 1.1 + i) * 0.18 * dt;
+          arr[i + 1] -= 0.72 * dt;
+          arr[i + 2] += Math.cos(elapsed * 0.9 + i) * 0.14 * dt;
+          if (arr[i + 1] < floorCut) {
+            arr[i + 1] += 4.5;
+          }
+        }
+        posAttr.needsUpdate = true;
+      }
       if (this.builtExterior.rainLines && this.builtExterior.rainBounds) {
         const posAttr = this.builtExterior.rainLines.geometry.getAttribute('position') as THREE.BufferAttribute;
         const arr = posAttr.array as Float32Array;
@@ -2285,6 +2321,7 @@ export class SceneEngine {
       selectItem: (uid: string | null) => this.selectItem(uid),
       setMood: (mood: LightingMood) => roomStore.dispatch({ type: 'SET_MOOD', mood }),
       setRain: (rain: boolean) => roomStore.dispatch({ type: 'SET_RAIN', rain }),
+      setSetting: (setting: ExteriorSetting) => roomStore.dispatch({ type: 'SET_SETTING', setting }),
       spawnItem: (catalogId: string) => this.spawnCatalogItem(catalogId),
       rotateSelected: () => this.rotateSelected(),
       triggerInteraction: (uid: string) => this.triggerInteraction(uid),
