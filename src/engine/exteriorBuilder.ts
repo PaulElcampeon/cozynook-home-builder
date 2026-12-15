@@ -1285,14 +1285,20 @@ export function buildExterior(state: RoomState): BuiltExterior {
       [-width / 2 - 7.2, -depth / 2 - 1.2, 2.3, 11.6, 2.1, 'modern', -8.4],
       [-width / 2 - 7.4, 1.8, 2.1, 9.6, 2.0, 'artdeco', -8.5],
       [-width / 2 - 4.2, depth / 2 + 3.6, 2.2, 6.4, 2.1, 'modern', -9.2],
-      // Distant background skyline peaks
+      // Distant background skyline peaks (wide outer ring so zoomed-out views feel like an endless city!)
       [-width / 2 - 4.0, -depth / 2 - 7.6, 2.5, 13.4, 2.3, 'modern', -8.5],
       [0.8, -depth / 2 - 8.2, 2.4, 12.8, 2.2, 'modern', -8.5],
       [width / 2 + 4.8, -depth / 2 - 7.2, 2.4, 13.6, 2.2, 'artdeco', -8.5],
+      [-width / 2 - 8.2, -depth / 2 - 5.2, 2.5, 12.6, 2.3, 'artdeco', -8.6],
+      [width / 2 + 8.6, -depth / 2 - 4.8, 2.4, 12.4, 2.2, 'modern', -8.6],
+      [-width / 2 - 9.6, -0.4, 2.4, 11.2, 2.2, 'modern', -8.8],
+      [width / 2 + 9.4, -0.6, 2.3, 10.6, 2.2, 'artdeco', -8.8],
       // Lower-elevation foreground city rooftops peeking below our balcony
       [-width / 2 - 1.2, depth / 2 + 5.0, 2.2, 5.2, 2.1, 'modern', -9.6],
       [width / 2 + 4.8, depth / 2 + 4.6, 2.3, 5.6, 2.1, 'modern', -9.6],
       [1.8, depth / 2 + 5.6, 2.0, 4.8, 2.0, 'modern', -9.6],
+      [-width / 2 - 6.8, depth / 2 + 4.6, 2.3, 7.0, 2.2, 'modern', -9.4],
+      [width / 2 + 8.4, depth / 2 + 3.4, 2.3, 7.2, 2.2, 'modern', -9.4],
     ];
 
     skylineSpecs.forEach(([tx, tz, tw, th, td, style, yOff], idx) => {
@@ -1310,7 +1316,7 @@ export function buildExterior(state: RoomState): BuiltExterior {
       group.add(bldg);
     });
 
-    // 6. SOFT ATMOSPHERIC HAZE & PUFFY 3D CLOUDS DRIFTING BETWEEN THE TOWERS!
+    // 6. SOFT ATMOSPHERIC HAZE & PUFFY 3D CLOUDS (kept strictly behind the back skyline — never entering the room!)
     const cloudMat = new THREE.MeshBasicMaterial({
       color: isNight ? '#33405E' : isGolden ? '#FFE6C9' : '#FFFFFF',
       transparent: true,
@@ -1318,10 +1324,9 @@ export function buildExterior(state: RoomState): BuiltExterior {
     });
     disposables.push(cloudMat);
     const cloudSpecs: [number, number, number, number][] = [
-      [-width / 2 - 3.0, deckY + 2.6, -depth / 2 - 6.0, 0.18],
-      [width / 2 + 1.8, deckY + 1.9, -depth / 2 - 5.8, 0.14],
-      [-width / 2 - 5.5, deckY + 0.6, 0.6, 0.16],
-      [width / 2 + 4.5, deckY - 1.2, 2.2, 0.15],
+      [-width / 2 - 3.6, deckY + 3.2, -depth / 2 - 6.4, 0.16],
+      [width / 2 + 2.4, deckY + 2.5, -depth / 2 - 6.8, 0.13],
+      [-0.5, deckY + 3.9, -depth / 2 - 9.2, 0.15],
     ];
     cloudSpecs.forEach(([cx, cy, cz, spd], idx) => {
       const cg = new THREE.Group();
@@ -1332,7 +1337,7 @@ export function buildExterior(state: RoomState): BuiltExterior {
       }
       cg.position.set(cx, cy, cz);
       group.add(cg);
-      clouds.push({ group: cg, minX: -width / 2 - 8.5, maxX: width / 2 + 8.5, speed: spd, baseY: cy, phase: idx * 2.1 });
+      clouds.push({ group: cg, minX: -width / 2 - 10.0, maxX: width / 2 + 10.0, speed: spd, baseY: cy, phase: idx * 2.1 });
     });
   }
 

@@ -16,7 +16,7 @@ import {
 } from './catPathfinder';
 import { buildExterior, BuiltExterior } from './exteriorBuilder';
 import { buildRoom, BuiltRoom, FLOOR_SLAB_HEIGHT, wallToWorld } from './roomBuilder';
-import { createBackdropGridTexture, getContactShadowTexture, getSoftDotTexture } from './textures';
+import { createBackdropGridTexture, getContactShadowTexture, getSkyBackgroundTexture, getSoftDotTexture } from './textures';
 
 interface CatRig {
   activeModel?: THREE.Object3D;
@@ -209,6 +209,7 @@ export class SceneEngine {
     this.backdropPlane = new THREE.Mesh(bgGeo, bgMat);
     this.backdropPlane.rotation.x = -Math.PI / 2;
     this.backdropPlane.position.y = -FLOOR_SLAB_HEIGHT - 0.44;
+    this.backdropPlane.visible = false;
     this.scene.add(this.backdropPlane);
 
     // Subtle shadow-catcher right under the diorama platform rim (soft so low sunset sun doesn't darken backdrop)
@@ -687,9 +688,9 @@ export class SceneEngine {
       }
       this.builtExterior = buildExterior(state);
       this.scene.add(this.builtExterior.group);
-      // Hide studio grid backdrop in Penthouse mode so the skyscraper tower & Manhattan skyline fill the view!
-      this.backdropPlane.visible = setting !== 'penthouse';
-      this.backdropPlane.position.y = -FLOOR_SLAB_HEIGHT - 0.44;
+      // Hide flat studio grid backdrop so the full painted sky & clouds fill the entire screen!
+      this.backdropPlane.visible = false;
+      this.applyMood(state.mood, Boolean(state.rain), setting);
       // Smoothly re-frame camera when user resizes room dimensions!
       if (prevSize && prevSize !== nextSize && !this.closeUpMode && !this.welcomeIdleMode) {
         this.targetZoom = this.getDefaultZoom(state);
@@ -987,16 +988,12 @@ export class SceneEngine {
     });
   }
 
-  private applyMood(mood: LightingMood, rain = false): void {
+  private applyMood(mood: LightingMood, rain = false, setting?: ExteriorSetting): void {
     const cfg = MOOD_CONFIGS[mood];
-    const bgColor = rain
-      ? mood === 'night' ? '#13192B' : mood === 'golden' ? '#DFD4CE' : '#E3E9EE'
-      : cfg.bgColor;
-    const gridColor = rain
-      ? mood === 'night' ? '#1C253D' : mood === 'golden' ? '#CFC1BA' : '#D2DCE3'
-      : cfg.gridColor;
+    const activeSetting: ExteriorSetting = setting ?? roomStore.getState().setting ?? 'garden';
 
-    this.scene.background = new THREE.Color(bgColor);
+    this.scene.background = getSkyBackgroundTexture(mood, activeSetting, rain);
+    this.backdropPlane.visible = false;
     this.ambientLight.color.set(rain && mood !== 'night' ? '#DFE8F2' : cfg.ambientColor);
     this.ambientLight.intensity = cfg.ambientIntensity * (rain ? 0.96 : 1.0);
     this.hemiLight.color.set(rain && mood !== 'night' ? '#D6E4F0' : cfg.hemiSky);
@@ -1007,15 +1004,6 @@ export class SceneEngine {
     this.sunLight.position.set(...cfg.sunPos);
     this.fillLight.color.set(rain ? '#AFC4DC' : cfg.fillColor);
     this.fillLight.intensity = cfg.fillIntensity * (rain ? 1.12 : 1.0);
-
-    const bgMat = this.backdropPlane.material as THREE.MeshBasicMaterial;
-    const key = `${mood}_${rain ? 'r' : 'c'}`;
-    if (bgMat.userData.moodKey !== key) {
-      bgMat.map?.dispose();
-      bgMat.map = createBackdropGridTexture(bgColor, gridColor);
-      bgMat.needsUpdate = true;
-      bgMat.userData.moodKey = key;
-    }
   }
 
   private getObjectByUid(uid: string): THREE.Object3D | null {

@@ -279,6 +279,171 @@ export function createBackdropGridTexture(bgHex: string, lineHex: string): THREE
   return tex;
 }
 
+const skyBgCache = new Map<string, THREE.CanvasTexture>();
+
+/**
+ * Full-viewport atmospheric painted sky gradient (blue sky & clouds in Day,
+ * warm peach-gold sunset in Golden, starry midnight sky in Night, moody slate in Rain).
+ * Eliminates blank white background space at any zoom level!
+ */
+export function getSkyBackgroundTexture(
+  mood: 'morning' | 'golden' | 'night',
+  setting: 'garden' | 'forest' | 'street' | 'snow' | 'penthouse',
+  rain: boolean
+): THREE.CanvasTexture {
+  const key = `${mood}_${setting}_${rain ? 'r' : 'c'}`;
+  const cached = skyBgCache.get(key);
+  if (cached) return cached;
+
+  const w = 1024;
+  const h = 1024;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  if (mood === 'night') {
+    if (setting === 'penthouse' || setting === 'street') {
+      grad.addColorStop(0.0, '#091021');
+      grad.addColorStop(0.45, '#14203C');
+      grad.addColorStop(0.78, '#1E2D4F');
+      grad.addColorStop(1.0, '#27385C');
+    } else {
+      grad.addColorStop(0.0, '#091124');
+      grad.addColorStop(0.5, '#132240');
+      grad.addColorStop(1.0, '#1D3052');
+    }
+  } else if (mood === 'golden') {
+    if (rain) {
+      grad.addColorStop(0.0, '#6F798F');
+      grad.addColorStop(0.45, '#A79999');
+      grad.addColorStop(0.82, '#CBB5A9');
+      grad.addColorStop(1.0, '#D9C8BC');
+    } else {
+      grad.addColorStop(0.0, '#6B82AE');
+      grad.addColorStop(0.32, '#B69BB0');
+      grad.addColorStop(0.62, '#EAA882');
+      grad.addColorStop(0.88, '#F9D6A5');
+      grad.addColorStop(1.0, '#FDE6C4');
+    }
+  } else {
+    // Morning / Day
+    if (rain) {
+      grad.addColorStop(0.0, '#6E859E');
+      grad.addColorStop(0.45, '#99AFC2');
+      grad.addColorStop(0.82, '#BDCBD7');
+      grad.addColorStop(1.0, '#D2DCE4');
+    } else if (setting === 'snow') {
+      grad.addColorStop(0.0, '#6CA9DE');
+      grad.addColorStop(0.45, '#A9D3F2');
+      grad.addColorStop(0.82, '#DCEEFB');
+      grad.addColorStop(1.0, '#EEF6FC');
+    } else {
+      grad.addColorStop(0.0, '#6BAEE5');
+      grad.addColorStop(0.38, '#9FD0F4');
+      grad.addColorStop(0.72, '#D3EAF9');
+      grad.addColorStop(1.0, '#ECF4F9');
+    }
+  }
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Soft sun or moon atmospheric glow
+  if (!rain) {
+    const gx = mood === 'golden' ? w * 0.76 : mood === 'night' ? w * 0.22 : w * 0.78;
+    const gy = mood === 'golden' ? h * 0.34 : mood === 'night' ? h * 0.16 : h * 0.18;
+    const haloR = mood === 'golden' ? 420 : mood === 'night' ? 160 : 320;
+    const glow = ctx.createRadialGradient(gx, gy, 10, gx, gy, haloR);
+    if (mood === 'night') {
+      glow.addColorStop(0.0, 'rgba(235, 244, 255, 0.42)');
+      glow.addColorStop(0.28, 'rgba(180, 210, 255, 0.14)');
+      glow.addColorStop(1.0, 'rgba(180, 210, 255, 0.0)');
+    } else if (mood === 'golden') {
+      glow.addColorStop(0.0, 'rgba(255, 245, 210, 0.65)');
+      glow.addColorStop(0.35, 'rgba(255, 206, 145, 0.28)');
+      glow.addColorStop(1.0, 'rgba(255, 190, 130, 0.0)');
+    } else {
+      glow.addColorStop(0.0, 'rgba(255, 252, 232, 0.55)');
+      glow.addColorStop(0.4, 'rgba(255, 250, 225, 0.18)');
+      glow.addColorStop(1.0, 'rgba(255, 250, 225, 0.0)');
+    }
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  // Twinkling stars in Night mode
+  if (mood === 'night') {
+    const rand = mulberry32(8821);
+    for (let i = 0; i < 150; i++) {
+      const sx = rand() * w;
+      const sy = rand() * h * 0.78;
+      const sr = 0.7 + rand() * 1.9;
+      const alpha = rain ? 0.18 + rand() * 0.25 : 0.35 + rand() * 0.62;
+      ctx.fillStyle = i % 7 === 0 ? `rgba(255, 236, 188, ${alpha})` : `rgba(238, 246, 255, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Soft layered painted clouds drifting across the sky!
+  const drawPaintedCloud = (cx: number, cy: number, scale: number, alpha: number) => {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+    ctx.fillStyle =
+      mood === 'night'
+        ? `rgba(48, 66, 104, ${alpha * 0.55})`
+        : mood === 'golden'
+        ? `rgba(255, 228, 198, ${alpha})`
+        : rain
+        ? `rgba(220, 229, 238, ${alpha * 0.85})`
+        : `rgba(255, 255, 255, ${alpha})`;
+    const puffs: [number, number, number][] = [
+      [-65, 8, 36],
+      [-26, -6, 46],
+      [22, -10, 50],
+      [68, 4, 38],
+      [0, 14, 42],
+    ];
+    ctx.beginPath();
+    for (const [px, py, pr] of puffs) {
+      ctx.moveTo(px + pr, py);
+      ctx.arc(px, py, pr, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    ctx.restore();
+  };
+
+  drawPaintedCloud(w * 0.16, h * 0.15, 1.35, 0.52);
+  drawPaintedCloud(w * 0.54, h * 0.11, 1.05, 0.42);
+  drawPaintedCloud(w * 0.84, h * 0.20, 1.45, 0.50);
+  drawPaintedCloud(w * 0.30, h * 0.34, 0.95, 0.32);
+  drawPaintedCloud(w * 0.72, h * 0.42, 1.15, 0.30);
+  drawPaintedCloud(w * 0.12, h * 0.52, 1.10, 0.26);
+
+  // Subtle atmospheric lower mist band so distant horizon blends softly
+  const mistGrad = ctx.createLinearGradient(0, h * 0.68, 0, h);
+  if (mood === 'night') {
+    mistGrad.addColorStop(0, 'rgba(26, 38, 66, 0.0)');
+    mistGrad.addColorStop(1, 'rgba(26, 38, 66, 0.42)');
+  } else if (mood === 'golden') {
+    mistGrad.addColorStop(0, 'rgba(253, 228, 196, 0.0)');
+    mistGrad.addColorStop(1, 'rgba(253, 228, 196, 0.45)');
+  } else {
+    mistGrad.addColorStop(0, 'rgba(236, 245, 252, 0.0)');
+    mistGrad.addColorStop(1, 'rgba(236, 245, 252, 0.45)');
+  }
+  ctx.fillStyle = mistGrad;
+  ctx.fillRect(0, h * 0.68, w, h * 0.32);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  skyBgCache.set(key, tex);
+  return tex;
+}
+
 let cachedContactShadow: THREE.CanvasTexture | null = null;
 /** Soft warm radial contact shadow placed directly under furniture feet/bases */
 export function getContactShadowTexture(): THREE.CanvasTexture {
