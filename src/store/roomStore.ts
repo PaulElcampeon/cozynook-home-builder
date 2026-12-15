@@ -170,6 +170,7 @@ class RoomStore {
   private past: RoomState[] = [];
   private future: RoomState[] = [];
   private listeners = new Set<Listener>();
+  public readonly loadedFromAutosave: boolean = false;
 
   constructor() {
     // 1. Check URL share hash first
@@ -185,6 +186,7 @@ class RoomStore {
         const parsed = JSON.parse(saved) as RoomState;
         if (parsed && parsed.dimensions && Array.isArray(parsed.items)) {
           this.state = parsed;
+          this.loadedFromAutosave = true;
           return;
         }
       }

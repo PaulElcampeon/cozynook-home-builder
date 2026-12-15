@@ -4,6 +4,9 @@ import { ROOM_PRESETS, RoomPreset } from '../data/presets';
 
 interface Props {
   activePresetId: string;
+  resumeRoomName?: string | null;
+  resumeRoomSettingLabel?: string | null;
+  onResumeRoom?: () => void;
   onSelectPreset: (preset: RoomPreset) => void;
   onStartPlay: () => void;
   onShowAbout: () => void;
@@ -12,11 +15,16 @@ interface Props {
 
 export const WelcomeOverlay: React.FC<Props> = ({
   activePresetId,
+  resumeRoomName,
+  resumeRoomSettingLabel,
+  onResumeRoom,
   onSelectPreset,
   onStartPlay,
   onShowAbout,
   onShowRoadmap,
 }) => {
+  const isResuming = activePresetId === 'autosave' && Boolean(resumeRoomName);
+
   return (
     <div className="welcome-layer" data-testid="welcome-overlay">
       <div className="welcome-card panel-glass">
@@ -33,7 +41,27 @@ export const WelcomeOverlay: React.FC<Props> = ({
           Unwind &amp; design your dream isometric 3D room at your own pace—every sofa, rug, radiator, window, pet, and glowing fairy light is free.
         </p>
 
-        <div className="preset-section-label">Pick a starter room (preview live!)</div>
+        {resumeRoomName && onResumeRoom && (
+          <>
+            <div className="preset-section-label">Your last room (autosaved)</div>
+            <button
+              type="button"
+              className={`preset-btn preset-resume ${isResuming ? 'selected' : ''}`}
+              data-testid="resume-autosave-btn"
+              onClick={onResumeRoom}
+            >
+              <span className="preset-emoji">💾</span>
+              <div>
+                <div className="preset-title">Continue: {resumeRoomName}</div>
+                <div className="preset-sub">
+                  Pick up right where you left off{resumeRoomSettingLabel ? ` · ${resumeRoomSettingLabel}` : ''}
+                </div>
+              </div>
+            </button>
+          </>
+        )}
+
+        <div className="preset-section-label">Or pick a fresh starter room (preview live!)</div>
         <div className="preset-grid">
           {ROOM_PRESETS.map((preset) => (
             <button
@@ -53,7 +81,7 @@ export const WelcomeOverlay: React.FC<Props> = ({
 
         <button type="button" className="cta-play" data-testid="start-playing-btn" onClick={onStartPlay}>
           <Sparkles size={19} />
-          Start Furnishing
+          {isResuming ? 'Continue Designing' : 'Start Furnishing'}
         </button>
 
         <div className="welcome-footer-row">

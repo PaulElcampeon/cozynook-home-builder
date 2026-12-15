@@ -16,15 +16,28 @@ import { WelcomeOverlay } from './WelcomeOverlay';
 
 const HINT_SEEN_KEY = 'cozynook_controls_hint_seen_v1';
 
+const SETTING_LABELS: Record<ExteriorSetting, string> = {
+  garden: '🏡 Garden',
+  forest: '🌲 Forest',
+  street: '🏙️ Busy Street',
+  snow: '🏔️ Snowy Peaks',
+  penthouse: '🌆 Penthouse',
+};
+
 export const App: React.FC = () => {
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<SceneEngine | null>(null);
+  const resumeSnapshotRef = useRef<RoomState | null>(
+    roomStore.loadedFromAutosave ? JSON.parse(JSON.stringify(roomStore.getState())) : null
+  );
 
   const [roomState, setRoomState] = useState<RoomState>(() => roomStore.getState());
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const [selectionAnchor, setSelectionAnchor] = useState<{ x: number; y: number } | null>(null);
   const [showWelcome, setShowWelcome] = useState<boolean>(() => !window.location.hash.startsWith('#room='));
-  const [activePresetId, setActivePresetId] = useState<string>('cozy_living');
+  const [activePresetId, setActivePresetId] = useState<string>(() =>
+    roomStore.loadedFromAutosave ? 'autosave' : 'cozy_living'
+  );
   const [catalogCategory, setCatalogCategory] = useState<CategoryId>('seating');
   const [catalogCollapsed, setCatalogCollapsed] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
@@ -96,9 +109,17 @@ export const App: React.FC = () => {
 
   const selectedItem = selectedUid ? roomState.items.find((i) => i.uid === selectedUid) ?? null : null;
 
+  const handleResumeRoom = () => {
+    const snap = resumeSnapshotRef.current;
+    if (!snap) return;
+    setActivePresetId('autosave');
+    roomStore.dispatch({ type: 'LOAD_STATE', state: snap });
+    cozyAudio.playChime();
+  };
+
   const handleSelectPreset = (preset: RoomPreset) => {
     setActivePresetId(preset.id);
-    roomStore.dispatch({ type: 'LOAD_STATE', state: preset.state });
+    roomStore.dispatch({ type: 'LOAD_STATE', state: { ...preset.state, setting: preset.state.setting ?? 'garden' } });
     cozyAudio.playChime();
   };
 
@@ -165,6 +186,13 @@ export const App: React.FC = () => {
       {showWelcome && (
         <WelcomeOverlay
           activePresetId={activePresetId}
+          resumeRoomName={resumeSnapshotRef.current?.name ?? null}
+          resumeRoomSettingLabel={
+            resumeSnapshotRef.current
+              ? SETTING_LABELS[resumeSnapshotRef.current.setting || 'garden']
+              : null
+          }
+          onResumeRoom={handleResumeRoom}
           onSelectPreset={handleSelectPreset}
           onStartPlay={handleStartPlay}
           onShowAbout={() => setShowAbout(true)}
@@ -187,7 +215,11 @@ export const App: React.FC = () => {
             closeUp={closeUp}
             muted={muted}
             musicTrack={musicTrack}
-            onOpenWelcome={() => setShowWelcome(true)}
+            onOpenWelcome={() => {
+              resumeSnapshotRef.current = JSON.parse(JSON.stringify(roomStore.getState()));
+              setActivePresetId('autosave');
+              setShowWelcome(true);
+            }}
             onToggleRoomDrawer={() => {
               cozyAudio.playTick();
               setRoomDrawerOpen((o) => !o);
