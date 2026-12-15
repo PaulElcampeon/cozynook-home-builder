@@ -401,6 +401,9 @@ export const App: React.FC = () => {
                 roomStore.dispatch({ type: 'UPDATE_ITEM_COLOR', uid: selectedItem.uid, slot, hex });
                 cozyAudio.playTick(1.14);
               }}
+              onChangeScale={(scale) => {
+                roomStore.dispatch({ type: 'SCALE_ITEM', uid: selectedItem.uid, scale }, false);
+              }}
               onInteract={() => engineRef.current?.triggerInteraction(selectedItem.uid)}
               onRotate={() => engineRef.current?.rotateSelected()}
               onDuplicate={() => engineRef.current?.duplicateSelected()}

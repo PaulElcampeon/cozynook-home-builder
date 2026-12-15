@@ -49,7 +49,7 @@ export interface CatalogItem {
   /** Material slots the user can customize with swatches */
   customizableSlots?: MaterialSlotDef[];
   /** Interactive behavior when clicked or toggled in inspector */
-  interactive?: 'light' | 'blinds' | 'pet' | 'door';
+  interactive?: 'light' | 'blinds' | 'pet' | 'door' | 'fish';
   /** Swaying botanical animation */
   sway?: boolean;
   /** Emits real light when turned on */
@@ -86,6 +86,8 @@ export interface PlacedItem {
   z: number;
   /** Y rotation in radians (snapped or 90-deg steps) */
   rotation: number;
+  /** Optional uniform XZ scale override (used for resizable rugs: 0.5..2.0) */
+  scale?: number;
   /** Which wall if wall-mounted or opening */
   wall?: WallSide;
   /** Distance from left edge of wall (in meters, 0..wallLength) when wall-mounted/opening */
@@ -122,6 +124,7 @@ export type RoomOp =
   | { type: 'PLACE_ITEM'; item: PlacedItem }
   | { type: 'MOVE_ITEM'; uid: string; x: number; y: number; z: number; wall?: WallSide; wallPos?: number; parentUid?: string; rotation?: number }
   | { type: 'ROTATE_ITEM'; uid: string; rotation: number }
+  | { type: 'SCALE_ITEM'; uid: string; scale: number }
   | { type: 'UPDATE_ITEM_COLOR'; uid: string; slot: string; hex: string }
   | { type: 'TOGGLE_ITEM_ACTIVE'; uid: string; active?: boolean }
   | { type: 'DELETE_ITEM'; uid: string }

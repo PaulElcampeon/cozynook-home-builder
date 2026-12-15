@@ -1,5 +1,5 @@
 import React from 'react';
-import { Copy, DoorOpen, Heart, Lightbulb, RotateCw, Sparkles, Trash2, X } from 'lucide-react';
+import { Copy, DoorOpen, Fish, Heart, Lightbulb, RotateCw, Sparkles, Trash2, X } from 'lucide-react';
 import { CATALOG_MAP } from '../data/catalog';
 import { COLOR_PALETTES } from '../data/surfaces';
 import { PlacedItem } from '../store/types';
@@ -7,6 +7,7 @@ import { PlacedItem } from '../store/types';
 interface Props {
   item: PlacedItem;
   onChangeColor: (slot: string, hex: string) => void;
+  onChangeScale: (scale: number) => void;
   onInteract: () => void;
   onRotate: () => void;
   onDuplicate: () => void;
@@ -17,6 +18,7 @@ interface Props {
 export const ItemInspector: React.FC<Props> = ({
   item,
   onChangeColor,
+  onChangeScale,
   onInteract,
   onRotate,
   onDuplicate,
@@ -35,6 +37,7 @@ export const ItemInspector: React.FC<Props> = ({
     if (def.interactive === 'blinds') return item.active ? 'Open Window Blinds' : 'Close Window Blinds';
     if (def.interactive === 'door') return item.active ? 'Close Door' : 'Open Door';
     if (def.interactive === 'pet') return 'Poke Cat (Meow & Hop!) 🐱';
+    if (def.interactive === 'fish') return 'Feed Goldfish 🐟';
     return null;
   };
 
@@ -64,10 +67,50 @@ export const ItemInspector: React.FC<Props> = ({
         <button type="button" className="inspector-interact-btn" onClick={onInteract}>
           {def.interactive === 'light' && <Lightbulb size={15} />}
           {def.interactive === 'pet' && <Heart size={15} />}
+          {def.interactive === 'fish' && <Fish size={15} />}
           {def.interactive === 'door' && <DoorOpen size={15} />}
           {def.interactive === 'blinds' && <Sparkles size={15} />}
           <span>{label}</span>
         </button>
+      )}
+
+      {def.placement === 'rug' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span className="swatch-group-label" style={{ margin: 0 }}>Rug Size</span>
+            <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--teal-dark)' }}>
+              {Math.round((item.scale ?? 1) * 100)}%
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0.5}
+            max={2.0}
+            step={0.05}
+            value={item.scale ?? 1}
+            data-testid="rug-size-slider"
+            onChange={(e) => onChangeScale(parseFloat(e.target.value))}
+            style={{ width: '100%', accentColor: 'var(--teal)' }}
+          />
+          <div style={{ display: 'flex', gap: 5 }}>
+            {[
+              { label: 'S', val: 0.72 },
+              { label: 'M', val: 1.0 },
+              { label: 'L', val: 1.4 },
+              { label: 'XL', val: 1.75 },
+            ].map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                className={`btn-pill ${Math.abs((item.scale ?? 1) - p.val) < 0.08 ? 'active' : ''}`}
+                style={{ flex: 1, minHeight: 26, padding: '2px 6px', fontSize: 11 }}
+                onClick={() => onChangeScale(p.val)}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
 
       {def.customizableSlots?.map((slotDef) => {

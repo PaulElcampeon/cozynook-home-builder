@@ -86,6 +86,8 @@ def get_mat(name):
         bsdf.inputs["Base Color"].default_value = (*srgb_to_linear(hex_col), 1.0)
         bsdf.inputs["Roughness"].default_value = rough
         bsdf.inputs["Metallic"].default_value = metal
+        if name == "glass" and "Alpha" in bsdf.inputs:
+            bsdf.inputs["Alpha"].default_value = 0.28
         if em_hex and "Emission Color" in bsdf.inputs:
             bsdf.inputs["Emission Color"].default_value = (*srgb_to_linear(em_hex), 1.0)
             bsdf.inputs["Emission Strength"].default_value = em_str
@@ -578,14 +580,19 @@ def build_cozy_cat():
 
 
 def build_fishbowl():
-    add_cyl("Stand", 0.09, 0.10, 0.025, (0, 0, 0.012), segs=20, mat="wood_main")
-    add_sphere("Bowl", 0.13, (1.0, 1.0, 0.88), (0, 0, 0.135), segs=22, rings=14, mat="glass")
-    add_torus("Lip", 0.082, 0.012, (0, 0, 0.242), major_segs=20, mat="glass")
-    add_cyl("Sand", 0.085, 0.095, 0.03, (0, 0, 0.045), segs=18, mat="rug_trim")
-    # Tiny cute orange goldfish inside!
-    add_sphere("FishBody", 0.026, (1.45, 0.72, 0.92), (0.02, -0.01, 0.145), mat="goldfish")
-    add_cyl("FishTail", 0.022, 0.005, 0.032, (-0.022, -0.01, 0.145), (0, math.pi / 2, 0), segs=4, mat="goldfish")
-    add_cyl("Kelp", 0.010, 0.004, 0.11, (-0.04, 0.03, 0.10), (0.15, -0.12, 0), mat="plant_leaf")
+    add_cyl("Stand", 0.105, 0.115, 0.028, (0, 0, 0.014), segs=22, mat="wood_main")
+    add_sphere("Bowl", 0.165, (1.0, 1.0, 0.88), (0, 0, 0.162), segs=24, rings=16, mat="glass")
+    add_torus("Lip", 0.104, 0.013, (0, 0, 0.292), major_segs=22, mat="glass")
+    add_cyl("Sand", 0.105, 0.118, 0.032, (0, 0, 0.048), segs=20, mat="rug_trim")
+    # Cute vibrant orange goldfish inside (clearly visible through crystal glass!)
+    add_sphere("FishBody", 0.038, (1.45, 0.76, 0.92), (0.025, -0.01, 0.168), mat="goldfish")
+    add_cyl("FishTail", 0.032, 0.006, 0.044, (-0.032, -0.01, 0.168), (0, math.pi / 2, 0), segs=4, mat="goldfish")
+    add_rounded_box("FishFin", (0.032, 0.008, 0.022), (0.015, -0.01, 0.205), rot=(0, 0.25, 0), bevel=0.003, mat="goldfish")
+    add_sphere("FishEyeL", 0.007, (1, 1, 1), (0.062, -0.024, 0.178), mat="dark_detail")
+    add_sphere("FishEyeR", 0.007, (1, 1, 1), (0.062, 0.004, 0.178), mat="dark_detail")
+    # Little botanical kelp sprigs
+    add_cyl("Kelp1", 0.011, 0.005, 0.13, (-0.055, 0.035, 0.115), (0.16, -0.14, 0), mat="plant_leaf")
+    add_cyl("Kelp2", 0.009, 0.004, 0.10, (-0.035, 0.055, 0.100), (-0.12, -0.18, 0), mat="plant_leaf")
 
 
 def build_rug_fringed():

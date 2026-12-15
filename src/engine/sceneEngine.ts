@@ -62,9 +62,12 @@ interface ManagedObject {
   cachedLit?: boolean;
   cachedLightBase?: number;
   fishPivot?: THREE.Group;
+  fishFeedT?: number;
+  fishPhase?: number;
   catBrain?: CatBrain;
   bounceT: number;
   baseScaleY: number;
+  baseScaleXZ: number;
 }
 
 interface FloatingParticle {
@@ -587,6 +590,21 @@ export class SceneEngine {
     const def = CATALOG_MAP[item.catalogId];
     if (!def?.interactive) return;
 
+    if (def.interactive === 'fish') {
+      cozyAudio.playBubbles();
+      const obj = this.objects.get(uid);
+      if (obj) {
+        obj.fishFeedT = 4.8;
+        obj.bounceT = 0.55;
+        const pos = new THREE.Vector3();
+        obj.group.getWorldPosition(pos);
+        this.spawnFishFood(pos.x, pos.y + 0.29, pos.z);
+        this.spawnHearts(pos.x, pos.y + 0.32, pos.z);
+      }
+      this.callbacks.onStatusHint?.('Blub blub! 🐟 Your goldfish loved the snack!');
+      return;
+    }
+
     if (def.interactive === 'pet') {
       cozyAudio.playMeow();
       const obj = this.objects.get(uid);
@@ -735,6 +753,7 @@ export class SceneEngine {
       group,
       bounceT: 0.9,
       baseScaleY: 1,
+      baseScaleXZ: def.placement === 'rug' ? clamp(item.scale ?? 1, 0.5, 2.0) : 1,
     };
 
     // Soft warm elliptical contact shadow grounding every floor & tabletop item!
@@ -792,8 +811,17 @@ export class SceneEngine {
             } else if (child.material) {
               child.material = child.material.clone();
             }
-            // Keep original base colors for resetting if needed
             const mat = child.material as THREE.MeshStandardMaterial;
+            // Make fishbowl glass crystal-clear translucent so the swimming goldfish is unmistakable!
+            if (item.catalogId === 'fishbowl' && mat?.name?.replace(/\.\d+$/, '') === 'glass') {
+              mat.transparent = true;
+              mat.opacity = 0.24;
+              mat.roughness = 0.08;
+              mat.depthWrite = false;
+              child.castShadow = false;
+              child.renderOrder = 2;
+            }
+            // Keep original base colors for resetting if needed
             if (mat && mat.color) {
               mat.userData.defaultColor = mat.color.getHex();
               mat.userData.defaultEmissive = mat.emissive ? mat.emissive.getHex() : 0x000000;
@@ -803,23 +831,24 @@ export class SceneEngine {
         });
         group.add(clone);
 
-        // Set up animated swimming goldfish inside fishbowl!
+        // Set up animated swimming goldfish inside crystal-clear fishbowl!
         if (item.catalogId === 'fishbowl') {
           const fishMeshes: THREE.Object3D[] = [];
           clone.traverse((ch) => {
-            if (ch.name.startsWith('FishBody') || ch.name.startsWith('FishTail')) {
+            if (ch.name.startsWith('Fish')) {
               fishMeshes.push(ch);
             }
           });
           if (fishMeshes.length > 0) {
             const pivot = new THREE.Group();
-            pivot.position.set(0, 0.145, 0);
+            pivot.position.set(0, 0.168, 0);
             clone.add(pivot);
             for (const fm of fishMeshes) {
-              fm.position.y -= 0.145;
+              fm.position.y -= 0.168;
               pivot.add(fm);
             }
             managed.fishPivot = pivot;
+            managed.fishPhase = Math.random() * Math.PI * 2;
           }
         }
 
@@ -888,6 +917,13 @@ export class SceneEngine {
       if (!managed.catBrain || managed.catBrain.mode === 'sleeping' || this.dragItemUid === item.uid) {
         managed.group.position.set(item.x, item.y, item.z);
         managed.group.rotation.set(0, item.rotation, 0);
+      }
+      if (def.placement === 'rug') {
+        const s = clamp(item.scale ?? 1, 0.5, 2.0);
+        managed.baseScaleXZ = s;
+        if (managed.bounceT <= 0) {
+          managed.group.scale.set(s, 1, s);
+        }
       }
     }
   }
@@ -996,6 +1032,50 @@ export class SceneEngine {
     const def = item ? CATALOG_MAP[item.catalogId] : null;
     const showCrown = def ? def.placement !== 'opening' : true;
     this.gizmo.attachTo(obj, showCrown);
+  }
+
+  /** Drops golden fish-food flakes into the water & spawns rising bubbles */
+  private spawnFishFood(x: number, y: number, z: number): void {
+    // 6 golden food flakes drifting slowly down into the bowl
+    for (let i = 0; i < 6; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? '#E8B04A' : '#D98C3A', transparent: true, opacity: 1 });
+      const flake = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.006, 0.014), mat);
+      flake.position.set(x + (Math.random() - 0.5) * 0.09, y + 0.06 + i * 0.012, z + (Math.random() - 0.5) * 0.09);
+      flake.userData.ignoreBounds = true;
+      flake.userData.ignoreRaycast = true;
+      this.scene.add(flake);
+      this.particles.push({
+        mesh: flake,
+        mat,
+        age: -i * 0.05,
+        maxAge: 1.55,
+        vx: (Math.random() - 0.5) * 0.02,
+        vy: -0.095,
+        vz: (Math.random() - 0.5) * 0.02,
+        kind: 'heart',
+        baseScale: 1.0,
+      });
+    }
+    // 4 cute translucent rising water bubbles
+    for (let i = 0; i < 4; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: '#D8F3FF', transparent: true, opacity: 0.85 });
+      const bubble = new THREE.Mesh(new THREE.SphereGeometry(0.013 + (i % 2) * 0.005, 8, 8), mat);
+      bubble.position.set(x + (Math.random() - 0.5) * 0.08, y - 0.08, z + (Math.random() - 0.5) * 0.08);
+      bubble.userData.ignoreBounds = true;
+      bubble.userData.ignoreRaycast = true;
+      this.scene.add(bubble);
+      this.particles.push({
+        mesh: bubble,
+        mat,
+        age: -0.15 - i * 0.14,
+        maxAge: 1.1,
+        vx: (Math.random() - 0.5) * 0.04,
+        vy: 0.24 + Math.random() * 0.08,
+        vz: (Math.random() - 0.5) * 0.04,
+        kind: 'heart',
+        baseScale: 1.0,
+      });
+    }
   }
 
   private spawnHearts(x: number, y: number, z: number): void {
@@ -1496,8 +1576,9 @@ export class SceneEngine {
     const rawX = floorHit.x + this.dragOffset.x;
     const rawZ = floorHit.z + this.dragOffset.z;
     const rot = Math.abs(Math.sin(item.rotation)) > 0.7;
-    const halfX = (rot ? def.size[2] : def.size[0]) / 2 + 0.04;
-    const halfZ = (rot ? def.size[0] : def.size[2]) / 2 + 0.04;
+    const rugScale = def.placement === 'rug' ? clamp(item.scale ?? 1, 0.5, 2.0) : 1;
+    const halfX = ((rot ? def.size[2] : def.size[0]) * rugScale) / 2 + 0.04;
+    const halfZ = ((rot ? def.size[0] : def.size[2]) * rugScale) / 2 + 0.04;
 
     const x = clamp(freeSnap ? rawX : snap(rawX), -width / 2 + halfX, width / 2 - halfX);
     const z = clamp(freeSnap ? rawZ : snap(rawZ), -depth / 2 + halfZ, depth / 2 - halfZ);
@@ -1609,15 +1690,22 @@ export class SceneEngine {
     for (const managed of this.objects.values()) {
       const def = CATALOG_MAP[managed.catalogId];
 
-      // 1. Animated swimming goldfish inside fishbowl!
+      // 1. Animated swimming goldfish inside fishbowl (swims excitedly to surface when fed!)
       if (managed.fishPivot) {
-        const t = elapsed * 1.35 + managed.group.position.x * 1.7;
-        const r = 0.048;
+        const excited = (managed.fishFeedT ?? 0) > 0;
+        if (excited) {
+          managed.fishFeedT = Math.max(0, (managed.fishFeedT ?? 0) - dt);
+        }
+        const speed = excited ? 3.2 : 1.35;
+        managed.fishPhase = (managed.fishPhase ?? 0) + dt * speed;
+        const t = managed.fishPhase;
+        const r = excited ? 0.042 : 0.062;
         const fx = Math.cos(t) * r;
-        const fz = Math.sin(t) * r * 0.82;
-        const fy = 0.145 + Math.sin(t * 2.1) * 0.014;
+        const fz = Math.sin(t) * r * 0.84;
+        const targetY = excited ? 0.215 + Math.sin(t * 2.5) * 0.016 : 0.168 + Math.sin(t * 1.8) * 0.016;
+        const fy = THREE.MathUtils.lerp(managed.fishPivot.position.y, targetY, Math.min(1, dt * 6));
         managed.fishPivot.position.set(fx, fy, fz);
-        managed.fishPivot.rotation.y = -t + Math.PI / 2 + Math.sin(elapsed * 8.5) * 0.10;
+        managed.fishPivot.rotation.y = -t + Math.PI / 2 + Math.sin(elapsed * (excited ? 16 : 8.5)) * (excited ? 0.16 : 0.09);
       }
 
       // 2. Subtle crackling fireplace / candle flicker (uses cached intensity — zero per-frame store lookups!)
@@ -1636,9 +1724,9 @@ export class SceneEngine {
         managed.bounceT = Math.max(0, managed.bounceT - dt * 3.1);
         const p = 1 - managed.bounceT;
         const sY = 1 - Math.sin(p * Math.PI * 2.2) * 0.14 * managed.bounceT;
-        const sXZ = 1 / Math.sqrt(Math.max(0.7, sY));
+        const sXZ = (1 / Math.sqrt(Math.max(0.7, sY))) * managed.baseScaleXZ;
         managed.group.scale.set(sXZ, sY, sXZ);
-        if (managed.bounceT === 0) managed.group.scale.set(1, 1, 1);
+        if (managed.bounceT === 0) managed.group.scale.set(managed.baseScaleXZ, 1, managed.baseScaleXZ);
       } else if (def?.sway) {
         const phase = elapsed * 1.45 + managed.group.position.x * 2.1;
         managed.group.rotation.z = Math.sin(phase) * 0.018;

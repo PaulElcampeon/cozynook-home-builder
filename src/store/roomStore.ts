@@ -87,6 +87,13 @@ function applyOp(state: RoomState, op: RoomOp): RoomState {
       }
       return next;
     }
+    case 'SCALE_ITEM': {
+      const target = next.items.find((i) => i.uid === op.uid);
+      if (target) {
+        target.scale = clamp(op.scale, 0.5, 2.0);
+      }
+      return next;
+    }
     case 'UPDATE_ITEM_COLOR': {
       const target = next.items.find((i) => i.uid === op.uid);
       if (target) {

@@ -224,6 +224,29 @@ class CozyAudio {
     lfo.stop(now + 0.36);
   }
 
+  /** Cute rising water-bubble bloops when feeding the goldfish! */
+  playBubbles(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const freqs = [380, 520, 680, 840];
+    freqs.forEach((f, i) => {
+      const t = now + i * 0.075;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, t);
+      osc.frequency.exponentialRampToValueAtTime(f * 1.45, t + 0.065);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.11, t + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.085);
+    });
+  }
+
   /** Soft delete swoosh */
   playDelete(): void {
     const ctx = this.ensureContext();

@@ -1,5 +1,5 @@
 import React from 'react';
-import { DoorOpen, Heart, Lightbulb, Paintbrush, RotateCw, Sparkles, Trash2 } from 'lucide-react';
+import { DoorOpen, Fish, Heart, Lightbulb, Paintbrush, RotateCw, Sparkles, Trash2 } from 'lucide-react';
 import { CATALOG_MAP } from '../data/catalog';
 import { PlacedItem } from '../store/types';
 
@@ -44,6 +44,8 @@ export const FloatingItemBar: React.FC<Props> = ({
           title={
             def.interactive === 'pet'
               ? 'Pet Cozy Cat!'
+              : def.interactive === 'fish'
+              ? 'Feed Goldfish! 🐟'
               : def.interactive === 'light'
               ? 'Toggle Light'
               : def.interactive === 'blinds'
@@ -53,6 +55,7 @@ export const FloatingItemBar: React.FC<Props> = ({
         >
           {def.interactive === 'light' && <Lightbulb size={15} />}
           {def.interactive === 'pet' && <Heart size={15} />}
+          {def.interactive === 'fish' && <Fish size={15} />}
           {def.interactive === 'blinds' && <Sparkles size={15} />}
           {def.interactive === 'door' && <DoorOpen size={15} />}
         </button>
