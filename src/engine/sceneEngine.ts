@@ -1705,10 +1705,13 @@ export class SceneEngine {
         const r = excited ? 0.042 : 0.062;
         const fx = Math.cos(t) * r;
         const fz = Math.sin(t) * r * 0.84;
+        const vx = -Math.sin(t) * r;
+        const vz = Math.cos(t) * r * 0.84;
         const targetY = excited ? 0.215 + Math.sin(t * 2.5) * 0.016 : 0.168 + Math.sin(t * 1.8) * 0.016;
         const fy = THREE.MathUtils.lerp(managed.fishPivot.position.y, targetY, Math.min(1, dt * 6));
         managed.fishPivot.position.set(fx, fy, fz);
-        managed.fishPivot.rotation.y = -t + Math.PI / 2 + Math.sin(elapsed * (excited ? 16 : 8.5)) * (excited ? 0.16 : 0.09);
+        // Fish nose points along +X in local space; rotation.y = atan2(-vz, vx) aligns +X with (vx, vz)
+        managed.fishPivot.rotation.y = Math.atan2(-vz, vx) + Math.sin(elapsed * (excited ? 16 : 8.5)) * (excited ? 0.16 : 0.09);
       }
 
       // 2. Subtle crackling fireplace / candle flicker (uses cached intensity — zero per-frame store lookups!)
