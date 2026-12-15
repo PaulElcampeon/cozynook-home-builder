@@ -638,11 +638,42 @@ def build_wall_art_small():
 
 
 def build_arch_mirror():
-    w, h = 0.52, 0.90
-    add_rounded_box("FrameBase", (w, 0.045, h * 0.65), (0, 0, h * 0.325), bevel=0.012, mat="metal_accent")
-    add_cyl("FrameArch", w / 2, w / 2, 0.045, (0, 0, h * 0.65), (math.pi / 2, 0, 0), segs=24, bevel=0.010, mat="metal_accent")
-    add_rounded_box("GlassBase", (w - 0.07, 0.014, h * 0.63), (0, -0.022, h * 0.335), bevel=0.004, mat="glass")
-    add_cyl("GlassArch", (w - 0.07) / 2, (w - 0.07) / 2, 0.014, (0, -0.022, h * 0.65), (math.pi / 2, 0, 0), segs=24, bevel=0.003, mat="glass")
+    """Single seamless extruded arch frame + single seamless extruded arch mirror glass (zero coplanar overlap!)"""
+    def make_arch_slab(name, width, straight_h, depth, y_center, bevel_w, mat_name, segs=24):
+        bm = bmesh.new()
+        r = width / 2.0
+        pts = [(-r, 0.0), (r, 0.0)]
+        for i in range(segs + 1):
+            ang = (i / segs) * math.pi  # 0 (right) -> pi (left)
+            pts.append((math.cos(ang) * r, straight_h + math.sin(ang) * r))
+        y0 = y_center - depth / 2.0
+        verts_front = [bm.verts.new((px, y0, pz)) for (px, pz) in pts]
+        face = bm.faces.new(verts_front)
+        res = bmesh.ops.extrude_face_region(bm, geom=[face])
+        extruded_verts = [e for e in res["geom"] if isinstance(e, bmesh.types.BMVert)]
+        bmesh.ops.translate(bm, vec=(0.0, depth, 0.0), verts=extruded_verts)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        mesh = bpy.data.meshes.new(name)
+        bm.to_mesh(mesh)
+        bm.free()
+        obj = bpy.data.objects.new(name, mesh)
+        bpy.context.collection.objects.link(obj)
+        if bevel_w > 0:
+            mod = obj.modifiers.new("Bevel", "BEVEL")
+            mod.width = bevel_w
+            mod.segments = 2
+            mod.limit_method = "ANGLE"
+            bpy.context.view_layer.objects.active = obj
+            bpy.ops.object.modifier_apply(modifier="Bevel")
+        for p in obj.data.polygons:
+            p.use_smooth = False
+        obj.data.materials.append(get_mat(mat_name))
+        return obj
+
+    w, straight_h = 0.52, 0.60
+    make_arch_slab("Frame", w, straight_h, 0.044, 0.0, 0.008, "metal_accent", segs=24)
+    glass_obj = make_arch_slab("Glass", w - 0.068, straight_h - 0.034, 0.012, -0.024, 0.0, "glass", segs=24)
+    glass_obj.location.z = 0.032
 
 
 def build_wall_clock():
