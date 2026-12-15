@@ -74,7 +74,7 @@ export const CatalogTray: React.FC<Props> = ({
                 title={`Add ${item.name} (Free)`}
               >
                 <span className="item-free-pill">FREE</span>
-                <img className="item-card-thumb" src={item.thumb} alt={item.name} loading="lazy" />
+                <img className="item-card-thumb" src={item.thumb} alt={item.name} />
                 <span className="item-card-name">{item.name}</span>
               </button>
             ))}

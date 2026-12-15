@@ -255,6 +255,8 @@ function buildOpeningAssembly(iv: CutoutInterval, mood: LightingMood, side: Wall
       const beam = new THREE.Mesh(beamGeo, beamMat);
       beam.rotation.x = -Math.PI / 2;
       beam.position.set(0, -bottom + 0.008, 0.78);
+      beam.userData.ignoreBounds = true;
+      beam.userData.ignoreRaycast = true;
       group.add(beam);
       ref.sunbeamMesh = beam;
     }
@@ -295,8 +297,9 @@ function buildOpeningAssembly(iv: CutoutInterval, mood: LightingMood, side: Wall
     ref.doorPivot = doorPivot;
   }
 
-  // Ensure every child carries uid for effortless raycast clicking!
+  // Ensure every interactive child carries uid for effortless raycast clicking (skip sunbeams!)
   group.traverse((ch) => {
+    if (ch.userData.ignoreRaycast) return;
     ch.userData.uid = item.uid;
     ch.userData.isOpening = true;
   });

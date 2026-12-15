@@ -91,7 +91,19 @@ export class GizmoManager {
       this.group.visible = false;
       return;
     }
-    const box = new THREE.Box3().setFromObject(target);
+    target.updateWorldMatrix(true, true);
+    const box = new THREE.Box3();
+    const tmpBox = new THREE.Box3();
+    target.traverse((obj) => {
+      if (obj.userData?.ignoreBounds) return;
+      if (obj instanceof THREE.Mesh && obj.visible) {
+        if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+        if (obj.geometry.boundingBox) {
+          tmpBox.copy(obj.geometry.boundingBox).applyMatrix4(obj.matrixWorld);
+          box.union(tmpBox);
+        }
+      }
+    });
     if (box.isEmpty()) {
       this.group.visible = false;
       return;

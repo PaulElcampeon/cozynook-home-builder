@@ -147,10 +147,10 @@ export class SceneEngine {
     this.backdropPlane.position.y = -FLOOR_SLAB_HEIGHT - 0.048;
     this.scene.add(this.backdropPlane);
 
-    // Subtle shadow-catcher right under the diorama platform
+    // Subtle shadow-catcher right under the diorama platform rim (soft so low sunset sun doesn't darken backdrop)
     const shadowCatcher = new THREE.Mesh(
-      new THREE.PlaneGeometry(24, 24),
-      new THREE.ShadowMaterial({ opacity: 0.16 })
+      new THREE.PlaneGeometry(14, 14),
+      new THREE.ShadowMaterial({ opacity: 0.065 })
     );
     shadowCatcher.rotation.x = -Math.PI / 2;
     shadowCatcher.position.y = -FLOOR_SLAB_HEIGHT - 0.044;
@@ -314,15 +314,25 @@ export class SceneEngine {
         active: def.interactive === 'light' ? true : false,
       };
     } else if (def.placement === 'surface') {
-      // Try to place right on top of a coffee table / desk / counter / side table if one exists!
+      // Prioritize tables, desks, kitchen counters & storage over sofas/beds (except Cozy Cat who loves sofas too!)
       let placedX = 0;
       let placedY = 0;
       let placedZ = 0;
       let parentUid: string | undefined;
-      const host = state.items.find((i) => {
+      const surfaceHosts = state.items.filter((i) => {
         const d = CATALOG_MAP[i.catalogId];
         return d && d.surfaces && d.surfaces.length > 0 && !i.wall;
       });
+      const preferredCats =
+        catalogId === 'cozy_cat'
+          ? ['seating', 'bedroom', 'tables', 'storage']
+          : ['tables', 'kitchen', 'storage', 'seating', 'bedroom'];
+      surfaceHosts.sort((a, b) => {
+        const ca = preferredCats.indexOf(CATALOG_MAP[a.catalogId]?.category || '');
+        const cb = preferredCats.indexOf(CATALOG_MAP[b.catalogId]?.category || '');
+        return (ca === -1 ? 99 : ca) - (cb === -1 ? 99 : cb);
+      });
+      const host = surfaceHosts[0];
       if (host) {
         const hDef = CATALOG_MAP[host.catalogId];
         const surf = hDef.surfaces![0];
@@ -386,11 +396,25 @@ export class SceneEngine {
     const def = CATALOG_MAP[item.catalogId];
     if (!def) return;
     if (def.placement === 'wall' || def.placement === 'opening') {
-      // Flip between North and West wall!
+      // Flip between North and West wall and pick an open non-overlapping spot!
       const state = roomStore.getState();
       const nextWall: WallSide = item.wall === 'north' ? 'west' : 'north';
       const wallLen = nextWall === 'north' ? state.dimensions.width : state.dimensions.depth;
-      const nextPos = clamp(item.wallPos ?? wallLen / 2, def.size[0] / 2 + 0.25, wallLen - def.size[0] / 2 - 0.25);
+      const existing = state.items.filter((i) => i.uid !== item.uid && i.wall === nextWall && i.wallPos !== undefined);
+      let nextPos = clamp(item.wallPos ?? wallLen / 2, def.size[0] / 2 + 0.25, wallLen - def.size[0] / 2 - 0.25);
+      const candidates = [0.22, 0.78, 0.5, 0.35, 0.65, 0.16, 0.84];
+      for (const frac of candidates) {
+        const p = clamp(wallLen * frac, def.size[0] / 2 + 0.25, wallLen - def.size[0] / 2 - 0.25);
+        const collides = existing.some((e) => {
+          const eDef = CATALOG_MAP[e.catalogId];
+          const minGap = ((eDef?.size[0] ?? 0.6) + def.size[0]) * 0.5 + 0.14;
+          return Math.abs((e.wallPos ?? 0) - p) < minGap && Math.abs((e.y ?? 1) - item.y) < 1.1;
+        });
+        if (!collides) {
+          nextPos = p;
+          break;
+        }
+      }
       roomStore.dispatch({
         type: 'MOVE_ITEM',
         uid: item.uid,
@@ -505,6 +529,7 @@ export class SceneEngine {
       }
       this.builtRoom = buildRoom(state);
       this.scene.add(this.builtRoom.group);
+      this.scene.updateMatrixWorld(true);
       // Adjust shadow camera frustum to room size
       const span = Math.max(state.dimensions.width, state.dimensions.depth) * 1.15;
       this.sunLight.shadow.camera.left = -span;
@@ -806,6 +831,7 @@ export class SceneEngine {
     // Prefer non-rug items over rugs when clicking something sitting on top of a rug!
     let rugFallback: { uid: string; point: THREE.Vector3 } | null = null;
     for (const hit of hits) {
+      if (hit.object.userData?.ignoreRaycast) continue;
       let curr: THREE.Object3D | null = hit.object;
       let foundUid: string | null = null;
       while (curr) {
@@ -877,12 +903,17 @@ export class SceneEngine {
         return;
       }
 
-      // Prepare smooth item drag (checkpoints undo only once actual drag movement starts!)
+      // Prepare smooth item drag (compute offset on floorPlane Y=0 so tall items NEVER jump!)
       this.dragMode = 'item';
       this.dragItemUid = hit.uid;
       const item = roomStore.findItem(hit.uid);
-      if (item && hit.point && !item.wall) {
-        this.dragOffset.set(item.x - hit.point.x, 0, item.z - hit.point.z);
+      if (item && !item.wall) {
+        const startFloorHit = new THREE.Vector3();
+        if (this.raycaster.ray.intersectPlane(this.floorPlane, startFloorHit)) {
+          this.dragOffset.set(item.x - startFloorHit.x, 0, item.z - startFloorHit.z);
+        } else {
+          this.dragOffset.set(0, 0, 0);
+        }
       } else {
         this.dragOffset.set(0, 0, 0);
       }
@@ -1237,6 +1268,32 @@ export class SceneEngine {
         zoom: this.zoom,
         pan: this.pan.toArray(),
       }),
+      getScreenPos: (uid: string) => {
+        const obj = this.getObjectByUid(uid);
+        if (!obj) return null;
+        obj.updateWorldMatrix(true, true);
+        const box = new THREE.Box3();
+        const tmp = new THREE.Box3();
+        obj.traverse((ch) => {
+          if (ch.userData?.ignoreBounds) return;
+          if (ch instanceof THREE.Mesh && ch.visible) {
+            if (!ch.geometry.boundingBox) ch.geometry.computeBoundingBox();
+            if (ch.geometry.boundingBox) {
+              tmp.copy(ch.geometry.boundingBox).applyMatrix4(ch.matrixWorld);
+              box.union(tmp);
+            }
+          }
+        });
+        if (box.isEmpty()) return null;
+        const c = new THREE.Vector3();
+        box.getCenter(c);
+        c.project(this.camera);
+        const rect = this.renderer.domElement.getBoundingClientRect();
+        return {
+          x: rect.left + (c.x * 0.5 + 0.5) * rect.width,
+          y: rect.top + (-c.y * 0.5 + 0.5) * rect.height,
+        };
+      },
     };
   }
 
