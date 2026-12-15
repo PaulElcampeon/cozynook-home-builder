@@ -18,6 +18,7 @@ export const CATEGORIES: CategoryMeta[] = [
   { id: 'clutter', label: 'Tabletop', emoji: '☕' },
   { id: 'bedroom', label: 'Bedroom', emoji: '🛏️' },
   { id: 'kitchen', label: 'Kitchen', emoji: '🍳' },
+  { id: 'bathroom', label: 'Bathroom', emoji: '🛁' },
 ];
 
 export const CATALOG: CatalogItem[] = [
@@ -754,6 +755,220 @@ export const CATALOG: CatalogItem[] = [
     thumb: '/thumbs/kitchen_stove.png',
     customizableSlots: [
       { slot: 'ceramic', label: 'Stove Body', paletteKey: 'ceramic' },
+    ],
+  },
+  {
+    id: 'espresso_machine',
+    name: 'Espresso Maker',
+    category: 'kitchen',
+    placement: 'surface',
+    size: [0.30, 0.39, 0.28],
+    model: '/models/espresso_machine.glb',
+    thumb: '/thumbs/espresso_machine.png',
+    customizableSlots: [
+      { slot: 'appliance_main', label: 'Machine Color', paletteKey: 'appliance' },
+      { slot: 'metal_accent', label: 'Chrome Trim', paletteKey: 'accent' },
+    ],
+  },
+
+  // ---- NEW FUN RUGS (TIGER, CHECKERED, CLOUD) ----
+  {
+    id: 'rug_tiger',
+    name: 'Tiger Rug',
+    category: 'rugs',
+    placement: 'rug',
+    size: [1.33, 0.05, 1.95],
+    model: '/models/rug_tiger.glb',
+    thumb: '/thumbs/rug_tiger.png',
+    customizableSlots: [
+      { slot: 'cat_fur', label: 'Tiger Fur', paletteKey: 'cat' },
+      { slot: 'dark_detail', label: 'Stripes', paletteKey: 'wood' },
+      { slot: 'cat_accent', label: 'Muzzle & Paws', paletteKey: 'accent' },
+    ],
+  },
+  {
+    id: 'rug_checker',
+    name: 'Checker Rug',
+    category: 'rugs',
+    placement: 'rug',
+    size: [2.10, 0.025, 1.50],
+    model: '/models/rug_checker.glb',
+    thumb: '/thumbs/rug_checker.png',
+    customizableSlots: [
+      { slot: 'fabric_main', label: 'Accent Squares', paletteKey: 'fabric' },
+      { slot: 'rug_main', label: 'Base Squares', paletteKey: 'accent' },
+    ],
+  },
+  {
+    id: 'rug_cloud',
+    name: 'Cloud Rug',
+    category: 'rugs',
+    placement: 'rug',
+    size: [1.73, 0.03, 1.32],
+    model: '/models/rug_cloud.glb',
+    thumb: '/thumbs/rug_cloud.png',
+    customizableSlots: [
+      { slot: 'rug_main', label: 'Cloud Pile', paletteKey: 'accent' },
+      { slot: 'rug_trim', label: 'Cloud Trim', paletteKey: 'fabric' },
+    ],
+  },
+
+  // ---- RADIATORS & HEATING ----
+  {
+    id: 'radiator_vintage',
+    name: 'Cast-Iron Radiator',
+    category: 'lighting',
+    placement: 'floor',
+    size: [1.14, 0.62, 0.18],
+    model: '/models/radiator_vintage.glb',
+    thumb: '/thumbs/radiator_vintage.png',
+    customizableSlots: [
+      { slot: 'ceramic', label: 'Radiator Finish', paletteKey: 'ceramic' },
+      { slot: 'metal_accent', label: 'Brass Valve', paletteKey: 'accent' },
+    ],
+  },
+  {
+    id: 'radiator_modern',
+    name: 'Wall Radiator',
+    category: 'wall_art',
+    placement: 'wall',
+    defaultMountY: 0.20,
+    size: [1.16, 0.68, 0.12],
+    model: '/models/radiator_modern.glb',
+    thumb: '/thumbs/radiator_modern.png',
+    customizableSlots: [
+      { slot: 'ceramic', label: 'Panel Color', paletteKey: 'ceramic' },
+      { slot: 'metal_accent', label: 'Top Grille', paletteKey: 'accent' },
+    ],
+  },
+
+  // ---- EXTRA SEATING, MUSIC & PETS ----
+  {
+    id: 'rocking_chair',
+    name: 'Rocking Chair',
+    category: 'seating',
+    placement: 'floor',
+    size: [0.62, 0.99, 0.88],
+    model: '/models/rocking_chair.glb',
+    thumb: '/thumbs/rocking_chair.png',
+    surfaces: [{ y: 0.52, minX: -0.18, maxX: 0.18, minZ: -0.12, maxZ: 0.14 }],
+    customizableSlots: [
+      { slot: 'wood_main', label: 'Wood Frame', paletteKey: 'wood' },
+      { slot: 'fabric_main', label: 'Seat Cushion', paletteKey: 'fabric' },
+    ],
+  },
+  {
+    id: 'desk_chair',
+    name: 'Swivel Chair',
+    category: 'seating',
+    placement: 'floor',
+    size: [0.64, 1.02, 0.60],
+    model: '/models/desk_chair.glb',
+    thumb: '/thumbs/desk_chair.png',
+    customizableSlots: [
+      { slot: 'fabric_main', label: 'Chair Fabric', paletteKey: 'fabric' },
+      { slot: 'fabric_accent', label: 'Headrest Pad', paletteKey: 'accent' },
+    ],
+  },
+  {
+    id: 'piano_upright',
+    name: 'Upright Piano',
+    category: 'storage',
+    placement: 'floor',
+    size: [1.42, 1.18, 0.98],
+    model: '/models/piano_upright.glb',
+    thumb: '/thumbs/piano_upright.png',
+    surfaces: [{ y: 1.175, minX: -0.60, maxX: 0.60, minZ: -0.34, maxZ: 0.05 }],
+    customizableSlots: [
+      { slot: 'wood_dark', label: 'Piano Cabinet', paletteKey: 'wood' },
+      { slot: 'fabric_main', label: 'Bench Cushion', paletteKey: 'fabric' },
+    ],
+  },
+  {
+    id: 'pet_bed',
+    name: 'Plush Pet Bed',
+    category: 'plants',
+    placement: 'floor',
+    size: [0.72, 0.20, 0.72],
+    model: '/models/pet_bed.glb',
+    thumb: '/thumbs/pet_bed.png',
+    surfaces: [{ y: 0.085, minX: -0.14, maxX: 0.14, minZ: -0.14, maxZ: 0.14 }],
+    customizableSlots: [
+      { slot: 'fabric_main', label: 'Outer Bolster', paletteKey: 'fabric' },
+      { slot: 'fabric_accent', label: 'Inner Pillow', paletteKey: 'accent' },
+    ],
+  },
+
+  // ---- BEDROOM & NURSERY ----
+  {
+    id: 'canopy_bed',
+    name: 'Canopy Bed',
+    category: 'bedroom',
+    placement: 'floor',
+    size: [1.68, 2.05, 2.04],
+    model: '/models/canopy_bed.glb',
+    thumb: '/thumbs/canopy_bed.png',
+    surfaces: [{ y: 0.61, minX: -0.45, maxX: 0.45, minZ: -0.15, maxZ: 0.68 }],
+    customizableSlots: [
+      { slot: 'fabric_main', label: 'Duvet Blanket', paletteKey: 'fabric' },
+      { slot: 'fabric_accent', label: 'Drapes & Pillows', paletteKey: 'accent' },
+      { slot: 'wood_main', label: 'Canopy Wood', paletteKey: 'wood' },
+    ],
+  },
+  {
+    id: 'baby_crib',
+    name: 'Baby Crib',
+    category: 'bedroom',
+    placement: 'floor',
+    size: [1.24, 0.92, 0.72],
+    model: '/models/baby_crib.glb',
+    thumb: '/thumbs/baby_crib.png',
+    customizableSlots: [
+      { slot: 'wood_main', label: 'Crib Wood', paletteKey: 'wood' },
+      { slot: 'fabric_main', label: 'Blanket', paletteKey: 'fabric' },
+      { slot: 'fabric_accent', label: 'Sheets & Pillow', paletteKey: 'accent' },
+    ],
+  },
+
+  // ---- BATHROOM & SPA ----
+  {
+    id: 'clawfoot_tub',
+    name: 'Clawfoot Tub',
+    category: 'bathroom',
+    placement: 'floor',
+    size: [1.64, 0.86, 0.83],
+    model: '/models/clawfoot_tub.glb',
+    thumb: '/thumbs/clawfoot_tub.png',
+    customizableSlots: [
+      { slot: 'ceramic', label: 'Tub Porcelain', paletteKey: 'ceramic' },
+      { slot: 'metal_accent', label: 'Brass Feet & Tap', paletteKey: 'accent' },
+    ],
+  },
+  {
+    id: 'bathroom_vanity',
+    name: 'Bath Vanity',
+    category: 'bathroom',
+    placement: 'floor',
+    size: [1.02, 0.99, 0.59],
+    model: '/models/bathroom_vanity.glb',
+    thumb: '/thumbs/bathroom_vanity.png',
+    surfaces: [{ y: 0.83, minX: -0.46, maxX: -0.26, minZ: -0.22, maxZ: 0.22 }],
+    customizableSlots: [
+      { slot: 'wood_main', label: 'Vanity Wood', paletteKey: 'wood' },
+      { slot: 'ceramic', label: 'Sink & Counter', paletteKey: 'ceramic' },
+    ],
+  },
+  {
+    id: 'toilet_cozy',
+    name: 'Cozy Toilet',
+    category: 'bathroom',
+    placement: 'floor',
+    size: [0.47, 0.81, 0.59],
+    model: '/models/toilet_cozy.glb',
+    thumb: '/thumbs/toilet_cozy.png',
+    customizableSlots: [
+      { slot: 'ceramic', label: 'Porcelain', paletteKey: 'ceramic' },
+      { slot: 'metal_accent', label: 'Flush Handle', paletteKey: 'accent' },
     ],
   },
 ];

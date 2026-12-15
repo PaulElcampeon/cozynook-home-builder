@@ -238,9 +238,19 @@ function buildGardenLantern(
   g.add(bulb);
 
   if (isLit) {
-    const light = new THREE.PointLight('#FFB65C', 1.35, 3.6, 1.8);
-    light.position.set(0, 0.58, 0);
-    g.add(light);
+    // Baked soft radial warm light pool on the grass — zero extra PBR PointLight shader cost on mobile!
+    const poolMat = new THREE.MeshBasicMaterial({
+      map: getSoftDotTexture(),
+      color: '#FFB85C',
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+    });
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 1.55), poolMat);
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.y = 0.015;
+    g.add(pool);
+    disposables.push(poolMat);
   }
 
   return g;

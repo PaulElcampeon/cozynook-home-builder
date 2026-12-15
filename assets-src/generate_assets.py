@@ -868,6 +868,310 @@ def build_hanging_plant():
             add_sphere(f"VLeaf{vi}_{pi}", 0.048, (1.2, 0.85, 0.35), (lx, ly - 0.02, lz), rot=(0.4, 0.2, vi * 0.6), segs=10, rings=8, mat="plant_leaf")
 
 
+# ==============================================================================
+# WAVE 2 EXPANSION: FUN RUGS (TIGER/CHECKER/CLOUD), RADIATORS, BATHROOM & MORE
+# ==============================================================================
+
+def build_rug_tiger():
+    """Cute stylized low-poly Tiger Rug (recolorable fur, stripes & cream accents)."""
+    # Plush main oval tiger body
+    add_cyl("Body", 0.56, 0.56, 0.022, (0, 0.04, 0.011), segs=24, mat="cat_fur")
+    bpy.context.scene.objects["Body"].scale = (0.86, 1.24, 1.0)
+    # Four splayed cozy rounded paws + cream toe pads
+    paws = [
+        (-0.46, -0.44, 0.45),
+        (0.46, -0.44, -0.45),
+        (-0.44, 0.48, -0.42),
+        (0.44, 0.48, 0.42),
+    ]
+    for i, (px, py, rz) in enumerate(paws):
+        add_rounded_box(f"Paw{i}", (0.24, 0.32, 0.018), (px, py, 0.009), rot=(0, 0, rz), bevel=0.007, mat="cat_fur")
+        add_cyl(f"PawTip{i}", 0.125, 0.125, 0.020, (px * 1.18, py * 1.14, 0.0105), segs=14, mat="cat_fur")
+        add_cyl(f"Pad{i}", 0.062, 0.062, 0.006, (px * 1.18, py * 1.14, 0.024), segs=12, mat="cat_accent")
+    # Cute rounded tiger head at front (-Y)
+    add_cyl("Head", 0.25, 0.25, 0.036, (0, -0.72, 0.018), segs=20, mat="cat_fur")
+    # Ears
+    for sx in (-0.17, 0.17):
+        add_cyl(f"Ear{sx}", 0.075, 0.075, 0.030, (sx, -0.58, 0.018), segs=14, mat="cat_fur")
+        add_cyl(f"EarIn{sx}", 0.042, 0.042, 0.010, (sx, -0.58, 0.031), segs=12, mat="cat_accent")
+    # Cream cheeks, nose & friendly closed/cute eyes
+    add_cyl("Muzzle", 0.11, 0.11, 0.016, (0, -0.82, 0.034), segs=16, mat="cat_accent")
+    add_sphere("Nose", 0.036, (1.1, 0.85, 0.65), (0, -0.86, 0.046), mat="dark_detail")
+    for sx in (-0.085, 0.085):
+        add_sphere(f"Eye{sx}", 0.024, (1, 1, 0.7), (sx, -0.76, 0.040), mat="dark_detail")
+    # Bold stylized tiger stripes across back (raised +0.004 so zero z-fighting!)
+    stripes = [
+        (-0.24, -0.24, 0.24, 0.055, 0.14),
+        (0.24, -0.24, 0.24, 0.055, -0.14),
+        (-0.28, 0.04, 0.28, 0.060, 0.05),
+        (0.28, 0.04, 0.28, 0.060, -0.05),
+        (-0.24, 0.32, 0.24, 0.055, -0.12),
+        (0.24, 0.32, 0.24, 0.055, 0.12),
+        (0.0, -0.64, 0.12, 0.036, 0.0),
+    ]
+    for i, (sx, sy, sw, sd, rz) in enumerate(stripes):
+        add_rounded_box(f"Stripe{i}", (sw, sd, 0.008), (sx, sy, 0.024), rot=(0, 0, rz), bevel=0.003, mat="dark_detail")
+    # Continuous curvy striped tail at back (+Y)
+    tail_pts = [(0.0, 0.66), (0.04, 0.74), (0.10, 0.82), (0.18, 0.89), (0.27, 0.93), (0.36, 0.94)]
+    for i, (tx, ty) in enumerate(tail_pts):
+        add_cyl(f"Tail{i}", 0.056 - i * 0.003, 0.056 - i * 0.003, 0.020, (tx, ty, 0.010), segs=12, mat="dark_detail" if i % 2 == 1 else "cat_fur")
+
+
+def build_rug_checker():
+    """Trendy cozy tufted checkerboard rug."""
+    add_rounded_box("Base", (2.10, 1.50, 0.016), (0, 0, 0.008), bevel=0.006, mat="rug_trim")
+    cols, rows = 6, 4
+    tw = 1.98 / cols
+    td = 1.38 / rows
+    for c in range(cols):
+        for r in range(rows):
+            cx = -0.99 + (c + 0.5) * tw
+            cy = -0.69 + (r + 0.5) * td
+            m = "rug_main" if (c + r) % 2 == 0 else "fabric_main"
+            add_rounded_box(f"Tile_{c}_{r}", (tw - 0.012, td - 0.012, 0.010), (cx, cy, 0.018), bevel=0.003, mat=m)
+
+
+def build_rug_cloud():
+    """Adorable fluffy scalloped cloud rug for bedrooms & nurseries (staggered Z so zero coplanar z-fighting)."""
+    puffs = [
+        (0.0, 0.0, 0.54),
+        (-0.48, 0.08, 0.38),
+        (0.48, 0.06, 0.40),
+        (-0.26, -0.30, 0.36),
+        (0.26, -0.28, 0.36),
+        (-0.24, 0.32, 0.34),
+        (0.24, 0.30, 0.35),
+    ]
+    for i, (px, py, r) in enumerate(puffs):
+        dz = i * 0.0012
+        add_cyl(f"CloudBase{i}", r, r, 0.016, (px, py, 0.008 + dz), segs=22, mat="rug_trim")
+        add_cyl(f"CloudTop{i}", r * 0.87, r * 0.87, 0.008, (px, py, 0.020 + dz), segs=22, mat="rug_main")
+
+
+def build_radiator_vintage():
+    """Classic cozy cast-iron ribbed heating radiator with brass valve."""
+    fins = 9
+    span = 0.94
+    for i in range(fins):
+        fx = -span / 2 + (i / (fins - 1)) * span
+        # Ribbed column fin
+        add_rounded_box(f"Fin{i}", (0.056, 0.14, 0.54), (fx, 0, 0.35), bevel=0.016, mat="ceramic")
+        add_rounded_box(f"Groove{i}", (0.062, 0.03, 0.44), (fx, 0, 0.35), bevel=0.006, mat="ceramic")
+    # Horizontal top & bottom connecting manifolds
+    add_cyl("PipeTop", 0.032, 0.032, span + 0.06, (0, 0, 0.56), (0, math.pi / 2, 0), segs=12, mat="ceramic")
+    add_cyl("PipeBot", 0.032, 0.032, span + 0.06, (0, 0, 0.14), (0, math.pi / 2, 0), segs=12, mat="ceramic")
+    # Sturdy cast feet
+    for sx in (-span / 2 + 0.04, span / 2 - 0.04):
+        add_rounded_box(f"Foot{sx}", (0.06, 0.16, 0.09), (sx, 0, 0.045), bevel=0.012, mat="ceramic")
+    # Brass side rotary thermostat valve & pipe
+    add_cyl("ValveStem", 0.018, 0.018, 0.12, (span / 2 + 0.06, 0, 0.14), (0, math.pi / 2, 0), segs=10, mat="metal_accent")
+    add_cyl("ValveDown", 0.016, 0.016, 0.15, (span / 2 + 0.10, 0, 0.075), (0, 0, 0), segs=10, mat="metal_accent")
+    add_cyl("ValveKnob", 0.036, 0.036, 0.022, (span / 2 + 0.10, 0, 0.20), (0, 0, 0), segs=12, mat="metal_accent")
+
+
+def build_radiator_modern():
+    """Sleek minimalist flat panel wall radiator."""
+    add_rounded_box("Panel", (1.06, 0.09, 0.56), (0, 0, 0.38), bevel=0.016, mat="ceramic")
+    add_rounded_box("TopGrille", (1.02, 0.07, 0.02), (0, 0, 0.665), bevel=0.004, mat="metal_accent")
+    for i in range(7):
+        gx = -0.42 + i * 0.14
+        add_rounded_box(f"Slit{i}", (0.012, 0.012, 0.48), (gx, -0.045, 0.38), bevel=0.002, mat="rug_trim")
+    # Side thermostat knob
+    add_cyl("Dial", 0.028, 0.028, 0.065, (0.56, 0, 0.18), (0, math.pi / 2, 0), segs=12, mat="metal_accent")
+    for sx in (-0.34, 0.34):
+        add_rounded_box(f"Bracket{sx}", (0.04, 0.06, 0.06), (sx, 0.06, 0.42), bevel=0.005, mat="metal_accent")
+
+
+def build_clawfoot_tub():
+    """Cozy deep clawfoot soaking bathtub with open rim, brass faucet & sparkling blue bathwater."""
+    # Outer tub body & open hollow rim walls
+    add_rounded_box("TubOuter", (1.56, 0.78, 0.46), (0, 0, 0.31), bevel=0.12, segments=3, mat="ceramic")
+    # Raised outer lip around all 4 edges (non-overlapping corners so zero z-fighting!)
+    add_rounded_box("RimFront", (1.64, 0.09, 0.08), (0, -0.37, 0.56), bevel=0.024, mat="ceramic")
+    add_rounded_box("RimBack", (1.64, 0.09, 0.08), (0, 0.37, 0.56), bevel=0.024, mat="ceramic")
+    add_rounded_box("RimLeft", (0.10, 0.65, 0.076), (-0.77, 0, 0.558), bevel=0.022, mat="ceramic")
+    add_rounded_box("RimRight", (0.12, 0.65, 0.076), (0.76, 0, 0.558), bevel=0.022, mat="ceramic")
+    # Warm glossy sky-blue bathwater inset visibly inside the open rim!
+    add_rounded_box("Water", (1.42, 0.65, 0.04), (0, 0, 0.545), bevel=0.015, mat="glass")
+    # Cute little bath bubbles
+    for i, (bx, by, br) in enumerate([(-0.32, -0.08, 0.06), (-0.18, 0.10, 0.05), (0.10, -0.12, 0.055), (0.28, 0.06, 0.045)]):
+        add_sphere(f"Bubble{i}", br, (1.1, 1.1, 0.65), (bx, by, 0.57), mat="ceramic")
+    # Four warm brass claw feet
+    for sx in (-0.56, 0.56):
+        for sy in (-0.26, 0.26):
+            add_sphere(f"Foot_{sx}_{sy}", 0.068, (1.1, 1.1, 0.9), (sx, sy, 0.062), mat="metal_accent")
+    # Vintage brass curved faucet & twin taps at right end
+    add_cyl("FaucetStem", 0.024, 0.024, 0.28, (0.72, 0, 0.72), segs=12, mat="metal_accent")
+    add_cyl("FaucetSpout", 0.020, 0.020, 0.16, (0.64, 0, 0.83), (0, math.pi / 2, 0), segs=10, mat="metal_accent")
+    for sy in (-0.10, 0.10):
+        add_cyl(f"Tap{sy}", 0.022, 0.022, 0.06, (0.72, sy, 0.64), segs=10, mat="metal_accent")
+
+
+def build_bathroom_vanity():
+    """Warm wooden bathroom vanity sink cabinet with brass faucet & countertop."""
+    add_rounded_box("Cabinet", (0.96, 0.52, 0.72), (0, 0, 0.42), bevel=0.018, mat="wood_main")
+    for sx in (-0.42, 0.42):
+        for sy in (-0.20, 0.20):
+            add_cyl(f"Leg_{sx}_{sy}", 0.028, 0.022, 0.08, (sx, sy, 0.04), segs=10, mat="wood_dark")
+    # Countertop + vessel ceramic basin
+    add_rounded_box("Counter", (1.02, 0.56, 0.05), (0, 0, 0.805), bevel=0.012, mat="ceramic")
+    add_cyl("BasinOuter", 0.22, 0.18, 0.11, (0, -0.02, 0.87), segs=20, mat="ceramic")
+    add_cyl("BasinInner", 0.17, 0.15, 0.02, (0, -0.02, 0.92), segs=18, mat="glass")
+    # Brass gooseneck faucet
+    add_cyl("Faucet", 0.016, 0.016, 0.16, (0, 0.17, 0.91), segs=10, mat="metal_accent")
+    add_cyl("Spout", 0.014, 0.014, 0.12, (0, 0.11, 0.98), (math.pi / 2, 0, 0), segs=10, mat="metal_accent")
+    # Twin cabinet doors + brass knobs
+    for sx in (-0.23, 0.23):
+        add_rounded_box(f"Door{sx}", (0.42, 0.025, 0.58), (sx, -0.265, 0.42), bevel=0.008, mat="wood_dark")
+        add_sphere(f"Knob{sx}", 0.022, (1, 1, 1), (sx * 0.28, -0.29, 0.46), mat="metal_accent")
+
+
+def build_toilet_cozy():
+    """Clean low-poly ceramic bathroom toilet with brass flush handle."""
+    add_cyl("Pedestal", 0.16, 0.19, 0.24, (0, -0.04, 0.12), segs=16, mat="ceramic")
+    add_cyl("Bowl", 0.22, 0.17, 0.18, (0, -0.08, 0.32), segs=20, mat="ceramic")
+    add_cyl("Lid", 0.22, 0.22, 0.035, (0, -0.08, 0.425), segs=20, mat="ceramic")
+    add_rounded_box("Tank", (0.40, 0.20, 0.44), (0, 0.18, 0.56), bevel=0.03, mat="ceramic")
+    add_rounded_box("TankLid", (0.43, 0.22, 0.04), (0, 0.18, 0.79), bevel=0.014, mat="ceramic")
+    add_rounded_box("Flush", (0.07, 0.02, 0.02), (-0.22, 0.10, 0.72), bevel=0.005, mat="metal_accent")
+
+
+def build_canopy_bed():
+    """Four-poster wooden canopy bed with soft draped frame & cozy duvet."""
+    # Frame + headboard
+    add_rounded_box("Base", (1.68, 2.04, 0.24), (0, 0, 0.24), bevel=0.025, mat="wood_main")
+    add_rounded_box("Headboard", (1.68, 0.09, 0.88), (0, 0.98, 0.68), bevel=0.025, mat="wood_main")
+    # Four tall corner canopy posts + top canopy rails
+    for sx in (-0.80, 0.80):
+        for sy in (-0.98, 0.98):
+            add_cyl(f"Post_{sx}_{sy}", 0.042, 0.045, 2.02, (sx, sy, 1.01), segs=10, mat="wood_main")
+    add_rounded_box("RailF", (1.66, 0.06, 0.06), (0, -0.98, 2.00), bevel=0.012, mat="wood_main")
+    add_rounded_box("RailB", (1.66, 0.06, 0.06), (0, 0.98, 2.00), bevel=0.012, mat="wood_main")
+    add_rounded_box("RailL", (0.06, 2.02, 0.06), (-0.80, 0, 2.00), bevel=0.012, mat="wood_main")
+    add_rounded_box("RailR", (0.06, 2.02, 0.06), (0.80, 0, 2.00), bevel=0.012, mat="wood_main")
+    # Soft draped canopy valance & corner curtains
+    add_rounded_box("CanopyTop", (1.56, 1.90, 0.025), (0, 0, 2.03), bevel=0.008, mat="fabric_accent")
+    for sx in (-0.75, 0.75):
+        for sy in (-0.93, 0.93):
+            add_cyl(f"Drape_{sx}_{sy}", 0.085, 0.11, 1.56, (sx, sy, 1.20), segs=10, mat="fabric_accent")
+    # Mattress, folded duvet & two plump pillows
+    add_rounded_box("Mattress", (1.56, 1.92, 0.22), (0, 0, 0.46), bevel=0.05, mat="fabric_accent")
+    add_rounded_box("Duvet", (1.60, 1.38, 0.24), (0, -0.26, 0.49), bevel=0.06, mat="fabric_main")
+    for sx in (-0.38, 0.38):
+        add_rounded_box(f"Pillow{sx}", (0.62, 0.38, 0.16), (sx, 0.68, 0.64), rot=(0.14, 0, 0), bevel=0.06, mat="fabric_accent")
+
+
+def build_baby_crib():
+    """Sweet slatted wooden baby crib with cozy quilted blanket."""
+    w, d = 1.24, 0.72
+    add_rounded_box("Floor", (w - 0.06, d - 0.06, 0.05), (0, 0, 0.28), bevel=0.01, mat="wood_main")
+    for sx in (-w/2 + 0.03, w/2 - 0.03):
+        for sy in (-d/2 + 0.03, d/2 - 0.03):
+            add_cyl(f"Post_{sx}_{sy}", 0.028, 0.028, 0.92, (sx, sy, 0.46), segs=10, mat="wood_main")
+    # Top & bottom horizontal crib rails
+    for rz in (0.30, 0.90):
+        for sy in (-d/2 + 0.03, d/2 - 0.03):
+            add_rounded_box(f"RailX_{rz}_{sy}", (w, 0.04, 0.04), (0, sy, rz), bevel=0.01, mat="wood_main")
+        for sx in (-w/2 + 0.03, w/2 - 0.03):
+            add_rounded_box(f"RailY_{rz}_{sx}", (0.04, d, 0.04), (sx, 0, rz), bevel=0.01, mat="wood_main")
+    # Vertical crib slats
+    for i in range(9):
+        sx = -w/2 + 0.14 + i * ((w - 0.28) / 8)
+        for sy in (-d/2 + 0.03, d/2 - 0.03):
+            add_cyl(f"SlatX_{i}_{sy}", 0.012, 0.012, 0.58, (sx, sy, 0.60), segs=8, mat="wood_main")
+    for i in range(4):
+        sy = -d/2 + 0.14 + i * ((d - 0.28) / 3)
+        for sx in (-w/2 + 0.03, w/2 - 0.03):
+            add_cyl(f"SlatY_{i}_{sx}", 0.012, 0.012, 0.58, (sx, sy, 0.60), segs=8, mat="wood_main")
+    # Soft mattress, blanket & tiny pillow
+    add_rounded_box("Mattress", (w - 0.10, d - 0.10, 0.12), (0, 0, 0.36), bevel=0.03, mat="fabric_accent")
+    add_rounded_box("Blanket", (0.76, d - 0.12, 0.13), (0.16, 0, 0.38), bevel=0.035, mat="fabric_main")
+    add_rounded_box("Pillow", (0.24, 0.38, 0.09), (-0.38, 0, 0.45), bevel=0.035, mat="fabric_accent")
+
+
+def build_rocking_chair():
+    """Cozy wooden rocking chair with curved runners & plush cushion."""
+    # Curved rocker runners
+    for sx in (-0.28, 0.28):
+        add_rounded_box(f"Runner{sx}", (0.045, 0.88, 0.045), (sx, 0, 0.035), bevel=0.014, mat="wood_main")
+        add_cyl(f"LegF{sx}", 0.022, 0.022, 0.38, (sx, -0.22, 0.23), rot=(0.12, 0, 0), segs=8, mat="wood_main")
+        add_cyl(f"LegB{sx}", 0.022, 0.022, 0.40, (sx, 0.24, 0.24), rot=(-0.15, 0, 0), segs=8, mat="wood_main")
+        add_rounded_box(f"Arm{sx}", (0.055, 0.48, 0.04), (sx, -0.02, 0.60), bevel=0.012, mat="wood_main")
+        add_cyl(f"ArmPost{sx}", 0.018, 0.018, 0.18, (sx, -0.20, 0.50), segs=8, mat="wood_main")
+    # Seat & angled slatted backrest
+    add_rounded_box("SeatWood", (0.58, 0.52, 0.05), (0, 0, 0.41), bevel=0.015, mat="wood_main")
+    add_rounded_box("SeatPad", (0.52, 0.46, 0.09), (0, -0.01, 0.47), bevel=0.03, mat="fabric_main")
+    add_rounded_box("BackTop", (0.58, 0.05, 0.11), (0, 0.30, 0.94), rot=(-0.16, 0, 0), bevel=0.018, mat="wood_main")
+    for sx in (-0.24, -0.12, 0.0, 0.12, 0.24):
+        add_cyl(f"Spindle{sx}", 0.014, 0.014, 0.50, (sx, 0.27, 0.68), rot=(-0.16, 0, 0), segs=8, mat="wood_main")
+
+
+def build_desk_chair():
+    """Cozy ergonomic swivel desk / gaming chair on 5-star caster base."""
+    # 5-star base + gas lift
+    add_cyl("Stem", 0.032, 0.035, 0.36, (0, 0, 0.24), segs=12, mat="dark_detail")
+    for i in range(5):
+        ang = i * (math.pi * 2 / 5)
+        lx = math.cos(ang) * 0.15
+        ly = math.sin(ang) * 0.15
+        add_rounded_box(f"Spoke{i}", (0.30, 0.042, 0.032), (lx, ly, 0.075), rot=(0, 0, ang), bevel=0.01, mat="dark_detail")
+        add_sphere(f"Wheel{i}", 0.034, (1, 1, 1), (math.cos(ang) * 0.28, math.sin(ang) * 0.28, 0.034), mat="dark_detail")
+    # Cushioned seat, curved backrest & armrests
+    add_rounded_box("Seat", (0.54, 0.50, 0.10), (0, 0, 0.45), bevel=0.035, mat="fabric_main")
+    add_rounded_box("Back", (0.50, 0.10, 0.56), (0, 0.23, 0.74), rot=(-0.12, 0, 0), bevel=0.038, mat="fabric_main")
+    add_rounded_box("HeadPad", (0.30, 0.07, 0.14), (0, 0.20, 0.94), rot=(-0.12, 0, 0), bevel=0.03, mat="fabric_accent")
+    for sx in (-0.29, 0.29):
+        add_rounded_box(f"Arm{sx}", (0.055, 0.34, 0.04), (sx, 0.02, 0.64), bevel=0.014, mat="dark_detail")
+        add_rounded_box(f"ArmPost{sx}", (0.04, 0.05, 0.20), (sx, 0.04, 0.54), bevel=0.01, mat="dark_detail")
+
+
+def build_piano_upright():
+    """Classic cozy upright piano with keys, brass pedals & matching bench."""
+    # Main piano cabinet
+    add_rounded_box("Body", (1.38, 0.44, 1.14), (0, 0.14, 0.57), bevel=0.022, mat="wood_dark")
+    add_rounded_box("TopLid", (1.42, 0.48, 0.045), (0, 0.14, 1.15), bevel=0.012, mat="wood_main")
+    # Keybed shelf + white & black keys
+    add_rounded_box("Keybed", (1.36, 0.26, 0.08), (0, -0.14, 0.70), bevel=0.014, mat="wood_dark")
+    add_rounded_box("WhiteKeys", (1.22, 0.18, 0.035), (0, -0.15, 0.755), bevel=0.005, mat="ceramic")
+    for i in range(14):
+        if i % 7 in (2, 6):
+            continue
+        kx = -0.54 + i * 0.082
+        add_rounded_box(f"BKey{i}", (0.038, 0.11, 0.025), (kx, -0.11, 0.78), bevel=0.004, mat="dark_detail")
+    # Sheet music stand + sheet
+    add_rounded_box("Stand", (0.48, 0.02, 0.22), (0, -0.09, 0.92), rot=(-0.18, 0, 0), bevel=0.004, mat="wood_main")
+    add_rounded_box("Sheet", (0.36, 0.012, 0.22), (0, -0.105, 0.94), rot=(-0.18, 0, 0), bevel=0.002, mat="ceramic")
+    # Three brass pedals
+    for sx in (-0.11, 0.0, 0.11):
+        add_rounded_box(f"Pedal{sx}", (0.042, 0.10, 0.022), (sx, -0.10, 0.045), bevel=0.006, mat="metal_accent")
+    # Matching cozy piano bench tucked in front
+    add_rounded_box("BenchSeat", (0.68, 0.34, 0.07), (0, -0.46, 0.46), bevel=0.02, mat="fabric_main")
+    for sx in (-0.28, 0.28):
+        for sy in (-0.58, -0.34):
+            add_cyl(f"BLeg_{sx}_{sy}", 0.022, 0.018, 0.44, (sx, sy, 0.22), segs=8, mat="wood_dark")
+
+
+def build_pet_bed():
+    """Plush bolstered round pet bed — Cozy Cat's favorite napping spot!"""
+    add_torus("Bolster", 0.27, 0.095, (0, 0, 0.095), major_segs=26, minor_segs=14, mat="fabric_main")
+    add_cyl("Cushion", 0.25, 0.25, 0.08, (0, 0, 0.045), segs=22, mat="fabric_accent")
+
+
+def build_espresso_machine():
+    """Cute retro countertop espresso machine with portafilter & cup."""
+    add_rounded_box("Base", (0.30, 0.28, 0.045), (0, 0, 0.022), bevel=0.01, mat="metal_accent")
+    add_rounded_box("Body", (0.28, 0.18, 0.34), (0, 0.04, 0.20), bevel=0.028, mat="appliance_main")
+    add_rounded_box("TopHead", (0.28, 0.26, 0.09), (0, 0.0, 0.34), bevel=0.022, mat="appliance_main")
+    # Portafilter + handle
+    add_cyl("Filter", 0.042, 0.036, 0.04, (0, -0.06, 0.26), segs=12, mat="metal_accent")
+    add_cyl("Handle", 0.012, 0.014, 0.13, (0, -0.14, 0.26), (math.pi / 2, 0, 0), segs=8, mat="wood_dark")
+    # Pressure dial
+    add_cyl("Dial", 0.032, 0.032, 0.014, (0, -0.132, 0.34), (math.pi / 2, 0, 0), segs=14, mat="ceramic")
+    # Little espresso cup on drip tray
+    add_cyl("Cup", 0.032, 0.026, 0.055, (0, -0.06, 0.072), segs=12, mat="ceramic")
+    add_cyl("Coffee", 0.028, 0.028, 0.008, (0, -0.06, 0.098), segs=12, mat="coffee_liquid")
+
+
 MODELS = [
     ("sofa_cozy", build_sofa_cozy),
     ("sectional_sofa", build_sectional_sofa),
@@ -875,6 +1179,8 @@ MODELS = [
     ("pouf_ottoman", build_pouf_ottoman),
     ("dining_chair", build_dining_chair),
     ("beanbag", build_beanbag),
+    ("rocking_chair", build_rocking_chair),
+    ("desk_chair", build_desk_chair),
     ("coffee_table", build_coffee_table),
     ("side_table", build_side_table),
     ("study_desk", build_study_desk),
@@ -889,14 +1195,20 @@ MODELS = [
     ("string_lights", build_string_lights),
     ("cozy_fireplace", build_cozy_fireplace),
     ("candle_trio", build_candle_trio),
+    ("radiator_vintage", build_radiator_vintage),
+    ("radiator_modern", build_radiator_modern),
     ("monstera_plant", build_monstera_plant),
     ("fiddle_tree", build_fiddle_tree),
     ("mini_succulent", build_mini_succulent),
     ("cozy_cat", build_cozy_cat),
     ("cat_tree", build_cat_tree),
+    ("pet_bed", build_pet_bed),
     ("fishbowl", build_fishbowl),
     ("rug_fringed", build_rug_fringed),
     ("rug_round", build_rug_round),
+    ("rug_tiger", build_rug_tiger),
+    ("rug_checker", build_rug_checker),
+    ("rug_cloud", build_rug_cloud),
     ("wall_art_large", build_wall_art_large),
     ("wall_art_small", build_wall_art_small),
     ("arch_mirror", build_arch_mirror),
@@ -907,8 +1219,15 @@ MODELS = [
     ("laptop", build_laptop),
     ("vinyl_player", build_vinyl_player),
     ("smart_tv", build_smart_tv),
+    ("piano_upright", build_piano_upright),
+    ("espresso_machine", build_espresso_machine),
     ("cozy_bed", build_cozy_bed),
+    ("canopy_bed", build_canopy_bed),
+    ("baby_crib", build_baby_crib),
     ("nightstand", build_nightstand),
+    ("clawfoot_tub", build_clawfoot_tub),
+    ("bathroom_vanity", build_bathroom_vanity),
+    ("toilet_cozy", build_toilet_cozy),
     ("kitchen_counter", build_kitchen_counter),
     ("kitchen_sink", build_kitchen_sink),
     ("kitchen_island", build_kitchen_island),

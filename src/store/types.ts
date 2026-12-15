@@ -15,7 +15,8 @@ export type CategoryId =
   | 'openings'
   | 'clutter'
   | 'bedroom'
-  | 'kitchen';
+  | 'kitchen'
+  | 'bathroom';
 
 export interface SurfaceRect {
   y: number;

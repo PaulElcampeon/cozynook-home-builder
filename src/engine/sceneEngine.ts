@@ -59,6 +59,8 @@ interface ManagedObject {
   group: THREE.Group;
   contactShadow?: THREE.Mesh;
   pointLight?: THREE.PointLight;
+  cachedLit?: boolean;
+  cachedLightBase?: number;
   fishPivot?: THREE.Group;
   catBrain?: CatBrain;
   bounceT: number;
@@ -180,7 +182,8 @@ export class SceneEngine {
       preserveDrawingBuffer: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const isMobile = Math.min(w, h) < 700;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
     this.renderer.setSize(w, h);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -222,7 +225,6 @@ export class SceneEngine {
     this.hemiLight = new THREE.HemisphereLight('#FFFDF7', '#D9C2A5', 0.72);
     this.scene.add(this.hemiLight);
 
-    const isMobile = Math.min(w, h) < 700;
     this.sunLight = new THREE.DirectionalLight('#FFF4DF', 1.42);
     this.sunLight.position.set(8.5, 13.0, 9.5);
     this.sunLight.castShadow = true;
@@ -688,10 +690,11 @@ export class SceneEngine {
       }
     }
 
-    // Remove deleted items
+    // Remove deleted items & cleanly dispose cloned GPU materials/geometries
     for (const [uid, managed] of this.objects.entries()) {
       if (!activeIds.has(uid)) {
         this.scene.remove(managed.group);
+        this.disposeManagedObject(managed);
         this.objects.delete(uid);
       }
     }
@@ -896,7 +899,10 @@ export class SceneEngine {
     const moodMult = MOOD_CONFIGS[mood].lampMultiplier * (rain ? 1.24 : 1.0);
 
     if (managed.pointLight && def) {
-      managed.pointLight.intensity = isLit ? (def.lightIntensity || 1.5) * moodMult : 0;
+      const baseI = (def.lightIntensity || 1.5) * moodMult;
+      managed.cachedLit = isLit;
+      managed.cachedLightBase = baseI;
+      managed.pointLight.intensity = isLit ? baseI : 0;
     }
 
     managed.group.traverse((child) => {
@@ -1539,6 +1545,27 @@ export class SceneEngine {
     }
   };
 
+  private onVisibilityChange = (): void => {
+    if (this.disposed) return;
+    if (document.hidden) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    } else if (!this.rafId) {
+      this.clock.getDelta(); // reset dt spike after background pause
+      this.animate();
+    }
+  };
+
+  private disposeManagedObject(managed: ManagedObject): void {
+    managed.group.traverse((ch) => {
+      if (ch instanceof THREE.Mesh) {
+        if (ch === managed.contactShadow) ch.geometry?.dispose();
+        const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+        for (const m of mats) m?.dispose?.();
+      }
+    });
+  }
+
   private bindEvents(): void {
     const dom = this.renderer.domElement;
     dom.addEventListener('pointerdown', this.onPointerDown);
@@ -1549,6 +1576,7 @@ export class SceneEngine {
     dom.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('resize', this.onResize);
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
   }
 
   private animate = (): void => {
@@ -1592,14 +1620,9 @@ export class SceneEngine {
         managed.fishPivot.rotation.y = -t + Math.PI / 2 + Math.sin(elapsed * 8.5) * 0.10;
       }
 
-      // 2. Subtle crackling fireplace / candle flicker
-      if (managed.pointLight && (managed.catalogId === 'cozy_fireplace' || managed.catalogId === 'candle_trio')) {
-        const item = roomStore.findItem(managed.uid);
-        if (item && item.active !== false && def) {
-          const st = roomStore.getState();
-          const baseI = (def.lightIntensity || 1.5) * MOOD_CONFIGS[st.mood].lampMultiplier * (st.rain ? 1.24 : 1.0);
-          managed.pointLight.intensity = baseI * (0.92 + Math.sin(elapsed * 11.5) * 0.06 + Math.sin(elapsed * 19.3) * 0.04);
-        }
+      // 2. Subtle crackling fireplace / candle flicker (uses cached intensity — zero per-frame store lookups!)
+      if (managed.pointLight && managed.cachedLit && managed.cachedLightBase && (managed.catalogId === 'cozy_fireplace' || managed.catalogId === 'candle_trio')) {
+        managed.pointLight.intensity = managed.cachedLightBase * (0.92 + Math.sin(elapsed * 11.5) * 0.06 + Math.sin(elapsed * 19.3) * 0.04);
       }
 
       // 3. Autonomous Living Cozy Cat (walks, jumps onto sofas/beds/tables/cat tree, naps anywhere!)
@@ -1837,9 +1860,9 @@ export class SceneEngine {
       if (!isJumpArcClear(takeoff, pos, upArc, obstacles, new Set([other.uid]))) continue;
 
       const weight =
-        other.catalogId === 'cat_tree'
+        other.catalogId === 'cat_tree' || other.catalogId === 'pet_bed'
           ? 4
-          : ['sofa_cozy', 'sectional_sofa', 'cozy_bed', 'armchair_cozy'].includes(other.catalogId)
+          : ['sofa_cozy', 'sectional_sofa', 'cozy_bed', 'canopy_bed', 'armchair_cozy', 'rocking_chair'].includes(other.catalogId)
           ? 2
           : 1;
       for (let k = 0; k < weight; k++) {
@@ -2179,6 +2202,13 @@ export class SceneEngine {
       triggerInteraction: (uid: string) => this.triggerInteraction(uid),
       toggleCloseUp: () => this.toggleCloseUp(),
       resetCamera: () => this.resetCamera(),
+      getPerfStats: () => ({
+        drawCalls: this.renderer.info.render.calls,
+        triangles: this.renderer.info.render.triangles,
+        geometries: this.renderer.info.memory.geometries,
+        textures: this.renderer.info.memory.textures,
+        dpr: this.renderer.getPixelRatio(),
+      }),
       getCameraInfo: () => ({
         azimuth: this.azimuth,
         elevation: this.elevation,
@@ -2230,6 +2260,10 @@ export class SceneEngine {
     this.unsubStore();
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('resize', this.onResize);
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    for (const managed of this.objects.values()) {
+      this.disposeManagedObject(managed);
+    }
     if (this.builtRoom) this.builtRoom.dispose();
     if (this.builtExterior) this.builtExterior.dispose();
     this.renderer.dispose();
