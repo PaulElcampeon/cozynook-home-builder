@@ -1,5 +1,5 @@
 import React from 'react';
-import { DoorOpen, Heart, Lightbulb, RotateCw, Sparkles, Trash2, X } from 'lucide-react';
+import { Copy, DoorOpen, Heart, Lightbulb, RotateCw, Sparkles, Trash2, X } from 'lucide-react';
 import { CATALOG_MAP } from '../data/catalog';
 import { COLOR_PALETTES } from '../data/surfaces';
 import { PlacedItem } from '../store/types';
@@ -9,6 +9,7 @@ interface Props {
   onChangeColor: (slot: string, hex: string) => void;
   onInteract: () => void;
   onRotate: () => void;
+  onDuplicate: () => void;
   onDelete: () => void;
   onClose: () => void;
 }
@@ -18,6 +19,7 @@ export const ItemInspector: React.FC<Props> = ({
   onChangeColor,
   onInteract,
   onRotate,
+  onDuplicate,
   onDelete,
   onClose,
 }) => {
@@ -105,6 +107,9 @@ export const ItemInspector: React.FC<Props> = ({
         <button type="button" className="btn-pill" style={{ flex: 1 }} onClick={onRotate}>
           <RotateCw size={14} />
           {def.placement === 'wall' || def.placement === 'opening' ? 'Flip Wall' : 'Rotate 90°'}
+        </button>
+        <button type="button" className="btn-icon" onClick={onDuplicate} title="Duplicate item">
+          <Copy size={15} />
         </button>
         <button type="button" className="btn-icon danger" onClick={onDelete} title="Remove item">
           <Trash2 size={15} />

@@ -86,7 +86,12 @@ export const App: React.FC = () => {
     const engine = new SceneEngine(host, {
       onSelect: (uid) => {
         setSelectedUid(uid);
-        if (uid) setInspectorOpen(true);
+        if (uid) {
+          // On desktop, show side inspector immediately; on mobile portrait, show the compact floating bar first!
+          setInspectorOpen(window.innerWidth >= 720);
+        } else {
+          setInspectorOpen(false);
+        }
       },
       onStatusHint: (msg) => showToast(msg),
       onSelectionAnchor: (pos) => setSelectionAnchor(pos),
@@ -376,8 +381,8 @@ export const App: React.FC = () => {
             />
           )}
 
-          {/* Floating quick-action pill hovering cleanly right above the selected item */}
-          {selectedItem && selectionAnchor && !roomDrawerOpen && (
+          {/* Floating quick-action pill hovering cleanly right above the selected item (hidden when mobile bottom sheet is open!) */}
+          {selectedItem && selectionAnchor && !roomDrawerOpen && (!inspectorOpen || window.innerWidth >= 720) && (
             <FloatingItemBar
               item={selectedItem}
               anchor={selectionAnchor}
@@ -398,6 +403,7 @@ export const App: React.FC = () => {
               }}
               onInteract={() => engineRef.current?.triggerInteraction(selectedItem.uid)}
               onRotate={() => engineRef.current?.rotateSelected()}
+              onDuplicate={() => engineRef.current?.duplicateSelected()}
               onDelete={() => engineRef.current?.deleteSelected()}
               onClose={() => setInspectorOpen(false)}
             />

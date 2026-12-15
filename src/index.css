@@ -1292,6 +1292,12 @@ button:disabled {
     right: 6px;
   }
 
+  .top-bar {
+    left: 6px;
+    right: 6px;
+    gap: 4px;
+  }
+
   .top-group {
     padding: 3px;
     gap: 2px;
@@ -1299,25 +1305,31 @@ button:disabled {
   }
 
   .logo-btn {
-    padding: 5px 7px;
+    padding: 4px 6px;
     font-size: 13px;
   }
 
   .btn-icon {
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
     border-radius: 9px;
   }
 
   .btn-pill {
-    min-height: 30px;
-    padding: 4px 8px;
+    min-height: 28px;
+    padding: 4px 7px;
     font-size: 11.5px;
+    gap: 4px;
   }
 
   .mood-btn {
-    padding: 5px 6px;
+    padding: 4px 5px;
     font-size: 11.5px;
+  }
+
+  .mood-divider {
+    height: 14px;
+    margin: 0 1px;
   }
 
   .catalog-wrap {
@@ -1345,17 +1357,9 @@ button:disabled {
     font-size: 10px;
   }
 
+  /* Hide redundant 2x2 action pad on mobile — FloatingItemBar & bottom Inspector handle actions cleanly! */
   .action-pad {
-    grid-template-columns: repeat(2, 38px);
-    grid-template-rows: repeat(2, 38px);
-    gap: 5px;
-    padding-left: 7px;
-  }
-
-  .action-pad-btn {
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
+    display: none;
   }
 
   .drawer-panel,
@@ -1366,6 +1370,7 @@ button:disabled {
     bottom: max(10px, env(safe-area-inset-bottom));
     width: auto;
     max-height: 50dvh;
+    z-index: 30;
   }
 
   .controls-tip-pill {
@@ -1378,13 +1383,35 @@ button:disabled {
     text-align: center;
   }
 
+  /* Thumb-friendly mobile bottom sheet for Item Color Inspector (leaves 3D room 100% unobstructed!) */
   .inspector-card {
     left: 10px;
     right: 10px;
-    top: max(58px, calc(env(safe-area-inset-top) + 52px));
+    top: auto;
+    bottom: max(10px, env(safe-area-inset-bottom));
     width: auto;
-    max-height: 34dvh;
-    padding: 11px 12px;
+    max-height: 44dvh;
+    padding: 12px 14px;
+    gap: 9px;
+    z-index: 30;
+  }
+
+  .inspector-card .swatch-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 3px;
+    scrollbar-width: none;
+  }
+
+  .inspector-card .swatch-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .inspector-card .swatch-dot,
+  .inspector-card .rgb-picker-dot {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
   }
 
   .toast-hint {
@@ -1414,6 +1441,31 @@ button:disabled {
 
   .buyer-goal-list {
     max-height: 112px;
+  }
+}
+
+@media (max-width: 390px) {
+  .top-bar {
+    gap: 3px;
+  }
+
+  .top-group {
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .top-bar .btn-icon {
+    width: 26px;
+    height: 26px;
+  }
+
+  .top-bar .mood-btn {
+    padding: 4px 4px;
+  }
+
+  .top-bar .btn-pill {
+    padding: 4px 6px;
+    font-size: 11px;
   }
 }
 
