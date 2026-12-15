@@ -1,6 +1,7 @@
 node_modules/
 dist/
 qa-shots/
+qa-screenshots/
 .DS_Store
 *.blend1
 .wrangler/

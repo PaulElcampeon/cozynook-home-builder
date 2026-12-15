@@ -290,6 +290,9 @@
     <nav id="nav">
       <a href="#overview" class="active">Overview &amp; Story</a>
       <a href="#architecture">Architecture &amp; Stack</a>
+      <a href="#storage">Data Storage &amp; Sync</a>
+      <a href="#infra">Cloudflare, Hosting &amp; CI/CD</a>
+      <a href="#tools">Reusable Tools &amp; QA</a>
       <a href="#catalog">75-Item Free Catalog</a>
       <a href="#pets">Living Pets &amp; Cat AI</a>
       <a href="#buyers">Worlds &amp; Controls</a>
@@ -333,11 +336,11 @@
       <div class="grid-2">
         <div class="card">
           <h4>🎨 Pure Design Mode (Free Sandbox)</h4>
-          <p>Start from 5 live-preview starter rooms (<em>Cozy Living Room</em>, <em>Dream Bedroom</em>, <em>Kitchen Diner</em>, <em>Cozy Home Office</em>, or <em>Blank Canvas</em>). Resize rooms live (4–10m), paint walls/floors/trim with curated swatches or custom RGB pickers, resize rugs (50%–200%), and furnish freely.</p>
+          <p>Start from 6 live-preview starter rooms (<em>Cozy Living Room</em>, <em>Dream Bedroom</em>, <em>Kitchen Diner</em>, <em>Cozy Home Office</em>, <em>Skyline Penthouse</em>, or <em>Blank Canvas</em>). Resize rooms live (4–10m), paint walls/floors/trim with curated swatches or custom RGB pickers, resize rugs (50%–200%), and furnish freely.</p>
         </div>
         <div class="card">
-          <h4>🌍 5 Living Outside Worlds &amp; 3 Cozy Music Tracks</h4>
-          <p>Place your home in a <strong>Garden</strong>, <strong>Forest</strong>, <strong>Busy Street</strong> (with cruising cars), <strong>Snowy Peaks</strong> (with falling snow), or <strong>Skyscraper Penthouse</strong> (with illuminated skyline &amp; drifting clouds) — paired with 3 selectable synthesized music tracks.</p>
+          <h4>🌍 5 Grounded Horizon Worlds &amp; 3 Cozy Music Tracks</h4>
+          <p>Place your home in an expansive <strong>Garden Meadow</strong>, <strong>Enchanted Forest</strong>, <strong>Busy Street Block</strong> (6 cruising cars), <strong>Snowy Alpine Valley</strong> (10 mountain peaks &amp; 150 snowflakes), or <strong>Manhattan Skyscraper Penthouse</strong> (sun-deck loungers &amp; street grid with taxis far below) — all under full painted sky/cloud/starry-night backdrops with 3 selectable Web Audio music tracks.</p>
         </div>
       </div>
     </section>
@@ -353,13 +356,76 @@
           <tr><td><code>assets-src/generate_assets.py</code></td><td>Headless Blender 5.3.1 procedural pipeline exporting 70 lightweight Y-up GLBs + 75 transparent Cycles CPU isometric PNG thumbnails.</td></tr>
           <tr><td><code>src/engine/sceneEngine.ts</code></td><td>Three.js orthographic camera, desktop + multi-touch pointer controller, per-item soft contact shadows, surface stacking, semantic material recoloring, rug scaling, Day/Golden/Night + Cozy Rain lighting, fireplace/candle flicker, placement bounce &amp; dust puffs, interactive Goldfish feeding, Cozy Cat AI, animated exterior cars/clouds/snow, and <code>window.__COZYNOOK__</code> QA hooks.</td></tr>
           <tr><td><code>src/engine/roomBuilder.ts</code></td><td>Cutaway 2-wall isometric room with raised floor platform, floor-wall &amp; inner-corner Ambient Occlusion, studio plinth shadow, baseboards, procedural floor/wall textures, and real 3D rectangular cutouts for 5 windows &amp; doors (scrolling cloud skies, twinkling night stars, golden sunbeam dust motes, animated raindrop glass, clickable blinds &amp; swinging doors).</td></tr>
-          <tr><td><code>src/engine/exteriorBuilder.ts</code></td><td>Procedural 5-world exterior builder (dynamically scales to any room size): <strong>Garden</strong> (meadow, pond, bench, mailbox, grove, butterflies), <strong>Forest</strong> (mossy floor, tall pines/oaks, boulders, fallen log, toadstools), <strong>Busy Street</strong> (sidewalk, two-lane road, zebra crosswalk, streetlamps, city buildings &amp; 3 animated cars), <strong>Snowy Peaks</strong> (alpine mountains, snow-frosted pines, frozen pond, snowman &amp; 90 falling snowflakes), and <strong>Penthouse</strong> (rooftop terrace, glass railings, skyline skyscrapers &amp; drifting 3D clouds).</td></tr>
+          <tr><td><code>src/engine/exteriorBuilder.ts</code></td><td>Procedural 5-world exterior builder (scales dynamically with room dimensions): <strong>Garden</strong> (62m meadow, rolling hills, 16 trees, lotus pond, fence, bench, mailbox), <strong>Forest</strong> (24 pines/oaks, curving stream, logs, toadstools), <strong>Busy Street</strong> (city grid, sidewalk plaza, boulevards, crosswalks, 8 buildings &amp; 6 cruising cars), <strong>Snowy Peaks</strong> (alpine valley, 10 snow-capped peaks, 16 frosted pines, frozen pond, snowman &amp; 150 snowflakes), and <strong>Penthouse</strong> (descending 14m glass tower, sun-deck balcony with 2 loungers, 25 Art-Deco/modern skyscrapers grounded on a Manhattan street grid with 4 cruising yellow taxis).</td></tr>
           <tr><td><code>src/engine/catPathfinder.ts</code></td><td>2D A* obstacle grid (0.24m cells), rotated-OBB furniture collision avoidance, string-pulling path smoothing, 13-point perimeter takeoff/landing selector, and <code>isJumpArcClear()</code> validation.</td></tr>
           <tr><td><code>src/engine/gizmoManager.ts</code></td><td>Mint-green selection box, floating curved 3D rotate crown, soft teal hover outline, and glowing mint tabletop snap highlight plane.</td></tr>
-          <tr><td><code>src/engine/textures.ts</code></td><td>Procedural 512×512 canvas PBR textures for 7 floors (with custom RGB tinting) and 5 wall patterns + studio backdrop grid.</td></tr>
-          <tr><td><code>src/store/roomStore.ts</code></td><td>Event-sourced <code>RoomOp</code> command store (including <code>SCALE_ITEM</code> and <code>SET_SETTING</code>) powering Undo/Redo, autosave, multi-slot <code>localStorage</code> saves, <code>#room=</code> base64 share links, and future WebSocket co-op sync.</td></tr>
+          <tr><td><code>src/engine/textures.ts</code></td><td>Procedural 512×512 canvas PBR textures for 7 floors (with custom RGB tinting), 5 wall patterns, radial contact shadows, edge AO, and 1024×1024 full-viewport painted sky gradients (<code>getSkyBackgroundTexture</code>) with clouds, sun/moon halo &amp; 150 night stars.</td></tr>
+          <tr><td><code>src/store/roomStore.ts</code></td><td>Event-sourced <code>RoomOp</code> command store powering 60-step Undo/Redo, automatic <code>localStorage</code> persistence, multi-slot saves, <code>#room=</code> base64 share links, and future WebSocket co-op sync.</td></tr>
           <tr><td><code>src/audio/cozyAudio.ts</code></td><td>Zero-dependency Web Audio synthesizer (wood pops, chimes, switches, shutter clicks, synthesized cat meow &amp; purr, fish bubbles, cozy filtered rain patter + window glass drips, and 3 selectable background music tracks: <em>Lo-Fi Study</em>, <em>Gentle Piano</em>, <em>Music Box</em>).</td></tr>
-          <tr><td><code>src/ui/*.tsx</code></td><td>Responsive HUD: <code>WelcomeOverlay</code>, <code>TopBar</code> (with Music &amp; Rain controls), <code>CatalogTray</code>, <code>RoomDrawer</code> (with Outside Setting selector), <code>ItemInspector</code> (with Rug Size slider), <code>FloatingItemBar</code>, <code>AboutModal</code>, <code>SaveShareModal</code>, <code>PhotoModeOverlay</code>.</td></tr>
+          <tr><td><code>src/ui/*.tsx</code></td><td>Responsive HUD: <code>WelcomeOverlay</code> (with autosave Continue card), <code>TopBar</code> (with Music &amp; Rain controls), <code>CatalogTray</code>, <code>RoomDrawer</code> (with Outside Setting selector), <code>ItemInspector</code> (with Rug Size slider), <code>FloatingItemBar</code>, <code>AboutModal</code>, <code>SaveShareModal</code>, <code>PhotoModeOverlay</code>.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="storage" data-searchable>
+      <h2>Data Persistence, Storage &amp; Share Links</h2>
+      <p>CozyNook is <strong>100% client-side and privacy-first</strong> — no backend database, no login walls, no tracking cookies, and no personal data sent to servers. Every room state lives locally in the browser or inside shareable URLs.</p>
+      <table>
+        <thead>
+          <tr><th>Storage Mechanism</th><th>Key / Format</th><th>What It Stores &amp; Behavior</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Live Autosave</strong> (<code>localStorage</code>)</td><td><code>cozynook_autosave_v1</code></td><td>Full serialized <code>RoomState</code> JSON (dimensions, surfaces, lighting mood, rain, outside setting, and all placed items/colors/scales). Updated automatically on every <code>roomStore.dispatch()</code>. On page refresh, CozyNook restores this room and preselects the <code>💾 Continue</code> card on the Welcome screen.</td></tr>
+          <tr><td><strong>Named Save Slots</strong> (<code>localStorage</code>)</td><td><code>cozynook_saved_slots_v1</code></td><td>Array of user-named <code>SavedRoomSlot</code> records (<code>id</code>, <code>name</code>, <code>updatedAt</code>, <code>state</code>) managed inside <code>SaveShareModal</code> so players can keep multiple houses and switch anytime.</td></tr>
+          <tr><td><strong>Controls Tip Flag</strong> (<code>localStorage</code>)</td><td><code>cozynook_controls_hint_seen_v1</code></td><td>Simple <code>"1"</code> flag so the one-time bottom controls hint pill stays dismissed after the player's first interaction.</td></tr>
+          <tr><td><strong>Shareable Room URL</strong> (URL Hash)</td><td><code>#room=&lt;base64-utf8-json&gt;</code></td><td>Zero-server room sharing: encodes the entire <code>RoomState</code> into the URL fragment via <code>encodeRoomToHash()</code>. Opening a shared link takes priority over autosave and loads directly into Play Mode.</td></tr>
+          <tr><td><strong>In-Memory Undo/Redo</strong></td><td><code>past[]</code> / <code>future[]</code> (max 60)</td><td>Event-sourced <code>RoomOp</code> command stack in <code>roomStore.ts</code> covering 14 ops (<code>LOAD_STATE</code>, <code>SET_NAME</code>, <code>SET_DIMENSIONS</code>, <code>SET_SURFACES</code>, <code>SET_MOOD</code>, <code>SET_RAIN</code>, <code>SET_SETTING</code>, <code>PLACE_ITEM</code>, <code>MOVE_ITEM</code>, <code>ROTATE_ITEM</code>, <code>SCALE_ITEM</code>, <code>UPDATE_ITEM_COLOR</code>, <code>TOGGLE_ITEM_ACTIVE</code>, <code>DELETE_ITEM</code>).</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="infra" data-searchable>
+      <h2>Cloudflare Hosting, Build Optimization &amp; CI/CD</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h4>☁️ Cloudflare Workers Static Assets</h4>
+          <ul>
+            <li><strong>Provider &amp; Config:</strong> Deployed via <code>wrangler.jsonc</code> as Worker <code>cozynook</code> at <code>https://cozynook.paulthedev007.workers.dev</code>.</li>
+            <li><strong>Static Asset Edge Serving:</strong> Serves <code>./dist</code> directly from Cloudflare's global edge CDN with <code>not_found_handling: "single-page-application"</code> — zero cold starts, instant GLB &amp; PNG caching, and free-tier friendly.</li>
+            <li><strong>Future Backend Ready:</strong> Using Workers (instead of legacy Pages) means v2 <strong>2-Player Live Co-op</strong> (Cloudflare Durable Objects + WebSockets) and <strong>Community Gallery</strong> (R2 + D1) can be added directly to the same Worker without migrating hosts.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h4>⚡ Vite Build &amp; Performance Budget</h4>
+          <ul>
+            <li><strong>Code Splitting (<code>vite.config.ts</code>):</strong> Manual Rollup chunks isolate <code>three</code> (~135 KB gzip), <code>index</code> (~137 KB gzip), <code>icons</code> (~6.7 KB gzip), and <code>react</code> (~1.6 KB gzip) for long-term browser caching.</li>
+            <li><strong>Mobile GPU Protection:</strong> DPR capped at <code>1.5×</code> on mobile/touch devices, <code>requestAnimationFrame</code> pauses automatically when tab is hidden (<code>visibilitychange</code>), deleted 3D items dispose GPU geometries/materials, and exterior lanterns use baked glow pools instead of extra dynamic <code>PointLight</code>s.</li>
+            <li><strong>Camera Framing:</strong> Max zoom-out is clamped to <code>getDefaultZoom()</code> so the room and surrounding world always fill the screen cleanly.</li>
+          </ul>
+        </div>
+      </div>
+      <h3>Version Control, Release Flow &amp; Docs Sync</h3>
+      <ul>
+        <li><strong>Source of Truth (GitHub):</strong> <code>https://github.com/PaulElcampeon/cozynook-home-builder</code> (branch <code>main</code>). Generated artifacts (<code>dist/</code>, <code>qa-screenshots/</code>, <code>.wrangler/</code>) are gitignored; compiled <code>public/models/*.glb</code> and <code>public/thumbs/*.png</code> are committed so builds need zero Blender runtime in CI.</li>
+        <li><strong>Release Pipeline:</strong> Local one-command release via <code>npm run release -- "commit message"</code> runs <code>npm run build</code> (TypeScript strict check + Vite bundle) → <code>npm run qa</code> (21-point Desktop &amp; Mobile Metal WebGL QA) → <code>git commit &amp; push</code> → <code>wrangler deploy</code> (with automatic retry backoff on transient Cloudflare API <code>10013</code> errors).</li>
+        <li><strong>Documentation Sync:</strong> Local engineering handbook (<code>docs/handbook.html</code>), repository <code>README.md</code> / <code>ROADMAP.md</code>, and the live <strong>Notion Project Hub</strong> (<code>notion-cli</code> alias <code>cozynook</code>).</li>
+      </ul>
+    </section>
+
+    <section id="tools" data-searchable>
+      <h2>Reusable Project Tools &amp; Automation</h2>
+      <p>Repeated workflows are packaged into first-class scripts in <code>scripts/</code> and wired into <code>package.json</code>:</p>
+      <table>
+        <thead>
+          <tr><th>Command</th><th>Script</th><th>Purpose</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>npm run qa</code></td><td><code>scripts/qa-check.mjs</code></td><td>Spins up a local static server for <code>dist/</code>, launches headless Chromium with Metal WebGL, and runs 21 automated assertions across Desktop (<code>1280×800</code>) and Mobile Portrait (<code>360×740</code>): welcome/autosave sync, all 5 worlds, 3 music tracks, Cozy Rain, max zoom-out clamp, goldfish bowl, rug resize + Undo, mobile FloatingItemBar, and 0 console/WebGL/network errors.</td></tr>
+          <tr><td><code>npm run qa:shots</code></td><td><code>scripts/qa-check.mjs --shots</code></td><td>Same full QA suite, plus saves verification PNGs into <code>qa-screenshots/</code> (gitignored) for visual inspection.</td></tr>
+          <tr><td><code>npm run deploy</code></td><td><code>scripts/deploy.sh</code></td><td>Builds <code>dist/</code> and deploys to Cloudflare Workers Static Assets with automatic retry backoff (3 attempts) on transient API errors.</td></tr>
+          <tr><td><code>npm run release -- "msg"</code></td><td><code>scripts/deploy.sh --release</code></td><td>Full end-to-end release pipeline: Build → Metal WebGL QA → Git commit &amp; push → Cloudflare deploy.</td></tr>
+          <tr><td><code>npm run assets:build</code></td><td><code>assets-src/generate_assets.py</code></td><td>Headless Blender 5.3.1 procedural 3D model + transparent Cycles isometric thumbnail generator (all 70 GLBs + 75 PNGs).</td></tr>
+          <tr><td><code>npm run docs</code></td><td><code>open docs/handbook.html</code></td><td>Opens this searchable local engineering handbook in your default browser.</td></tr>
         </tbody>
       </table>
     </section>
@@ -434,7 +500,8 @@
         <li><span class="badge b-done">Done</span> <strong>Phase 2:</strong> Flip &amp; Sell Mode (5 buyers + live wishlist + Sale Offer modal), About Us creator story, full SEO/OG/JSON-LD/sitemap/PWA manifest.</li>
         <li><span class="badge b-done">Done</span> <strong>Phase 3:</strong> Expanded to 50 free items, custom RGB pickers everywhere, tappable buyer wishes, side-by-side Room &amp; Paint, hover wireframes + mint snap highlight, floating quick-action bar, mobile portrait polish, swimming goldfish, and dual-pose 2D A* Cozy Cat.</li>
         <li><span class="badge b-done">Done</span> <strong>Phase 4 (Diorama Visuals, Weather, Mobile UX &amp; Exterior Garden):</strong> Added warm radial contact shadows under furniture, architectural floor-wall &amp; inner-corner Ambient Occlusion, scrolling cloud/sunset/starry-night window skies, floating golden sunbeam dust motes, TopBar <strong>Cozy Rain</strong> toggle (raindrop glass + moody lighting + Web Audio rain), springy placement bounce + dust puffs, thumb-friendly mobile bottom-sheet color inspector, and a full living <strong>Floating Garden Environment</strong> outside the room (swaying oak/pine/blossom trees, fence, flower bushes, stepping stones, glowing garden lanterns, butterflies, fireflies &amp; 3D outdoor rain).</li>
-        <li><span class="badge b-done">Done</span> <strong>Phase 5 (75 Items, Interactive Goldfish, Resizable Rugs, 3 Music Tracks &amp; 5 Outside Worlds):</strong> Expanded catalog to 75 free items (Home Office PCs/desks, Kitchen Diner, Bathroom &amp; Spa, Radiators, Tiger/Checker/Cloud Rugs), added interactive Goldfish feeding with bubbles &amp; flakes, added Undo-aware rug resizing (<code>50%–200%</code>), streamlined the game into pure Design Mode, composed 3 selectable Web Audio background music tracks (<em>Lo-Fi Study</em>, <em>Gentle Piano</em>, <em>Music Box</em>), and built 5 selectable 3D exterior worlds (<strong>Garden</strong>, <strong>Forest</strong>, <strong>Busy Street</strong>, <strong>Snowy Peaks</strong>, <strong>Penthouse</strong>).</li>
+        <li><span class="badge b-done">Done</span> <strong>Phase 5 (75 Items, Interactive Goldfish, Resizable Rugs, 3 Music Tracks &amp; 5 Outside Worlds):</strong> Expanded catalog to 75 free items (Home Office PCs/desks, Kitchen Diner, Bathroom &amp; Spa, Radiators, Tiger/Checker/Cloud Rugs), added interactive Goldfish feeding with bubbles &amp; flakes, added Undo-aware rug resizing (<code>50%–200%</code>), streamlined the game into pure Design Mode, composed 3 selectable Web Audio background music tracks (<em>Lo-Fi Study</em>, <em>Gentle Piano</em>, <em>Music Box</em>), and built 5 selectable 3D exterior worlds.</li>
+        <li><span class="badge b-done">Done</span> <strong>Phase 6 (Grounded Horizon Worlds, Manhattan Penthouse, Painted Skies &amp; Reusable Tooling):</strong> Redesigned Penthouse atop a descending 14m glass skyscraper tower with sun-deck loungers, 25 Art-Deco/modern skyscrapers, and a ground-level Manhattan street grid with 4 cruising taxis; added <code>🌆 Skyline Penthouse</code> starter room; expanded Garden, Forest, Busy Street &amp; Snowy Peaks into full 62m horizon worlds; replaced flat white backgrounds with painted sky/cloud/starry-night gradients; clamped max zoom-out to default room framing; fixed goldfish forward swim heading (<code>atan2(-vz, vx)</code>); synced Welcome screen with autosave on refresh; and created reusable <code>scripts/qa-check.mjs</code> (<code>npm run qa</code>) and <code>scripts/deploy.sh</code> (<code>npm run deploy</code> / <code>npm run release</code>) tools.</li>
         <li><span class="badge b-done">Fixed</span> <strong>QA Bug Sweep:</strong> Fixed missing favicon 404, active pill hover contrast, window gizmo matrix sync &amp; sunbeam raycast exclusion, tall-furniture drag-start jump, tabletop clutter host priority, mobile portrait TopBar fit, duplicate <code>kitchen_island</code> entry, cat air-jumping, rotated-sofa Y-rotation sign overlap (<code>8a8a918</code>), and orthographic CSS-pixel dust mote sizing.</li>
       </ul>
     </section>
@@ -491,8 +558,15 @@ npm run build
 # Regenerate all 45 Blender GLBs + 50 Cycles PNG thumbnails (Blender 4.x/5.x)
 npm run assets:build
 
-# Deploy to Cloudflare Workers Static Assets
-npx wrangler deploy</code></pre>
+# Run reusable 21-point Desktop &amp; Mobile Metal WebGL QA suite
+npm run qa
+npm run qa:shots
+
+# Deploy to Cloudflare Workers Static Assets (with automatic retry backoff)
+npm run deploy
+
+# Full release pipeline (Build → QA → Git commit/push → Cloudflare deploy)
+npm run release -- "Your commit message"</code></pre>
       <p><strong>Notion CLI Shortcut:</strong> Registered as <code>cozynook</code> (<code>437ef2cd-3a2f-810c-8758-d61d2b7975e0</code>). Use <code>notion-cli read cozynook</code> or <code>notion-cli append cozynook --text "..."</code> to keep Notion in sync.</p>
     </section>
   </main>

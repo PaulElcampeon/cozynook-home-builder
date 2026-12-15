@@ -8,7 +8,12 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
-    "assets:build": "blender --background --python assets-src/generate_assets.py"
+    "assets:build": "blender --background --python assets-src/generate_assets.py",
+    "qa": "node scripts/qa-check.mjs",
+    "qa:shots": "node scripts/qa-check.mjs --shots",
+    "deploy": "bash scripts/deploy.sh",
+    "release": "bash scripts/deploy.sh --release",
+    "docs": "open docs/handbook.html"
   },
   "dependencies": {
     "lucide-react": "^0.469.0",
