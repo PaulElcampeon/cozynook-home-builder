@@ -647,8 +647,8 @@ export class SceneEngine {
       this.builtRoom = buildRoom(state);
       this.scene.add(this.builtRoom.group);
       this.scene.updateMatrixWorld(true);
-      // Adjust shadow camera frustum to include room + exterior garden trees
-      const span = Math.max(state.dimensions.width, state.dimensions.depth) * 1.48;
+      // Adjust shadow camera frustum to include room + expanded exterior garden grove
+      const span = Math.max(state.dimensions.width, state.dimensions.depth) * 1.75;
       this.sunLight.shadow.camera.left = -span;
       this.sunLight.shadow.camera.right = span;
       this.sunLight.shadow.camera.top = span;

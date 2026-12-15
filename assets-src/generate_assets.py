@@ -1172,6 +1172,150 @@ def build_espresso_machine():
     add_cyl("Coffee", 0.028, 0.028, 0.008, (0, -0.06, 0.098), segs=12, mat="coffee_liquid")
 
 
+# ==============================================================================
+# WAVE 3 EXPANSION: COMPUTERS, OFFICE DESK/CHAIR, KITCHEN DINER APPLIANCES
+# ==============================================================================
+
+def build_computer_desk():
+    """Generous modern L-shaped computer desk with oak top, dark steel frame & side shelf."""
+    # Main wide desk surface (along X) + side return wing (forward-right along -Y)
+    add_rounded_box("MainTop", (1.62, 0.72, 0.048), (-0.04, 0.24, 0.745), bevel=0.012, mat="wood_main")
+    add_rounded_box("ReturnTop", (0.64, 0.76, 0.046), (0.45, -0.46, 0.743), bevel=0.012, mat="wood_main")
+    # Cable grommet accent
+    add_cyl("Grommet", 0.036, 0.036, 0.01, (0.0, 0.48, 0.770), segs=14, mat="dark_detail")
+    # Sleek matte dark steel legs & crossbars
+    legs = [(-0.80, 0.54), (-0.80, -0.06), (0.72, 0.54), (0.72, -0.78), (0.18, -0.78)]
+    for i, (lx, ly) in enumerate(legs):
+        add_rounded_box(f"Leg{i}", (0.045, 0.045, 0.72), (lx, ly, 0.36), bevel=0.008, mat="dark_detail")
+    # Modesty / stability bars
+    add_rounded_box("BarBack", (1.52, 0.03, 0.04), (-0.04, 0.54, 0.22), bevel=0.006, mat="dark_detail")
+    add_rounded_box("BarSide", (0.03, 0.60, 0.04), (-0.80, 0.24, 0.14), bevel=0.006, mat="dark_detail")
+    # Under-desk side PC shelf on return wing
+    add_rounded_box("SideShelf", (0.52, 0.56, 0.03), (0.45, -0.46, 0.22), bevel=0.008, mat="wood_dark")
+
+
+def build_desktop_pc():
+    """Desktop PC & Ultrawide Monitor Setup with mini tower, keyboard & mouse on desk mat."""
+    # Soft desk mat
+    add_rounded_box("DeskMat", (0.76, 0.34, 0.006), (-0.08, -0.06, 0.003), bevel=0.002, mat="dark_detail")
+    # Ultrawide monitor stand + bezel + glowing screen
+    add_rounded_box("StandBase", (0.24, 0.16, 0.014), (-0.08, 0.08, 0.007), bevel=0.005, mat="dark_detail")
+    add_rounded_box("StandNeck", (0.045, 0.035, 0.22), (-0.08, 0.12, 0.12), bevel=0.006, mat="dark_detail")
+    add_rounded_box("MonBezel", (0.68, 0.032, 0.34), (-0.08, 0.09, 0.31), bevel=0.008, mat="dark_detail")
+    add_rounded_box("MonScreen", (0.63, 0.010, 0.29), (-0.08, 0.071, 0.31), bevel=0.002, mat="screen_glow")
+    # Sleek mini PC tower on right with subtle accent strip
+    add_rounded_box("Tower", (0.20, 0.38, 0.40), (0.42, 0.04, 0.20), bevel=0.016, mat="dark_detail")
+    add_rounded_box("TowerGlass", (0.012, 0.30, 0.32), (0.318, 0.04, 0.20), bevel=0.004, mat="glass")
+    add_rounded_box("TowerGlow", (0.018, 0.016, 0.30), (0.37, -0.152, 0.20), bevel=0.004, mat="screen_glow")
+    # Mechanical keyboard + mouse
+    add_rounded_box("Keyboard", (0.34, 0.12, 0.018), (-0.12, -0.10, 0.015), rot=(0.06, 0, 0), bevel=0.005, mat="ceramic")
+    add_rounded_box("KeyCaps", (0.31, 0.09, 0.008), (-0.12, -0.10, 0.025), rot=(0.06, 0, 0), bevel=0.002, mat="fabric_main")
+    add_rounded_box("Mouse", (0.06, 0.10, 0.022), (0.14, -0.10, 0.016), bevel=0.010, mat="ceramic")
+
+
+def build_dual_monitor():
+    """Twin angled widescreen monitors on sleek dual arm + keyboard & mouse."""
+    add_rounded_box("DeskMat", (0.86, 0.34, 0.006), (0, -0.08, 0.003), bevel=0.002, mat="dark_detail")
+    add_rounded_box("Base", (0.22, 0.14, 0.015), (0, 0.10, 0.008), bevel=0.005, mat="dark_detail")
+    add_cyl("Pole", 0.020, 0.022, 0.30, (0, 0.12, 0.15), segs=10, mat="dark_detail")
+    # Left & right angled displays
+    for sx, yaw in ((-0.26, 0.16), (0.26, -0.16)):
+        add_rounded_box(f"Bezel{sx}", (0.48, 0.028, 0.30), (sx, 0.08, 0.30), rot=(0, 0, yaw), bevel=0.007, mat="dark_detail")
+        dx = math.sin(yaw) * 0.018
+        dy = -math.cos(yaw) * 0.018
+        add_rounded_box(f"Screen{sx}", (0.44, 0.008, 0.26), (sx + dx, 0.08 + dy, 0.30), rot=(0, 0, yaw), bevel=0.002, mat="screen_glow")
+    # Keyboard & mouse
+    add_rounded_box("Keyboard", (0.36, 0.12, 0.018), (-0.05, -0.11, 0.015), rot=(0.06, 0, 0), bevel=0.005, mat="ceramic")
+    add_rounded_box("Mouse", (0.06, 0.10, 0.022), (0.22, -0.11, 0.016), bevel=0.010, mat="ceramic")
+
+
+def build_gaming_chair():
+    """Pro high-back bolstered computer / gaming chair with lumbar & head cushions."""
+    add_cyl("Stem", 0.034, 0.038, 0.35, (0, 0, 0.24), segs=12, mat="dark_detail")
+    for i in range(5):
+        ang = i * (math.pi * 2 / 5)
+        add_rounded_box(f"Spoke{i}", (0.33, 0.044, 0.032), (math.cos(ang) * 0.16, math.sin(ang) * 0.16, 0.075), rot=(0, 0, ang), bevel=0.01, mat="dark_detail")
+        add_sphere(f"Wheel{i}", 0.036, (1, 1, 1), (math.cos(ang) * 0.30, math.sin(ang) * 0.30, 0.036), mat="dark_detail")
+    # Deep bolstered bucket seat
+    add_rounded_box("Seat", (0.56, 0.54, 0.11), (0, 0, 0.45), bevel=0.038, mat="fabric_main")
+    for sx in (-0.25, 0.25):
+        add_rounded_box(f"SeatWing{sx}", (0.08, 0.48, 0.13), (sx, 0.01, 0.48), bevel=0.025, mat="fabric_accent")
+    # Tall racing backrest + side bolsters + lumbar & neck pillows
+    add_rounded_box("Back", (0.50, 0.10, 0.78), (0, 0.24, 0.86), rot=(-0.10, 0, 0), bevel=0.04, mat="fabric_main")
+    for sx in (-0.23, 0.23):
+        add_rounded_box(f"BackWing{sx}", (0.08, 0.12, 0.68), (sx, 0.20, 0.84), rot=(-0.10, 0, 0), bevel=0.028, mat="fabric_accent")
+    add_rounded_box("Lumbar", (0.34, 0.075, 0.14), (0, 0.18, 0.60), rot=(-0.10, 0, 0), bevel=0.032, mat="dark_detail")
+    add_rounded_box("HeadPillow", (0.28, 0.075, 0.14), (0, 0.22, 1.14), rot=(-0.10, 0, 0), bevel=0.032, mat="dark_detail")
+    # T-armrests
+    for sx in (-0.31, 0.31):
+        add_rounded_box(f"Arm{sx}", (0.07, 0.34, 0.042), (sx, 0.02, 0.65), bevel=0.014, mat="dark_detail")
+        add_rounded_box(f"ArmPost{sx}", (0.042, 0.055, 0.20), (sx, 0.04, 0.55), bevel=0.01, mat="dark_detail")
+
+
+def build_printer_desk():
+    """Compact home office printer with paper tray & printed sheet."""
+    add_rounded_box("Body", (0.44, 0.34, 0.20), (0, 0, 0.10), bevel=0.022, mat="ceramic")
+    add_rounded_box("TopLid", (0.42, 0.30, 0.03), (0, 0.01, 0.21), bevel=0.008, mat="dark_detail")
+    add_rounded_box("PaperIn", (0.24, 0.02, 0.16), (0, 0.14, 0.25), rot=(-0.22, 0, 0), bevel=0.003, mat="fabric_accent")
+    add_rounded_box("PaperOut", (0.24, 0.14, 0.010), (0, -0.18, 0.07), bevel=0.002, mat="fabric_accent")
+    add_rounded_box("Panel", (0.12, 0.02, 0.045), (0.14, -0.172, 0.15), bevel=0.004, mat="screen_glow")
+
+
+def build_desk_lamp():
+    """Articulated architect task lamp with glowing warm bulb."""
+    add_cyl("Base", 0.095, 0.105, 0.026, (0, 0, 0.013), segs=18, mat="metal_accent")
+    add_cyl("ArmLow", 0.012, 0.012, 0.28, (0, 0.04, 0.14), rot=(-0.25, 0, 0), segs=8, mat="metal_accent")
+    add_cyl("ArmHigh", 0.011, 0.011, 0.26, (0, 0.01, 0.35), rot=(0.45, 0, 0), segs=8, mat="metal_accent")
+    add_cyl("Shade", 0.032, 0.082, 0.11, (0, -0.07, 0.40), rot=(0.35, 0, 0), segs=16, mat="fabric_main")
+    add_sphere("Bulb", 0.036, (1, 1, 1), (0, -0.09, 0.365), mat="lamp_bulb")
+
+
+def build_dining_table_round():
+    """Cozy round wooden bistro dining table with splayed mid-century legs."""
+    add_cyl("Top", 0.62, 0.62, 0.055, (0, 0, 0.735), segs=28, mat="wood_main")
+    add_cyl("Apron", 0.44, 0.44, 0.06, (0, 0, 0.69), segs=22, mat="wood_dark")
+    for i in range(4):
+        ang = i * (math.pi / 2) + math.pi / 4
+        lx = math.cos(ang) * 0.36
+        ly = math.sin(ang) * 0.36
+        add_cyl(f"Leg{i}", 0.024, 0.034, 0.72, (lx, ly, 0.36), rot=(-math.sin(ang) * 0.12, math.cos(ang) * 0.12, 0), segs=10, mat="wood_main")
+
+
+def build_bar_stool():
+    """Tall wooden & cushioned kitchen island bar stool with brass footrest ring."""
+    add_cyl("Seat", 0.19, 0.18, 0.075, (0, 0, 0.64), segs=20, mat="fabric_main")
+    add_cyl("SeatRim", 0.185, 0.185, 0.03, (0, 0, 0.60), segs=20, mat="wood_main")
+    for i in range(4):
+        ang = i * (math.pi / 2) + math.pi / 4
+        lx = math.cos(ang) * 0.15
+        ly = math.sin(ang) * 0.15
+        add_cyl(f"Leg{i}", 0.017, 0.022, 0.60, (lx, ly, 0.30), rot=(-math.sin(ang) * 0.10, math.cos(ang) * 0.10, 0), segs=8, mat="wood_main")
+    add_torus("FootRing", 0.155, 0.012, (0, 0, 0.22), major_segs=20, minor_segs=8, mat="metal_accent")
+
+
+def build_microwave_retro():
+    """Cute pastel retro countertop microwave with glass door & chrome handle."""
+    add_rounded_box("Body", (0.48, 0.32, 0.29), (0, 0, 0.155), bevel=0.028, mat="appliance_main")
+    for sx in (-0.18, 0.18):
+        for sy in (-0.11, 0.11):
+            add_cyl(f"Foot_{sx}_{sy}", 0.022, 0.022, 0.02, (sx, sy, 0.01), segs=10, mat="dark_detail")
+    add_rounded_box("DoorFrame", (0.31, 0.018, 0.22), (-0.055, -0.158, 0.155), bevel=0.012, mat="ceramic")
+    add_rounded_box("DoorGlass", (0.25, 0.010, 0.16), (-0.055, -0.166, 0.155), bevel=0.004, mat="dark_detail")
+    add_rounded_box("Handle", (0.022, 0.032, 0.16), (0.085, -0.178, 0.155), bevel=0.008, mat="metal_accent")
+    for sz in (0.19, 0.12):
+        add_cyl(f"Dial{sz}", 0.024, 0.024, 0.022, (0.175, -0.162, sz), (math.pi / 2, 0, 0), segs=12, mat="metal_accent")
+
+
+def build_toaster_retro():
+    """Cute pastel 2-slice retro toaster with golden toast slices peeking out!"""
+    add_rounded_box("Body", (0.26, 0.17, 0.18), (0, 0, 0.095), bevel=0.035, mat="appliance_main")
+    add_rounded_box("Base", (0.27, 0.18, 0.022), (0, 0, 0.011), bevel=0.008, mat="metal_accent")
+    for sy in (-0.035, 0.035):
+        add_rounded_box(f"Slot{sy}", (0.17, 0.026, 0.010), (0, sy, 0.184), bevel=0.002, mat="dark_detail")
+        add_rounded_box(f"Toast{sy}", (0.14, 0.018, 0.075), (0, sy, 0.210), bevel=0.007, mat="wood_main")
+    add_rounded_box("Lever", (0.035, 0.026, 0.018), (0.145, 0, 0.13), bevel=0.006, mat="metal_accent")
+
+
 MODELS = [
     ("sofa_cozy", build_sofa_cozy),
     ("sectional_sofa", build_sectional_sofa),
@@ -1181,10 +1325,14 @@ MODELS = [
     ("beanbag", build_beanbag),
     ("rocking_chair", build_rocking_chair),
     ("desk_chair", build_desk_chair),
+    ("gaming_chair", build_gaming_chair),
+    ("bar_stool", build_bar_stool),
     ("coffee_table", build_coffee_table),
     ("side_table", build_side_table),
     ("study_desk", build_study_desk),
+    ("computer_desk", build_computer_desk),
     ("dining_table", build_dining_table),
+    ("dining_table_round", build_dining_table_round),
     ("tv_console", build_tv_console),
     ("bookcase", build_bookcase),
     ("dresser", build_dresser),
@@ -1192,6 +1340,7 @@ MODELS = [
     ("wall_shelf", build_wall_shelf),
     ("floor_lamp", build_floor_lamp),
     ("table_lamp", build_table_lamp),
+    ("desk_lamp", build_desk_lamp),
     ("string_lights", build_string_lights),
     ("cozy_fireplace", build_cozy_fireplace),
     ("candle_trio", build_candle_trio),
@@ -1217,10 +1366,15 @@ MODELS = [
     ("coffee_mug", build_coffee_mug),
     ("book_stack", build_book_stack),
     ("laptop", build_laptop),
+    ("desktop_pc", build_desktop_pc),
+    ("dual_monitor", build_dual_monitor),
+    ("printer_desk", build_printer_desk),
     ("vinyl_player", build_vinyl_player),
     ("smart_tv", build_smart_tv),
     ("piano_upright", build_piano_upright),
     ("espresso_machine", build_espresso_machine),
+    ("microwave_retro", build_microwave_retro),
+    ("toaster_retro", build_toaster_retro),
     ("cozy_bed", build_cozy_bed),
     ("canopy_bed", build_canopy_bed),
     ("baby_crib", build_baby_crib),

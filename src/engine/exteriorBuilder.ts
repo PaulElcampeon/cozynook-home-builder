@@ -300,9 +300,9 @@ export function buildExterior(state: RoomState): BuiltExterior {
   const trees: AnimatedTree[] = [];
   const butterflies: AnimatedButterfly[] = [];
 
-  // Generous garden apron: deeper behind the two walls (for trees/hedges) and lower/open in front
-  const marginBack = 2.05;
-  const marginFront = 1.48;
+  // Generous countryside garden apron: deeper behind walls (for grove/fence) & open scenic front lawn (pond, bench, path!)
+  const marginBack = 3.15;
+  const marginFront = 2.45;
 
   const minX = -width / 2 - T - marginBack;
   const maxX = width / 2 + marginFront;
@@ -389,12 +389,14 @@ export function buildExterior(state: RoomState): BuiltExterior {
   group.add(islandShadow);
   disposables.push(islandShadowMat);
 
-  // 2. Stylized Trees framing the back-corner & exterior walls (never blocking front view!)
+  // 2. Stylized Trees framing the wider back-corner & outer lawn (never blocking front view!)
   const treeSpecs: Array<{ kind: 'oak' | 'pine' | 'blossom'; x: number; z: number; scale: number; phase: number }> = [
-    { kind: 'oak', x: -width / 2 - T - 1.15, z: -depth / 2 - T - 1.05, scale: 1.08, phase: 0.4 },
-    { kind: 'pine', x: width / 2 - 0.65, z: -depth / 2 - T - 1.18, scale: 1.02, phase: 1.7 },
-    { kind: 'blossom', x: -width / 2 - T - 1.18, z: depth / 2 - 0.72, scale: 0.92, phase: 2.9 },
-    { kind: 'pine', x: -width / 2 - T - 1.28, z: 0.05, scale: 0.80, phase: 4.1 },
+    { kind: 'oak', x: -width / 2 - T - 1.55, z: -depth / 2 - T - 1.45, scale: 1.18, phase: 0.4 },
+    { kind: 'pine', x: width / 2 - 0.55, z: -depth / 2 - T - 1.65, scale: 1.12, phase: 1.7 },
+    { kind: 'oak', x: width / 2 + 1.25, z: -depth / 2 - T - 0.95, scale: 0.92, phase: 2.2 },
+    { kind: 'blossom', x: -width / 2 - T - 1.58, z: depth / 2 - 0.65, scale: 1.02, phase: 2.9 },
+    { kind: 'pine', x: -width / 2 - T - 1.85, z: 0.12, scale: 0.92, phase: 4.1 },
+    { kind: 'blossom', x: 0.15, z: -depth / 2 - T - 1.85, scale: 0.95, phase: 5.0 },
   ];
   for (const ts of treeSpecs) {
     const built = buildStylizedTree(ts.kind, ts.x, lawnY, ts.z, ts.scale, mood, rain, trunkMat, disposables);
@@ -402,39 +404,123 @@ export function buildExterior(state: RoomState): BuiltExterior {
     trees.push({ crown: built.crown, phase: ts.phase, amp: rain ? 0.036 : 0.018 });
   }
 
+  // 2b. Shimmering Miniature Garden Pond with smooth river pebbles & lily pads on the visible right lawn!
+  const pondX = width / 2 + 1.42;
+  const pondZ = -0.75;
+  const waterMat = new THREE.MeshStandardMaterial({
+    color: mood === 'night' ? '#244A64' : mood === 'golden' ? '#6CA6B2' : '#6CC2D4',
+    roughness: 0.15,
+    metalness: 0.12,
+  });
+  const lilyMat = new THREE.MeshStandardMaterial({
+    color: mood === 'night' ? '#2D5E47' : '#5EA45B',
+    roughness: 0.72,
+  });
+  const lotusMat = new THREE.MeshStandardMaterial({ color: '#F5A9BC', roughness: 0.65 });
+  disposables.push(waterMat, lilyMat, lotusMat);
+
+  const pondWater = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.72, 0.035, 22), waterMat);
+  pondWater.scale.set(0.88, 1, 1.28);
+  pondWater.position.set(pondX, lawnY + 0.008, pondZ);
+  pondWater.receiveShadow = true;
+  group.add(pondWater);
+
+  // Smooth river pebbles rimming the pond
+  for (let i = 0; i < 12; i++) {
+    const ang = (i / 12) * Math.PI * 2;
+    const px = pondX + Math.cos(ang) * 0.60;
+    const pz = pondZ + Math.sin(ang) * 0.86;
+    const r = 0.075 + (i % 3) * 0.025;
+    const pebble = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), stoneMat);
+    pebble.scale.set(1.2, 0.55, 1.0);
+    pebble.position.set(px, lawnY + 0.025, pz);
+    pebble.castShadow = true;
+    group.add(pebble);
+  }
+  // Floating lily pads + tiny pink lotus flower
+  for (const [lx, lz, lr] of [[pondX - 0.16, pondZ - 0.18, 0.14], [pondX + 0.14, pondZ + 0.24, 0.12]] as [number, number, number][]) {
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(lr, lr, 0.012, 14), lilyMat);
+    pad.position.set(lx, lawnY + 0.030, lz);
+    group.add(pad);
+  }
+  const lotus = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), lotusMat);
+  lotus.scale.set(1.1, 0.7, 1.1);
+  lotus.position.set(pondX - 0.16, lawnY + 0.052, pondZ - 0.18);
+  group.add(lotus);
+
+  // 2c. Cozy Wooden Garden Bench on the front-left lawn
+  const benchGroup = new THREE.Group();
+  benchGroup.position.set(-width / 2 + 0.75, lawnY, depth / 2 + 1.48);
+  benchGroup.rotation.y = Math.PI;
+  const bSeat = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.06, 0.34), fenceMat);
+  bSeat.position.set(0, 0.30, 0);
+  bSeat.castShadow = true;
+  benchGroup.add(bSeat);
+  const bBack = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.28, 0.05), fenceMat);
+  bBack.position.set(0, 0.50, -0.15);
+  bBack.rotation.x = -0.15;
+  bBack.castShadow = true;
+  benchGroup.add(bBack);
+  for (const sx of [-0.38, 0.38]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.30, 0.30), trunkMat);
+    leg.position.set(sx, 0.15, 0);
+    leg.castShadow = true;
+    benchGroup.add(leg);
+  }
+  group.add(benchGroup);
+
+  // 2d. Cute Garden Mailbox by the front stepping-stone path
+  const mbGroup = new THREE.Group();
+  mbGroup.position.set(width / 2 + 1.18, lawnY, depth / 2 + 1.55);
+  const mbPost = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.68, 8), trunkMat);
+  mbPost.position.y = 0.34;
+  mbPost.castShadow = true;
+  mbGroup.add(mbPost);
+  const mbMat = new THREE.MeshStandardMaterial({ color: '#D6705A', roughness: 0.55 });
+  disposables.push(mbMat);
+  const mbBox = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.16, 0.32), mbMat);
+  mbBox.position.y = 0.72;
+  mbBox.castShadow = true;
+  mbGroup.add(mbBox);
+  group.add(mbGroup);
+
   // 3. Cozy Wooden Garden Fence along back exterior edges
-  const northFenceLen = Math.max(2.0, width - 0.8);
+  const northFenceLen = Math.max(2.6, width + 0.6);
   const northFence = buildFenceSegment(northFenceLen, fenceMat);
-  northFence.position.set(0.15, lawnY, minZ + 0.24);
+  northFence.position.set(0.15, lawnY, minZ + 0.28);
   group.add(northFence);
 
-  const westFenceLen = Math.max(2.0, depth - 0.8);
+  const westFenceLen = Math.max(2.6, depth + 0.6);
   const westFence = buildFenceSegment(westFenceLen, fenceMat);
   westFence.rotation.y = Math.PI / 2;
-  westFence.position.set(minX + 0.24, lawnY, 0.15);
+  westFence.position.set(minX + 0.28, lawnY, 0.15);
   group.add(westFence);
 
-  // 4. Flower-dotted Garden Bushes around the house perimeter
+  // 4. Flower-dotted Garden Bushes around the wider perimeter
   const flowerPalette = mood === 'night' ? ['#E8D6A8', '#D8A2B8', '#A5B8D8'] : ['#FFF4CC', '#F28B82', '#F7B764', '#C9A7EB'];
   const bushSpots: [number, number, number][] = [
-    [width / 2 + 0.62, -depth / 2 + 0.25, 0.95],
-    [width / 2 + 0.72, depth / 2 - 0.65, 0.82],
-    [-width / 2 + 0.35, depth / 2 + 0.68, 0.90],
-    [0.05, -depth / 2 - T - 0.72, 1.05],
-    [-width / 2 - T - 0.72, -depth / 2 + 0.65, 0.95],
+    [width / 2 + 0.75, -depth / 2 + 0.25, 0.98],
+    [width / 2 + 1.65, -depth / 2 + 1.15, 0.85],
+    [width / 2 + 0.88, depth / 2 - 0.55, 0.86],
+    [-width / 2 + 0.25, depth / 2 + 0.78, 0.92],
+    [-width / 2 - 0.85, depth / 2 + 1.45, 0.95],
+    [0.05, -depth / 2 - T - 0.88, 1.08],
+    [-width / 2 - T - 0.85, -depth / 2 + 0.65, 0.98],
   ];
   for (const [bx, bz, bs] of bushSpots) {
     group.add(buildBushWithFlowers(bx, lawnY, bz, bs, bushMat, flowerPalette, disposables));
   }
 
-  // 5. Stepping-Stone Garden Walkway along the front-right & front-left lawn
+  // 5. Stepping-Stone Garden Walkway extending across the wider lawn
   const stones: [number, number, number, number][] = [
-    [0.25, depth / 2 + 0.56, 0.34, 0.22],
-    [0.82, depth / 2 + 0.66, 0.30, 0.20],
-    [1.38, depth / 2 + 0.72, 0.28, 0.22],
-    [width / 2 + 0.58, 0.45, 0.26, 0.32],
-    [width / 2 + 0.66, 1.02, 0.24, 0.28],
-    [width / 2 + 0.62, -0.15, 0.25, 0.28],
+    [0.18, depth / 2 + 0.62, 0.34, 0.22],
+    [0.74, depth / 2 + 0.82, 0.30, 0.22],
+    [1.26, depth / 2 + 1.05, 0.30, 0.22],
+    [1.76, depth / 2 + 1.28, 0.28, 0.22],
+    [width / 2 + 0.58, 0.55, 0.26, 0.32],
+    [width / 2 + 0.66, 1.18, 0.26, 0.30],
+    [width / 2 + 0.78, 1.78, 0.26, 0.28],
+    [width / 2 + 0.58, -0.15, 0.25, 0.28],
   ];
   for (const [sx, sz, rx, rz] of stones) {
     if (sx > maxX - 0.25 || sz > maxZ - 0.25) continue;
