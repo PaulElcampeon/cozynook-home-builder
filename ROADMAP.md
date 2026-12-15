@@ -1,33 +1,59 @@
-# CozyNook Roadmap & Architecture
+# CozyNook — Progress Log, Current Status & Roadmap
 
-## v1 — Free Cozy Isometric Room Builder (Current)
-- **Isometric 3D Diorama Engine (Three.js)**: Orthographic camera with smooth orbit, pan, pinch-zoom, 90° snap buttons, and close-up inspect/photo mode across desktop, tablet, and mobile touch.
-- **Custom Blender Low-Poly GLB Library**: Bespoke beveled low-poly furniture, lighting, plants, windows, doors, rugs, wall art, bedroom & kitchen pieces, and interactive cozy pets — all 100% free and color-customizable by semantic material slot.
-- **Full Architectural Customization**: Adjustable room width, depth, and wall height; real recessed wall cutouts for windows & doors; swappable flooring textures, wall paints/wallpapers, and baseboard trims.
-- **Surface Snapping & Stackable Clutter**: Place mugs, books, lamps, laptops, plants, and cats directly onto coffee tables, desks, nightstands, counters, and shelves.
-- **Playful Living Details**: Day / Golden Hour / Cozy Night moods with real glowing lamps & fairy lights, clickable interactive props (lamp switches, window blinds, purring cozy cat, gently swaying plants), tactile Web Audio SFX + optional cozy ambient music, Photo Mode postcards, local multi-slot saves, and shareable URL room links.
+**Live Deployment:** https://cozynook.paulthedev007.workers.dev  
+**GitHub Repo:** https://github.com/PaulElcampeon/cozynook-home-builder  
+**Last Updated:** 2026-12-15
 
 ---
 
-## v2 — 2-Player Live Co-op Decorating (Planned)
-CozyNook's state store (`src/store/roomStore.ts`) is **event-sourced via typed JSON `RoomOp` operations** from day one so live 2-player (or multi-player) decorating plugs directly into **Cloudflare Durable Objects + WebSockets** without rewriting the 3D engine:
+## Where We Are Now (Completed & Verified Live)
 
-### How Co-op Sync Will Plug In
-1. **Room Session Durable Object (`RoomSessionDO`)**:
-   - Each shared room gets a 6-character invite code (e.g. `NOOK-4821`) mapped to a Cloudflare Durable Object instance.
-   - The DO holds the canonical `RoomState` snapshot in durable storage + broadcasts validated `RoomOp` messages over WebSockets to connected peers.
-2. **Optimistic Local Dispatch + Conflict Resolution**:
-   - When Player A drags a sofa, local state applies `MOVE_ITEM` optimistically at 60fps while broadcasting lightweight `CURSOR_DRAG` ephemeral presence messages (so Player B sees a friendly colored outline + floating cursor avatar moving the sofa in real time!).
-   - On pointer release, the committed `MOVE_ITEM` op (with Lamport/server sequence ID) is broadcast and persisted. Per-item soft locks prevent two players from grabbing the same item simultaneously.
-3. **Co-op Fun Touches**:
-   - Live 3D floating player badges & colored selection rings (Mint Green for Player 1, Coral Peach for Player 2).
-   - Quick emoji reactions (`✨`, `❤️`, `🐱`, `👏`) that float up in 3D space.
-   - Instant link invite: click **Invite Friend** → copy link → both players decorate together on mobile or desktop with zero sign-up required.
+### ✅ Phase 1 — Core Isometric 3D Engine & Blender Asset Library
+- Built headless **Blender 5.x procedural pipeline** (`assets-src/generate_assets.py`) exporting lightweight Y-up GLB models with semantic material slots (`fabric_main`, `wood_main`, `cat_fur`, etc.) + matching transparent Cycles isometric PNG thumbnails.
+- Built **Three.js Orthographic Isometric Engine** (`src/engine/sceneEngine.ts`) with smooth damped orbit/pan/zoom, multi-touch mobile gestures (1-finger drag/orbit, 2-finger pinch-zoom + pan), 90° snap buttons, Close-Up Inspect mode, and Photo Mode PNG postcard capture.
+- Built **Cutaway Room Builder** (`src/engine/roomBuilder.ts`) with customizable Width (`4–10m`), Depth (`4–10m`), Wall Height (`2.6–4.2m`), raised floor platform, baseboards, procedural canvas textures, and **true 3D wall cutouts** for 5 window/door types (with interior sills, sky/sunset/starry-night backdrops, sunlight patches, clickable blinds, and swinging doors).
+- Built **Event-Sourced Room Store** (`src/store/roomStore.ts`) using typed JSON `RoomOp` commands powering Undo/Redo, autosave, multi-slot local saves, `#room=` URL share links, and future real-time multiplayer sync.
+- Built **Web Audio Synthesizer** (`src/audio/cozyAudio.ts`) with tactile wood pops, chimes, switches, shutter clicks, synthesized cat meow/purr, and optional ambient music loop.
+
+### ✅ Phase 2 — Flip & Sell Mode, Creator Story & Full SEO
+- Added **Flip & Sell Mode** (`src/data/buyers.ts`, `BuyerHud.tsx`, `SaleModal.tsx`) alongside **Design Mode** with **5 Prospective Buyer Profiles** (*Maya & Mochi*, *Chef Leo*, *Sam*, *Clara*, *Grandpa Arthur*), messy fixer-upper starter rooms, live wish checklists & star ratings, chime feedback, celebratory Sale Offer modals, and persisted `Sold ⭐` badges.
+- Added **About Us Modal** (`src/ui/AboutModal.tsx`) sharing the heartfelt creator origin story.
+- Shipped full **SEO & Social Sharing package**: Open Graph + Twitter Cards (`1200×630` `public/og-preview.png`), canonical URL, `VideoGame` JSON-LD structured data, `robots.txt`, `sitemap.xml`, `manifest.webmanifest`, and `<noscript>` crawler content.
+
+### ✅ Phase 3 — UX Polish, Expanded 50-Item Catalog, Custom RGB & Living Pets
+- Expanded catalog to **50 100% free items** (added L-Sectional Sofa, Hearth Fireplace with flickering firelight & stackable mantel, Candle Trio, Cat Tree, Fiddle Leaf Tree, Hanging Vine, Cozy TV, Nightstand, Wardrobe, and Kitchen Island).
+- Added **Custom RGB Color Pickers** everywhere: every customizable furniture material slot, Flooring (tints any floor texture with 1-tap Reset), Walls (left/right/both), and Baseboard & Trim.
+- Added major intuitiveness upgrades:
+  - **Tappable Buyer Wishes** that jump straight to Room & Paint, the exact catalog tab, mood, or stray clutter.
+  - **Side-by-Side Room & Paint** in Flip & Sell Mode (docks right so Buyer Tasks stay visible on the left).
+  - **Hover Wireframes & Cursor Feedback** + **Glowing Mint Tabletop Snap Highlight** when dragging stackable clutter over tables/desks/sofas.
+  - **Floating Quick-Action Pill** (`FloatingItemBar.tsx`) hovering right above the selected item.
+  - **First-Time Controls Tip** + **Mobile Portrait Reset Camera button** verified cleanly inside `390×844`.
+- Upgraded **Living Pets**:
+  - **Swimming Goldfish** smoothly orbiting inside the glass fishbowl.
+  - **Dual-Pose Articulated Cozy Cat** (`CatSleepModel` curled donut ball with floating **`z`** bubbles + `CatActiveModel` 4-legged articulated rig with diagonal trot, crouch-coil-leap-land, upright swishing tail, ear twitches, and synthesized **meow** when poked).
+  - **2D A\* Obstacle-Grid Pathfinder** (`src/engine/catPathfinder.ts`) with rotated-OBB furniture collision avoidance, string-pulling path smoothing, clear perimeter takeoff/landing selection, and clear-arc jump validation—verified live with **0 furniture collisions across 82 sampled walk/jump frames**.
+
+---
+
+## Next Up — Near-Term Polish (v1.5)
+- **Catalog Search & Quick Filter:** Instant search bar in the catalog tray (`"lamp"`, `"cat"`, `"window"`, `"bed"`) + optional desktop drag-out-of-catalog placement.
+- **More Buyer Stories & Rooms:** Add Bathroom / Nursery / Sunroom items (bathtub, vanity, crib, bookshelf nook, hanging chair) and 3–5 more Flip & Sell buyer challenges.
+- **Custom Domain Setup:** Point a custom domain (e.g., `cozynook.app` / `playcozynook.com`) on Cloudflare and update canonical URL, `sitemap.xml`, and `og:url`.
+- **More Living Pets & Interactive Touches:** Sleeping puppy or chirping budgie cage, clickable record player music toggle, and clickable fireplace embers.
+
+---
+
+## v2 — 2-Player Live Co-op Decorating (Architected & Ready)
+CozyNook's `roomStore.ts` already dispatches every room edit as a clean, serializable `RoomOp`, so **Cloudflare Durable Objects + WebSockets** drops straight in without rewriting the 3D engine:
+1. **`RoomSessionDO` Durable Object:** 6-character invite codes (e.g., `NOOK-4821`) backed by durable state + WebSocket op broadcast.
+2. **Real-Time Presence & Soft Locks:** Live colored selection boxes & floating cursor badges for Player 1 & Player 2 so two people (e.g., partners or friends on phone + laptop) decorate the same room simultaneously without fighting over the same item.
+3. **Co-op Fun Touches:** Floating 3D emoji reactions (`✨`, `❤️`, `🐱`, `👏`) and instant invite links with zero sign-up.
 
 ---
 
 ## v3 — Future Ideas
-- Multi-room floorplans & L-shaped rooms with connecting doorways
-- Exterior balcony / garden terrace & seasonal weather outside windows (raindrops, falling snow, fireflies)
-- Optional AI "Magic Craft" item generator (Meshy / Tripo) for custom player-prompted decor
-- Community gallery of remixable cozy rooms hosted on Cloudflare R2 + D1
+- Multi-room floorplans & L-shaped rooms with connecting interior doors
+- Exterior balcony / garden terrace & live weather outside windows (raindrops, falling snow, fireflies)
+- Optional AI "Magic Craft" custom decor generator (Meshy / Tripo)
+- Community gallery of remixable cozy rooms on Cloudflare R2 + D1
