@@ -43,5 +43,5 @@ for attempt in $(seq 1 $MAX_ATTEMPTS); do
   fi
 done
 
-echo "❌ Cloudflare deploy failed after $MAX_ATTEMPTS attempts. Your git repo and dist/ are ready — retry `npm run deploy` shortly."
+echo "❌ Cloudflare deploy failed after $MAX_ATTEMPTS attempts. Your git repo and dist/ are ready — retry 'npm run deploy' shortly."
 exit 1
