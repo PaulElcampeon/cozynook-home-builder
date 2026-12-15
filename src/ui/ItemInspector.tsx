@@ -1,5 +1,5 @@
 import React from 'react';
-import { Copy, DoorOpen, Fish, Heart, Lightbulb, RotateCw, Sparkles, Trash2, X } from 'lucide-react';
+import { Copy, DoorOpen, Droplets, Fish, Flame, Heart, Lightbulb, Music, Play, RotateCw, Sparkles, Trash2, X } from 'lucide-react';
 import { CATALOG_MAP } from '../data/catalog';
 import { COLOR_PALETTES } from '../data/surfaces';
 import { PlacedItem } from '../store/types';
@@ -32,12 +32,38 @@ export const ItemInspector: React.FC<Props> = ({
     if (def.interactive === 'light') {
       if (def.id === 'cozy_fireplace') return item.active !== false ? 'Extinguish Fire' : 'Light Fireplace 🔥';
       if (def.id === 'smart_tv') return item.active !== false ? 'Turn TV Off' : 'Turn TV On 📺';
+      if (def.id === 'laptop' || def.id === 'desktop_pc' || def.id === 'dual_monitor') {
+        return item.active !== false ? 'Sleep Screen' : 'Wake Screen 💻';
+      }
       return item.active !== false ? 'Turn Light Off' : 'Turn Light On';
     }
     if (def.interactive === 'blinds') return item.active ? 'Open Window Blinds' : 'Close Window Blinds';
     if (def.interactive === 'door') return item.active ? 'Close Door' : 'Open Door';
     if (def.interactive === 'pet') return 'Poke Cat (Meow & Hop!) 🐱';
     if (def.interactive === 'fish') return 'Feed Goldfish 🐟';
+    if (def.interactive === 'water') {
+      if (def.id === 'clawfoot_tub') return item.active ? 'Drain Bubble Bath' : 'Run Bubble Bath 🛁';
+      return item.active ? 'Turn Off Faucet' : 'Run Tap Water 🚰';
+    }
+    if (def.interactive === 'cook') {
+      if (def.id === 'kitchen_stove') return item.active ? 'Turn Off Burners' : 'Start Cooking 🍳';
+      if (def.id === 'microwave_retro') return item.active ? 'Stop Microwave (Ding!)' : 'Heat in Microwave 📡';
+      if (def.id === 'espresso_machine') return item.active ? 'Stop Brewing' : 'Brew Espresso ☕';
+      if (def.id === 'coffee_mug') return item.active ? 'Cool Down Coffee' : 'Steaming Hot Coffee ☕';
+      return item.active ? 'Turn Off' : 'Turn On';
+    }
+    if (def.interactive === 'motion') {
+      if (def.id === 'vinyl_player') return item.active ? 'Stop Turntable' : 'Spin Vinyl Record 🎵';
+      if (def.id === 'rocking_chair') return item.active ? 'Stop Rocking' : 'Rock Gently 🪑';
+      return item.active ? 'Stop' : 'Start';
+    }
+    if (def.interactive === 'action') {
+      if (def.id === 'toaster_retro') return 'Pop Golden Toast! 🍞';
+      if (def.id === 'printer_desk') return 'Print a Page! 🖨️';
+      if (def.id === 'piano_upright') return 'Play Piano Melody 🎹';
+      if (def.id === 'wall_clock') return 'Chime Clock 🕰️';
+      return 'Interact ✨';
+    }
     return null;
   };
 
@@ -70,6 +96,10 @@ export const ItemInspector: React.FC<Props> = ({
           {def.interactive === 'fish' && <Fish size={15} />}
           {def.interactive === 'door' && <DoorOpen size={15} />}
           {def.interactive === 'blinds' && <Sparkles size={15} />}
+          {def.interactive === 'water' && <Droplets size={15} />}
+          {def.interactive === 'cook' && <Flame size={15} />}
+          {def.interactive === 'motion' && <Music size={15} />}
+          {def.interactive === 'action' && <Play size={15} />}
           <span>{label}</span>
         </button>
       )}

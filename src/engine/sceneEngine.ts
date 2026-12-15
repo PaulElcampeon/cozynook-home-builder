@@ -57,10 +57,16 @@ interface ManagedObject {
   uid: string;
   catalogId: string;
   group: THREE.Group;
+  modelRoot?: THREE.Object3D;
   contactShadow?: THREE.Mesh;
   pointLight?: THREE.PointLight;
   cachedLit?: boolean;
   cachedLightBase?: number;
+  activeFlag?: boolean;
+  fxGroup?: THREE.Group;
+  fxTimer?: number;
+  actionT?: number;
+  vinylDisc?: THREE.Object3D;
   fishPivot?: THREE.Group;
   fishFeedT?: number;
   fishPhase?: number;
@@ -122,6 +128,7 @@ export class SceneEngine {
   private gizmo = new GizmoManager();
   private particles: FloatingParticle[] = [];
   private zzzTexture: THREE.CanvasTexture | null = null;
+  private noteTexture: THREE.CanvasTexture | null = null;
 
   // Camera spherical orbit state (smooth damped)
   private targetAzimuth = Math.PI / 4; // 45 deg true iso
@@ -621,15 +628,101 @@ export class SceneEngine {
       return;
     }
 
+    if (def.interactive === 'action') {
+      const obj = this.objects.get(uid);
+      const pos = new THREE.Vector3();
+      obj?.group.getWorldPosition(pos);
+
+      if (def.id === 'toaster_retro') {
+        cozyAudio.playToasterPop();
+        if (obj) {
+          obj.actionT = 2.4;
+          obj.bounceT = 0.65;
+          this.spawnSteamPuff(pos.x, pos.y + 0.24, pos.z, 0.9);
+        }
+        this.callbacks.onStatusHint?.('Pop! 🍞 Golden toast is ready!');
+        return;
+      }
+      if (def.id === 'printer_desk') {
+        cozyAudio.playPrinter();
+        if (obj) {
+          obj.actionT = 2.6;
+          obj.bounceT = 0.45;
+        }
+        this.callbacks.onStatusHint?.('Whirr… 🖨️ Printing a fresh page!');
+        return;
+      }
+      if (def.id === 'piano_upright') {
+        cozyAudio.playPianoChord();
+        if (obj) {
+          obj.bounceT = 0.45;
+          for (let i = 0; i < 3; i++) {
+            this.spawnMusicNote(pos.x + (i - 1) * 0.22, pos.y + 1.15 + i * 0.08, pos.z);
+          }
+        }
+        this.callbacks.onStatusHint?.('Playing a cozy piano melody! 🎹');
+        return;
+      }
+      if (def.id === 'wall_clock') {
+        cozyAudio.playChime();
+        if (obj) obj.bounceT = 0.5;
+        this.callbacks.onStatusHint?.('Ding-dong! 🕰️ Cozy clock chime!');
+        return;
+      }
+    }
+
     const nextActive = !item.active;
     roomStore.dispatch({ type: 'TOGGLE_ITEM_ACTIVE', uid, active: nextActive });
+
+    if (def.interactive === 'water') {
+      if (def.id === 'clawfoot_tub') {
+        if (nextActive) cozyAudio.playBubbles();
+        else cozyAudio.playWaterTap(false);
+        this.callbacks.onStatusHint?.(nextActive ? 'Bubble bath running! 🛁🫧' : 'Bath drained');
+      } else {
+        cozyAudio.playWaterTap(nextActive);
+        this.callbacks.onStatusHint?.(nextActive ? 'Tap water running 🚰' : 'Faucet turned off');
+      }
+      return;
+    }
+
+    if (def.interactive === 'cook') {
+      if (def.id === 'microwave_retro') {
+        if (nextActive) cozyAudio.playSwitch(true);
+        else cozyAudio.playMicrowaveDing();
+        this.callbacks.onStatusHint?.(nextActive ? 'Microwave heating… 📡' : 'Ding! 📡 Food is warm!');
+      } else if (def.id === 'kitchen_stove') {
+        if (nextActive) cozyAudio.playSizzle();
+        else cozyAudio.playSwitch(false);
+        this.callbacks.onStatusHint?.(nextActive ? 'Burners glowing & simmering! 🍳' : 'Stove turned off');
+      } else if (def.id === 'espresso_machine') {
+        if (nextActive) cozyAudio.playSizzle();
+        else cozyAudio.playSwitch(false);
+        this.callbacks.onStatusHint?.(nextActive ? 'Brewing fresh espresso! ☕' : 'Espresso maker off');
+      } else {
+        cozyAudio.playSwitch(nextActive);
+        this.callbacks.onStatusHint?.(nextActive ? 'Steaming hot coffee! ☕' : 'Coffee cooled');
+      }
+      return;
+    }
+
+    if (def.interactive === 'motion') {
+      cozyAudio.playSwitch(nextActive);
+      if (def.id === 'vinyl_player') {
+        this.callbacks.onStatusHint?.(nextActive ? 'Spinning cozy vinyl! 🎵' : 'Record paused');
+      } else if (def.id === 'rocking_chair') {
+        this.callbacks.onStatusHint?.(nextActive ? 'Rocking gently… 🪑' : 'Rocking chair still');
+      }
+      return;
+    }
+
     cozyAudio.playSwitch(nextActive);
     if (def.interactive === 'blinds') {
       this.callbacks.onStatusHint?.(nextActive ? 'Blinds lowered 🪟' : 'Blinds opened ☀️');
     } else if (def.interactive === 'door') {
       this.callbacks.onStatusHint?.(nextActive ? 'Door opened 🚪' : 'Door closed 🚪');
     } else if (def.interactive === 'light') {
-      this.callbacks.onStatusHint?.(nextActive ? 'Light turned on 💡' : 'Light turned off');
+      this.callbacks.onStatusHint?.(nextActive ? 'Turned on 💡' : 'Turned off');
     }
   }
 
@@ -836,6 +929,10 @@ export class SceneEngine {
           }
         });
         group.add(clone);
+        managed.modelRoot = clone;
+
+        // Attach lightweight procedural 3D FX for interactive appliances & decor!
+        this.setupItemFX(managed, item.catalogId, clone);
 
         // Set up animated swimming goldfish inside crystal-clear fishbowl!
         if (item.catalogId === 'fishbowl') {
@@ -939,6 +1036,15 @@ export class SceneEngine {
     const isLight = def?.interactive === 'light';
     const isLit = isLight ? item.active !== false : false;
     const moodMult = MOOD_CONFIGS[mood].lampMultiplier * (rain ? 1.24 : 1.0);
+    managed.activeFlag = Boolean(item.active);
+
+    if (managed.fxGroup) {
+      // Toggle-driven FX show while active; one-shot action FX (toaster/printer) are driven by actionT!
+      const isAction = def?.interactive === 'action';
+      if (!isAction) {
+        managed.fxGroup.visible = Boolean(item.active);
+      }
+    }
 
     if (managed.pointLight && def) {
       const baseI = (def.lightIntensity || 1.5) * moodMult;
@@ -1025,6 +1131,256 @@ export class SceneEngine {
     const def = item ? CATALOG_MAP[item.catalogId] : null;
     const showCrown = def ? def.placement !== 'opening' : true;
     this.gizmo.attachTo(obj, showCrown);
+  }
+
+  /** Builds lightweight procedural 3D FX (water streams, burner coils, toast slices, printer paper, spinning vinyl) */
+  private setupItemFX(managed: ManagedObject, catalogId: string, clone: THREE.Object3D): void {
+    const markFX = (obj: THREE.Object3D) => {
+      obj.traverse((ch) => {
+        ch.userData.ignoreBounds = true;
+        ch.userData.ignoreRaycast = true;
+      });
+    };
+
+    if (catalogId === 'kitchen_sink' || catalogId === 'bathroom_vanity') {
+      const fx = new THREE.Group();
+      const streamMat = new THREE.MeshBasicMaterial({ color: '#7AD4F5', transparent: true, opacity: 0.72 });
+      const streamH = catalogId === 'kitchen_sink' ? 0.24 : 0.16;
+      const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.016, streamH, 10), streamMat);
+      if (catalogId === 'kitchen_sink') {
+        stream.position.set(0.14, 0.94, -0.06);
+      } else {
+        stream.position.set(0.0, 0.87, -0.06);
+      }
+      const pool = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.11, 0.01, 14),
+        new THREE.MeshBasicMaterial({ color: '#8DE0FA', transparent: true, opacity: 0.48 })
+      );
+      pool.position.set(stream.position.x, stream.position.y - streamH / 2 + 0.01, stream.position.z);
+      fx.add(stream, pool);
+      fx.visible = false;
+      markFX(fx);
+      managed.group.add(fx);
+      managed.fxGroup = fx;
+      return;
+    }
+
+    if (catalogId === 'clawfoot_tub') {
+      const fx = new THREE.Group();
+      const bathMat = new THREE.MeshStandardMaterial({
+        color: '#7CE0F0',
+        roughness: 0.12,
+        metalness: 0.08,
+        transparent: true,
+        opacity: 0.72,
+      });
+      const water = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.30, 0.04, 20), bathMat);
+      water.scale.set(2.15, 1, 1.02);
+      water.position.set(0, 0.54, 0);
+      fx.add(water);
+      fx.visible = false;
+      markFX(fx);
+      managed.group.add(fx);
+      managed.fxGroup = fx;
+      return;
+    }
+
+    if (catalogId === 'kitchen_stove') {
+      const fx = new THREE.Group();
+      const coilMat = new THREE.MeshBasicMaterial({ color: '#FF5E2B', transparent: true, opacity: 0.9 });
+      for (const [bx, bz] of [[-0.19, -0.13], [0.19, -0.13], [-0.19, 0.12], [0.19, 0.12]] as [number, number][]) {
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.038, 0.078, 16), coilMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(bx, 0.922, bz);
+        fx.add(ring);
+      }
+      fx.visible = false;
+      markFX(fx);
+      managed.group.add(fx);
+      managed.fxGroup = fx;
+      return;
+    }
+
+    if (catalogId === 'microwave_retro') {
+      const fx = new THREE.Group();
+      const glowMat = new THREE.MeshBasicMaterial({ color: '#FFD27A', transparent: true, opacity: 0.58 });
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.16), glowMat);
+      pane.position.set(-0.045, 0.15, 0.178);
+      fx.add(pane);
+      fx.visible = false;
+      markFX(fx);
+      managed.group.add(fx);
+      managed.fxGroup = fx;
+      return;
+    }
+
+    if (catalogId === 'espresso_machine') {
+      const fx = new THREE.Group();
+      const coffeeMat = new THREE.MeshBasicMaterial({ color: '#4A2B18', transparent: true, opacity: 0.88 });
+      const pour = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.007, 0.11, 8), coffeeMat);
+      pour.position.set(0, 0.16, 0.055);
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 8), new THREE.MeshBasicMaterial({ color: '#5FE38E' }));
+      led.position.set(0.075, 0.30, 0.13);
+      fx.add(pour, led);
+      fx.visible = false;
+      markFX(fx);
+      managed.group.add(fx);
+      managed.fxGroup = fx;
+      return;
+    }
+
+    if (catalogId === 'toaster_retro') {
+      const fx = new THREE.Group();
+      const toastMat = new THREE.MeshStandardMaterial({ color: '#C98A42', roughness: 0.85 });
+      for (const sz of [-0.032, 0.032]) {
+        const slice = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.11, 0.018), toastMat);
+        slice.position.set(0, 0.21, sz);
+        fx.add(slice);
+      }
+      fx.visible = false;
+      markFX(fx);
+      managed.group.add(fx);
+      managed.fxGroup = fx;
+      return;
+    }
+
+    if (catalogId === 'printer_desk') {
+      const fx = new THREE.Group();
+      const paperMat = new THREE.MeshStandardMaterial({ color: '#FAF8F4', roughness: 0.7 });
+      const sheet = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.006, 0.24), paperMat);
+      sheet.position.set(0, 0.09, 0.14);
+      fx.add(sheet);
+      fx.visible = false;
+      markFX(fx);
+      managed.group.add(fx);
+      managed.fxGroup = fx;
+      return;
+    }
+
+    if (catalogId === 'vinyl_player') {
+      // Find existing turntable disc or attach a crisp spinning vinyl platter!
+      let disc: THREE.Object3D | undefined;
+      clone.traverse((ch) => {
+        if (/disc|record|vinyl|platter/i.test(ch.name)) disc = ch;
+      });
+      if (!disc) {
+        const platter = new THREE.Group();
+        const vinyl = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.125, 0.125, 0.008, 22),
+          new THREE.MeshStandardMaterial({ color: '#1B1D22', roughness: 0.28, metalness: 0.25 })
+        );
+        const label = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.042, 0.042, 0.010, 16),
+          new THREE.MeshBasicMaterial({ color: '#D96B52' })
+        );
+        const stripe = new THREE.Mesh(
+          new THREE.BoxGeometry(0.09, 0.011, 0.008),
+          new THREE.MeshBasicMaterial({ color: '#383C46' })
+        );
+        stripe.position.x = 0.04;
+        platter.add(vinyl, label, stripe);
+        platter.position.set(-0.02, 0.112, 0);
+        markFX(platter);
+        managed.group.add(platter);
+        disc = platter;
+      }
+      managed.vinylDisc = disc;
+    }
+  }
+
+  /** Spawns soft rising steam wisps (cooker, microwave, espresso, hot coffee, toaster) */
+  private spawnSteamPuff(x: number, y: number, z: number, scale = 1.0): void {
+    const mat = new THREE.SpriteMaterial({
+      map: getSoftDotTexture(),
+      color: '#FFFFFF',
+      transparent: true,
+      opacity: 0.52,
+      depthWrite: false,
+    });
+    const sp = new THREE.Sprite(mat);
+    const sz = 0.14 * scale;
+    sp.scale.set(sz, sz, 1);
+    sp.position.set(x + (Math.random() - 0.5) * 0.08, y, z + (Math.random() - 0.5) * 0.08);
+    sp.userData.ignoreBounds = true;
+    sp.userData.ignoreRaycast = true;
+    this.scene.add(sp);
+    this.particles.push({
+      mesh: sp,
+      mat,
+      age: 0,
+      maxAge: 1.45,
+      vx: (Math.random() - 0.5) * 0.06,
+      vy: 0.24 + Math.random() * 0.08,
+      vz: (Math.random() - 0.5) * 0.06,
+      kind: 'dust',
+      baseScale: sz,
+    });
+  }
+
+  /** Spawns iridescent floating soap bubble (clawfoot tub, sinks) */
+  private spawnSoapBubble(x: number, y: number, z: number): void {
+    const mat = new THREE.MeshBasicMaterial({
+      color: Math.random() > 0.4 ? '#C9F2FF' : '#FFF4FA',
+      transparent: true,
+      opacity: 0.72,
+    });
+    const r = 0.024 + Math.random() * 0.024;
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), mat);
+    mesh.position.set(x + (Math.random() - 0.5) * 0.55, y, z + (Math.random() - 0.5) * 0.28);
+    mesh.userData.ignoreBounds = true;
+    mesh.userData.ignoreRaycast = true;
+    this.scene.add(mesh);
+    this.particles.push({
+      mesh,
+      mat,
+      age: 0,
+      maxAge: 1.65,
+      vx: (Math.random() - 0.5) * 0.08,
+      vy: 0.30 + Math.random() * 0.12,
+      vz: (Math.random() - 0.5) * 0.08,
+      kind: 'zzz',
+      baseScale: 1,
+    });
+  }
+
+  /** Spawns floating golden music note sprite (piano & spinning record player) */
+  private spawnMusicNote(x: number, y: number, z: number): void {
+    if (!this.noteTexture) {
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      const ctx = c.getContext('2d')!;
+      ctx.font = 'bold 46px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#F2B84B';
+      ctx.fillText('♪', 32, 34);
+      this.noteTexture = new THREE.CanvasTexture(c);
+      this.noteTexture.colorSpace = THREE.SRGBColorSpace;
+    }
+    const mat = new THREE.SpriteMaterial({
+      map: this.noteTexture,
+      transparent: true,
+      opacity: 0.95,
+      depthWrite: false,
+    });
+    const sp = new THREE.Sprite(mat);
+    sp.scale.set(0.20, 0.20, 1);
+    sp.position.set(x + (Math.random() - 0.5) * 0.14, y, z + (Math.random() - 0.5) * 0.14);
+    sp.userData.ignoreBounds = true;
+    sp.userData.ignoreRaycast = true;
+    this.scene.add(sp);
+    this.particles.push({
+      mesh: sp,
+      mat,
+      age: 0,
+      maxAge: 1.7,
+      vx: (Math.random() - 0.5) * 0.10,
+      vy: 0.34,
+      vz: (Math.random() - 0.5) * 0.10,
+      kind: 'heart',
+      baseScale: 0.20,
+    });
   }
 
   /** Drops golden fish-food flakes into the water & spawns rising bubbles */
@@ -1707,6 +2063,102 @@ export class SceneEngine {
       // 2. Subtle crackling fireplace / candle flicker (uses cached intensity — zero per-frame store lookups!)
       if (managed.pointLight && managed.cachedLit && managed.cachedLightBase && (managed.catalogId === 'cozy_fireplace' || managed.catalogId === 'candle_trio')) {
         managed.pointLight.intensity = managed.cachedLightBase * (0.92 + Math.sin(elapsed * 11.5) * 0.06 + Math.sin(elapsed * 19.3) * 0.04);
+      }
+
+      // 2B. Living Appliance & Decor Animations (sinks, bubble bath, stove, microwave, espresso, toaster, printer, vinyl, rocking chair!)
+      if (managed.activeFlag) {
+        managed.fxTimer = (managed.fxTimer ?? 0) - dt;
+        const cid = managed.catalogId;
+        if (cid === 'kitchen_sink' || cid === 'bathroom_vanity') {
+          if (managed.fxGroup) {
+            managed.fxGroup.children[0].scale.set(
+              0.88 + Math.sin(elapsed * 22) * 0.14,
+              1,
+              0.88 + Math.cos(elapsed * 24) * 0.14
+            );
+          }
+          if (managed.fxTimer <= 0) {
+            managed.fxTimer = 0.42;
+            const wp = new THREE.Vector3();
+            managed.group.getWorldPosition(wp);
+            this.spawnSoapBubble(wp.x, wp.y + 0.85, wp.z);
+          }
+        } else if (cid === 'clawfoot_tub') {
+          if (managed.fxGroup) {
+            managed.fxGroup.position.y = Math.sin(elapsed * 2.4) * 0.008;
+          }
+          if (managed.fxTimer <= 0) {
+            managed.fxTimer = 0.26;
+            const wp = new THREE.Vector3();
+            managed.group.getWorldPosition(wp);
+            this.spawnSoapBubble(wp.x, wp.y + 0.62, wp.z);
+          }
+        } else if (cid === 'kitchen_stove') {
+          if (managed.fxTimer <= 0) {
+            managed.fxTimer = 0.36;
+            const wp = new THREE.Vector3();
+            managed.group.getWorldPosition(wp);
+            this.spawnSteamPuff(wp.x + (Math.random() - 0.5) * 0.32, wp.y + 0.96, wp.z + (Math.random() - 0.5) * 0.24, 1.15);
+          }
+        } else if (cid === 'microwave_retro') {
+          if (managed.modelRoot) {
+            managed.modelRoot.position.x = Math.sin(elapsed * 55) * 0.0025;
+          }
+          if (managed.fxTimer <= 0) {
+            managed.fxTimer = 0.65;
+            const wp = new THREE.Vector3();
+            managed.group.getWorldPosition(wp);
+            this.spawnSteamPuff(wp.x, wp.y + 0.32, wp.z, 0.72);
+          }
+        } else if (cid === 'espresso_machine') {
+          if (managed.fxTimer <= 0) {
+            managed.fxTimer = 0.32;
+            const wp = new THREE.Vector3();
+            managed.group.getWorldPosition(wp);
+            this.spawnSteamPuff(wp.x, wp.y + 0.28, wp.z, 0.68);
+          }
+        } else if (cid === 'coffee_mug') {
+          if (managed.fxTimer <= 0) {
+            managed.fxTimer = 0.55;
+            const wp = new THREE.Vector3();
+            managed.group.getWorldPosition(wp);
+            this.spawnSteamPuff(wp.x, wp.y + 0.14, wp.z, 0.52);
+          }
+        } else if (cid === 'vinyl_player') {
+          if (managed.vinylDisc) {
+            managed.vinylDisc.rotation.y += dt * 3.4;
+          }
+          if (managed.fxTimer <= 0) {
+            managed.fxTimer = 0.92;
+            const wp = new THREE.Vector3();
+            managed.group.getWorldPosition(wp);
+            this.spawnMusicNote(wp.x, wp.y + 0.22, wp.z);
+          }
+        } else if (cid === 'rocking_chair' && managed.modelRoot) {
+          managed.modelRoot.rotation.x = Math.sin(elapsed * 2.5) * 0.095;
+        }
+      } else {
+        if (managed.catalogId === 'rocking_chair' && managed.modelRoot && Math.abs(managed.modelRoot.rotation.x) > 0.001) {
+          managed.modelRoot.rotation.x = THREE.MathUtils.lerp(managed.modelRoot.rotation.x, 0, Math.min(1, dt * 6));
+        }
+        if (managed.catalogId === 'microwave_retro' && managed.modelRoot && managed.modelRoot.position.x !== 0) {
+          managed.modelRoot.position.x = 0;
+        }
+      }
+
+      // One-shot appliance action animations (toaster pop-up toast & printer sliding page!)
+      if ((managed.actionT ?? 0) > 0 && managed.fxGroup) {
+        managed.actionT = Math.max(0, (managed.actionT ?? 0) - dt);
+        const rem = managed.actionT;
+        if (managed.catalogId === 'toaster_retro') {
+          managed.fxGroup.visible = rem > 0;
+          const popProgress = rem > 2.0 ? (2.4 - rem) / 0.4 : rem < 0.35 ? rem / 0.35 : 1.0;
+          managed.fxGroup.position.y = -0.06 + popProgress * 0.085;
+        } else if (managed.catalogId === 'printer_desk') {
+          managed.fxGroup.visible = rem > 0;
+          const slideProgress = rem > 1.8 ? (2.6 - rem) / 0.8 : rem < 0.35 ? rem / 0.35 : 1.0;
+          managed.fxGroup.position.z = -0.06 + slideProgress * 0.14;
+        }
       }
 
       // 3. Autonomous Living Cozy Cat (walks, jumps onto sofas/beds/tables/cat tree, naps anywhere!)

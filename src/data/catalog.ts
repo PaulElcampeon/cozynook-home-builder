@@ -498,6 +498,7 @@ export const CATALOG: CatalogItem[] = [
     size: [0.38, 0.38, 0.06],
     model: '/models/wall_clock.glb',
     thumb: '/thumbs/wall_clock.png',
+    interactive: 'action',
     customizableSlots: [
       { slot: 'wood_main', label: 'Rim Wood', paletteKey: 'wood' },
       { slot: 'ceramic', label: 'Clock Face', paletteKey: 'ceramic' },
@@ -599,6 +600,7 @@ export const CATALOG: CatalogItem[] = [
     size: [0.14, 0.13, 0.14],
     model: '/models/coffee_mug.glb',
     thumb: '/thumbs/coffee_mug.png',
+    interactive: 'cook',
     customizableSlots: [
       { slot: 'ceramic', label: 'Mug Glaze', paletteKey: 'ceramic' },
     ],
@@ -624,6 +626,7 @@ export const CATALOG: CatalogItem[] = [
     size: [0.36, 0.25, 0.28],
     model: '/models/laptop.glb',
     thumb: '/thumbs/laptop.png',
+    interactive: 'light',
     customizableSlots: [
       { slot: 'ceramic', label: 'Shell Color', paletteKey: 'ceramic' },
     ],
@@ -636,6 +639,7 @@ export const CATALOG: CatalogItem[] = [
     size: [0.42, 0.16, 0.34],
     model: '/models/vinyl_player.glb',
     thumb: '/thumbs/vinyl_player.png',
+    interactive: 'motion',
     customizableSlots: [
       { slot: 'wood_main', label: 'Wood Plinth', paletteKey: 'wood' },
     ],
@@ -727,6 +731,7 @@ export const CATALOG: CatalogItem[] = [
     size: [1.22, 1.16, 0.66],
     model: '/models/kitchen_sink.glb',
     thumb: '/thumbs/kitchen_sink.png',
+    interactive: 'water',
     surfaces: [{ y: 0.88, minX: -0.56, maxX: -0.32, minZ: -0.26, maxZ: 0.26 }],
     customizableSlots: [
       { slot: 'wood_main', label: 'Countertop', paletteKey: 'wood' },
@@ -754,6 +759,7 @@ export const CATALOG: CatalogItem[] = [
     size: [0.82, 0.92, 0.68],
     model: '/models/kitchen_stove.glb',
     thumb: '/thumbs/kitchen_stove.png',
+    interactive: 'cook',
     customizableSlots: [
       { slot: 'ceramic', label: 'Stove Body', paletteKey: 'ceramic' },
     ],
@@ -766,6 +772,7 @@ export const CATALOG: CatalogItem[] = [
     size: [0.30, 0.39, 0.28],
     model: '/models/espresso_machine.glb',
     thumb: '/thumbs/espresso_machine.png',
+    interactive: 'cook',
     customizableSlots: [
       { slot: 'appliance_main', label: 'Machine Color', paletteKey: 'appliance' },
       { slot: 'metal_accent', label: 'Chrome Trim', paletteKey: 'accent' },
@@ -852,6 +859,7 @@ export const CATALOG: CatalogItem[] = [
     size: [0.62, 0.99, 0.88],
     model: '/models/rocking_chair.glb',
     thumb: '/thumbs/rocking_chair.png',
+    interactive: 'motion',
     surfaces: [{ y: 0.52, minX: -0.18, maxX: 0.18, minZ: -0.12, maxZ: 0.14 }],
     customizableSlots: [
       { slot: 'wood_main', label: 'Wood Frame', paletteKey: 'wood' },
@@ -879,6 +887,7 @@ export const CATALOG: CatalogItem[] = [
     size: [1.42, 1.18, 0.98],
     model: '/models/piano_upright.glb',
     thumb: '/thumbs/piano_upright.png',
+    interactive: 'action',
     surfaces: [{ y: 1.175, minX: -0.60, maxX: 0.60, minZ: -0.34, maxZ: 0.05 }],
     customizableSlots: [
       { slot: 'wood_dark', label: 'Piano Cabinet', paletteKey: 'wood' },
@@ -940,6 +949,7 @@ export const CATALOG: CatalogItem[] = [
     size: [1.64, 0.86, 0.83],
     model: '/models/clawfoot_tub.glb',
     thumb: '/thumbs/clawfoot_tub.png',
+    interactive: 'water',
     customizableSlots: [
       { slot: 'ceramic', label: 'Tub Porcelain', paletteKey: 'ceramic' },
       { slot: 'metal_accent', label: 'Brass Feet & Tap', paletteKey: 'accent' },
@@ -953,6 +963,7 @@ export const CATALOG: CatalogItem[] = [
     size: [1.02, 0.99, 0.59],
     model: '/models/bathroom_vanity.glb',
     thumb: '/thumbs/bathroom_vanity.png',
+    interactive: 'water',
     surfaces: [{ y: 0.83, minX: -0.46, maxX: -0.26, minZ: -0.22, maxZ: 0.22 }],
     customizableSlots: [
       { slot: 'wood_main', label: 'Vanity Wood', paletteKey: 'wood' },
@@ -1038,6 +1049,7 @@ export const CATALOG: CatalogItem[] = [
     size: [0.44, 0.33, 0.42],
     model: '/models/printer_desk.glb',
     thumb: '/thumbs/printer_desk.png',
+    interactive: 'action',
     customizableSlots: [
       { slot: 'ceramic', label: 'Printer Body', paletteKey: 'ceramic' },
     ],
@@ -1094,6 +1106,7 @@ export const CATALOG: CatalogItem[] = [
     size: [0.48, 0.30, 0.35],
     model: '/models/microwave_retro.glb',
     thumb: '/thumbs/microwave_retro.png',
+    interactive: 'cook',
     customizableSlots: [
       { slot: 'appliance_main', label: 'Body Color', paletteKey: 'appliance' },
     ],
@@ -1106,6 +1119,7 @@ export const CATALOG: CatalogItem[] = [
     size: [0.30, 0.25, 0.18],
     model: '/models/toaster_retro.glb',
     thumb: '/thumbs/toaster_retro.png',
+    interactive: 'action',
     customizableSlots: [
       { slot: 'appliance_main', label: 'Toaster Color', paletteKey: 'appliance' },
     ],

@@ -51,7 +51,7 @@ export interface CatalogItem {
   /** Material slots the user can customize with swatches */
   customizableSlots?: MaterialSlotDef[];
   /** Interactive behavior when clicked or toggled in inspector */
-  interactive?: 'light' | 'blinds' | 'pet' | 'door' | 'fish';
+  interactive?: 'light' | 'blinds' | 'pet' | 'door' | 'fish' | 'water' | 'cook' | 'action' | 'motion';
   /** Swaying botanical animation */
   sway?: boolean;
   /** Emits real light when turned on */

@@ -1,5 +1,5 @@
 import React from 'react';
-import { DoorOpen, Fish, Heart, Lightbulb, Paintbrush, RotateCw, Sparkles, Trash2 } from 'lucide-react';
+import { DoorOpen, Droplets, Fish, Flame, Heart, Lightbulb, Music, Paintbrush, Play, RotateCw, Sparkles, Trash2 } from 'lucide-react';
 import { CATALOG_MAP } from '../data/catalog';
 import { PlacedItem } from '../store/types';
 
@@ -47,10 +47,18 @@ export const FloatingItemBar: React.FC<Props> = ({
               : def.interactive === 'fish'
               ? 'Feed Goldfish! 🐟'
               : def.interactive === 'light'
-              ? 'Toggle Light'
+              ? 'Toggle Light / Screen'
               : def.interactive === 'blinds'
               ? 'Toggle Window Blinds'
-              : 'Open/Close Door'
+              : def.interactive === 'door'
+              ? 'Open/Close Door'
+              : def.interactive === 'water'
+              ? 'Toggle Water / Bubbles'
+              : def.interactive === 'cook'
+              ? 'Toggle Heat / Brew'
+              : def.interactive === 'motion'
+              ? 'Toggle Animation'
+              : 'Use Item!'
           }
         >
           {def.interactive === 'light' && <Lightbulb size={15} />}
@@ -58,6 +66,10 @@ export const FloatingItemBar: React.FC<Props> = ({
           {def.interactive === 'fish' && <Fish size={15} />}
           {def.interactive === 'blinds' && <Sparkles size={15} />}
           {def.interactive === 'door' && <DoorOpen size={15} />}
+          {def.interactive === 'water' && <Droplets size={15} />}
+          {def.interactive === 'cook' && <Flame size={15} />}
+          {def.interactive === 'motion' && <Music size={15} />}
+          {def.interactive === 'action' && <Play size={15} />}
         </button>
       )}
       <button
