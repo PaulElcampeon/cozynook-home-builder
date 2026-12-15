@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://cozynook.paulthedev007.workers.dev/sitemap.xml

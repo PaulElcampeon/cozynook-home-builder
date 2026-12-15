@@ -335,6 +335,167 @@ button:disabled {
   font-weight: 800;
 }
 
+.about-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fdeee9;
+  color: #a8483c;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.about-link-btn:hover {
+  background: #fbdcd3;
+}
+
+.mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--cream-card);
+  border: 1.5px solid var(--border);
+}
+
+.mode-tab {
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+.mode-tab.active {
+  background: var(--teal);
+  color: #fff;
+  box-shadow: 0 3px 10px rgba(76, 154, 152, 0.28);
+}
+
+.sold-mini-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #fdf2d6;
+  color: #9e6b14;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+/* ================= FLIP & SELL BUYER HUD ================= */
+.buyer-hud {
+  position: absolute;
+  left: max(14px, env(safe-area-inset-left));
+  top: max(68px, calc(env(safe-area-inset-top) + 58px));
+  z-index: 21;
+  width: min(290px, calc(100vw - 28px));
+  border-radius: 20px;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.buyer-hud.collapsed {
+  width: auto;
+  padding: 8px 11px;
+}
+
+.buyer-hud-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.buyer-avatar {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.buyer-name {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.buyer-stars-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 2px;
+}
+
+.buyer-quote {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.38;
+  color: var(--ink-soft);
+  font-style: italic;
+  font-weight: 700;
+}
+
+.buyer-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: #e9dcc9;
+  overflow: hidden;
+}
+
+.buyer-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #4c9a98 0%, #38c775 100%);
+  transition: width 0.3s ease;
+}
+
+.buyer-goal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.buyer-goal-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.28;
+}
+
+.buyer-goal-list li.done {
+  color: #2b7b50;
+  text-decoration: line-through;
+  opacity: 0.82;
+}
+
+.sale-offer-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  border-radius: 16px;
+  background: var(--cream-card);
+  border: 1.5px solid var(--border);
+  text-align: left;
+}
+
 /* ================= TOP HUD BAR ================= */
 .top-bar {
   position: absolute;
@@ -1035,6 +1196,28 @@ button:disabled {
     bottom: 168px;
     font-size: 12px;
     padding: 6px 13px;
+  }
+
+  .buyer-hud {
+    left: 10px;
+    right: 10px;
+    top: max(56px, calc(env(safe-area-inset-top) + 48px));
+    width: auto;
+    padding: 9px 11px;
+    gap: 6px;
+  }
+
+  .buyer-hud.collapsed {
+    right: auto;
+    width: auto;
+  }
+
+  .buyer-quote {
+    display: none;
+  }
+
+  .buyer-goal-list {
+    max-height: 112px;
   }
 }
 

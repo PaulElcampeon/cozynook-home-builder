@@ -2,18 +2,73 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#F5EFE5" />
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%234c9a98'/%3E%3Cpath d='M14 33 L32 18 L50 33 V49 H14 Z' fill='%23fffbf4'/%3E%3Crect x='26' y='35' width='12' height='14' rx='3' fill='%23c78b52'/%3E%3C/svg%3E"
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <title>CozyNook — Free Isometric 3D Home Furnishing Game</title>
+    <meta name="theme-color" content="#F5EFE5" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://cozynook.paulthedev007.workers.dev/" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/icon.svg" />
+
+    <title>CozyNook — Free Isometric 3D Home Design &amp; Furnishing Game</title>
     <meta
       name="description"
-      content="Design and decorate your dream isometric 3D room right in your browser! Every sofa, plant, window, floor, and glowing fairy light is 100% free and customizable on desktop, tablet, and mobile."
+      content="Relax and design your dream isometric 3D room right in your browser. Customize room size, floors, walls, real recessed windows, glowing fairy lights, and cozy furniture—100% free on desktop, tablet, and mobile."
     />
+    <meta
+      name="keywords"
+      content="cozy home design game, isometric 3D room builder, free interior design game, browser room decorator, relaxing cozy game, three.js home builder, house furnishing game"
+    />
+
+    <!-- Open Graph / Facebook / iMessage / Discord -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="CozyNook" />
+    <meta property="og:url" content="https://cozynook.paulthedev007.workers.dev/" />
+    <meta property="og:title" content="CozyNook — Free Isometric 3D Home Design &amp; Furnishing Game" />
+    <meta
+      property="og:description"
+      content="Build &amp; decorate your dream isometric 3D room right in your browser! Swap floors, carve real windows, stack mugs on tables, toggle glowing fairy lights, and pet the cozy cat—100% free."
+    />
+    <meta property="og:image" content="https://cozynook.paulthedev007.workers.dev/og-preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="CozyNook isometric 3D living room with teal sofa, warm oak planks, monstera plant, recessed window, and glowing fairy lights" />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="CozyNook — Free Isometric 3D Home Design &amp; Furnishing Game" />
+    <meta
+      name="twitter:description"
+      content="A relaxing, 100% free isometric 3D room designer &amp; cozy home furnishing game playable on desktop, tablet, and mobile."
+    />
+    <meta name="twitter:image" content="https://cozynook.paulthedev007.workers.dev/og-preview.png" />
+
+    <!-- Structured Data (JSON-LD) for Google Rich Results -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "VideoGame",
+        "name": "CozyNook",
+        "alternateName": "CozyNook 3D Home Furnishing Game",
+        "url": "https://cozynook.paulthedev007.workers.dev/",
+        "image": "https://cozynook.paulthedev007.workers.dev/og-preview.png",
+        "description": "A relaxing, slow-paced isometric 3D home design and room furnishing browser game where every item, floor, wall paint, window, and glowing fairy light is 100% free and customizable.",
+        "genre": ["Simulation", "Casual", "Cozy", "Interior Design", "Sandbox"],
+        "playMode": "SinglePlayer",
+        "applicationCategory": "Game",
+        "operatingSystem": "Web Browser (Desktop, iOS, Android)",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -23,6 +78,19 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <div style="max-width:680px;margin:40px auto;padding:24px;font-family:system-ui,sans-serif;color:#3c3128;background:#fffbf4;border-radius:16px;">
+        <h1>CozyNook — Free Isometric 3D Home Design &amp; Furnishing Game</h1>
+        <p>
+          Design and decorate your dream isometric 3D room directly in your browser. Customize room
+          dimensions, swap oak, herringbone, terracotta, or checkerboard floors, paint walls, carve
+          real recessed windows with working blinds, stack mugs and books on tables, switch between
+          Day, Golden Hour, and Cozy Night lighting, and export room postcards—100% free on desktop,
+          tablet, and mobile.
+        </p>
+        <p>Please enable JavaScript to play CozyNook in 3D.</p>
+      </div>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

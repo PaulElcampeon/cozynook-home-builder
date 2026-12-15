@@ -1,0 +1,16 @@
+{
+  "name": "CozyNook — Free Isometric 3D Home Furnishing Game",
+  "short_name": "CozyNook",
+  "description": "Design your dream isometric 3D room in Free Design Mode or renovate & decorate fixer-uppers for charming buyers in Flip & Sell Mode — 100% free on desktop, tablet, and mobile.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5EFE5",
+  "theme_color": "#4C9A98",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

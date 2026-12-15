@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Camera,
+  Heart,
   Home,
   Moon,
   Music,
@@ -38,6 +39,7 @@ interface Props {
   onToggleMusic: () => void;
   onEnterPhotoMode: () => void;
   onOpenSaveShare: () => void;
+  onOpenAbout: () => void;
 }
 
 export const TopBar: React.FC<Props> = ({
@@ -60,6 +62,7 @@ export const TopBar: React.FC<Props> = ({
   onToggleMusic,
   onEnterPhotoMode,
   onOpenSaveShare,
+  onOpenAbout,
 }) => {
   return (
     <header className="top-bar" data-testid="top-bar">
@@ -158,6 +161,9 @@ export const TopBar: React.FC<Props> = ({
           {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
         </button>
 
+        <button type="button" className="btn-icon hide-tablet" onClick={onOpenAbout} title="About CozyNook">
+          <Heart size={15} color="#e06b5c" />
+        </button>
         <button type="button" className="btn-icon" data-testid="photo-mode-btn" onClick={onEnterPhotoMode} title="Photo Mode Postcard">
           <Camera size={16} />
         </button>

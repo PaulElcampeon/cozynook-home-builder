@@ -1,16 +1,27 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { cozyAudio } from '../audio/cozyAudio';
+import {
+  BUYER_PROFILES,
+  BuyerProfile,
+  evaluateBuyer,
+  getSoldRecords,
+  saveSoldRecord,
+  SoldRecord,
+} from '../data/buyers';
 import { ROOM_PRESETS, RoomPreset } from '../data/presets';
 import { SceneEngine } from '../engine/sceneEngine';
 import { roomStore } from '../store/roomStore';
 import { LightingMood, RoomDimensions, RoomState, RoomSurfaces } from '../store/types';
+import { AboutModal } from './AboutModal';
+import { BuyerHud } from './BuyerHud';
 import { CatalogTray } from './CatalogTray';
 import { ItemInspector } from './ItemInspector';
 import { PhotoModeOverlay } from './PhotoModeOverlay';
 import { RoomDrawer } from './RoomDrawer';
+import { SaleModal } from './SaleModal';
 import { SaveShareModal } from './SaveShareModal';
 import { TopBar } from './TopBar';
-import { WelcomeOverlay } from './WelcomeOverlay';
+import { GameMode, WelcomeOverlay } from './WelcomeOverlay';
 
 export const App: React.FC = () => {
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
@@ -19,7 +30,12 @@ export const App: React.FC = () => {
   const [roomState, setRoomState] = useState<RoomState>(() => roomStore.getState());
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const [showWelcome, setShowWelcome] = useState<boolean>(() => !window.location.hash.startsWith('#room='));
+  const [gameMode, setGameMode] = useState<GameMode>('design');
   const [activePresetId, setActivePresetId] = useState<string>('cozy_living');
+  const [activeBuyerId, setActiveBuyerId] = useState<string>(BUYER_PROFILES[0].id);
+  const [soldRecords, setSoldRecords] = useState<Record<string, SoldRecord>>(() => getSoldRecords());
+  const [showAbout, setShowAbout] = useState(false);
+  const [showSaleModal, setShowSaleModal] = useState(false);
   const [roomDrawerOpen, setRoomDrawerOpen] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [photoMode, setPhotoMode] = useState(false);
@@ -28,11 +44,12 @@ export const App: React.FC = () => {
   const [muted, setMuted] = useState(false);
   const [musicOn, setMusicOn] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const prevDoneCountRef = useRef<number>(0);
 
   const showToast = (msg: string) => {
     setToast(msg);
     window.clearTimeout((showToast as unknown as { t?: number }).t);
-    (showToast as unknown as { t?: number }).t = window.setTimeout(() => setToast(null), 2400);
+    (showToast as unknown as { t?: number }).t = window.setTimeout(() => setToast(null), 2600);
   };
 
   useEffect(() => {
@@ -63,18 +80,92 @@ export const App: React.FC = () => {
     engineRef.current?.setWelcomeIdle(showWelcome);
   }, [showWelcome]);
 
+  const activeBuyer = useMemo(
+    () => BUYER_PROFILES.find((b) => b.id === activeBuyerId) ?? BUYER_PROFILES[0],
+    [activeBuyerId]
+  );
+
+  const buyerEvaluation = useMemo(
+    () => evaluateBuyer(activeBuyer, roomState),
+    [activeBuyer, roomState]
+  );
+
+  // Celebrate gently with a chime whenever the player completes a new buyer wish!
+  useEffect(() => {
+    if (gameMode !== 'flip' || showWelcome) {
+      prevDoneCountRef.current = buyerEvaluation.doneCount;
+      return;
+    }
+    if (buyerEvaluation.doneCount > prevDoneCountRef.current) {
+      cozyAudio.playChime();
+      if (buyerEvaluation.doneCount === buyerEvaluation.totalCount) {
+        showToast(`5/5 Stars! ${activeBuyer.name} is ready to buy! 🏡✨`);
+      } else {
+        showToast(`Buyer wish completed! (${buyerEvaluation.doneCount}/${buyerEvaluation.totalCount}) ⭐`);
+      }
+    }
+    prevDoneCountRef.current = buyerEvaluation.doneCount;
+  }, [buyerEvaluation.doneCount, buyerEvaluation.totalCount, gameMode, showWelcome, activeBuyer.name]);
+
   const selectedItem = selectedUid ? roomState.items.find((i) => i.uid === selectedUid) ?? null : null;
+
+  const handleSelectMode = (nextMode: GameMode) => {
+    setGameMode(nextMode);
+    cozyAudio.playTick(1.06);
+    if (nextMode === 'flip') {
+      const buyer = BUYER_PROFILES.find((b) => b.id === activeBuyerId) ?? BUYER_PROFILES[0];
+      roomStore.dispatch({ type: 'LOAD_STATE', state: buyer.fixerUpper });
+    } else {
+      const preset = ROOM_PRESETS.find((p) => p.id === activePresetId) ?? ROOM_PRESETS[0];
+      roomStore.dispatch({ type: 'LOAD_STATE', state: preset.state });
+    }
+  };
 
   const handleSelectPreset = (preset: RoomPreset) => {
     setActivePresetId(preset.id);
+    setGameMode('design');
     roomStore.dispatch({ type: 'LOAD_STATE', state: preset.state });
+    cozyAudio.playChime();
+  };
+
+  const handleSelectBuyer = (buyer: BuyerProfile) => {
+    setActiveBuyerId(buyer.id);
+    setGameMode('flip');
+    roomStore.dispatch({ type: 'LOAD_STATE', state: buyer.fixerUpper });
     cozyAudio.playChime();
   };
 
   const handleStartPlay = () => {
     cozyAudio.playPop(1.1);
     setShowWelcome(false);
-    showToast('Tap any item to drag, rotate, or customize!');
+    if (gameMode === 'flip') {
+      showToast(`Renovating for ${activeBuyer.name} — no rush, have fun!`);
+    } else {
+      showToast('Tap any item to drag, rotate, or customize!');
+    }
+  };
+
+  const handleSellHouse = () => {
+    cozyAudio.playChime();
+    const updated = saveSoldRecord({
+      buyerId: activeBuyer.id,
+      stars: buyerEvaluation.stars,
+      offerValue: buyerEvaluation.offerValue,
+      soldAt: Date.now(),
+    });
+    setSoldRecords(updated);
+    setShowSaleModal(true);
+  };
+
+  const handleNextBuyer = () => {
+    const idx = BUYER_PROFILES.findIndex((b) => b.id === activeBuyer.id);
+    const nextBuyer = BUYER_PROFILES[(idx + 1) % BUYER_PROFILES.length];
+    setShowSaleModal(false);
+    setActiveBuyerId(nextBuyer.id);
+    setGameMode('flip');
+    roomStore.dispatch({ type: 'LOAD_STATE', state: nextBuyer.fixerUpper });
+    cozyAudio.playPop(1.1);
+    showToast(`New fixer-upper for ${nextBuyer.name}! 🏡`);
   };
 
   const handleSetMood = (mood: LightingMood) => {
@@ -109,9 +200,15 @@ export const App: React.FC = () => {
       {/* Welcome Landing Overlay (over live breathing 3D diorama!) */}
       {showWelcome && (
         <WelcomeOverlay
+          mode={gameMode}
           activePresetId={activePresetId}
+          activeBuyerId={activeBuyerId}
+          soldRecords={soldRecords}
+          onSelectMode={handleSelectMode}
           onSelectPreset={handleSelectPreset}
+          onSelectBuyer={handleSelectBuyer}
           onStartPlay={handleStartPlay}
+          onShowAbout={() => setShowAbout(true)}
           onShowRoadmap={() => {
             setShowWelcome(false);
             setModalTab('roadmap');
@@ -154,6 +251,7 @@ export const App: React.FC = () => {
             }}
             onToggleMute={() => setMuted(cozyAudio.toggleMute())}
             onToggleMusic={() => setMusicOn(cozyAudio.toggleMusic())}
+            onOpenAbout={() => setShowAbout(true)}
             onEnterPhotoMode={() => {
               engineRef.current?.selectItem(null);
               setRoomDrawerOpen(false);
@@ -164,6 +262,19 @@ export const App: React.FC = () => {
           />
 
           {toast && <div className="toast-hint panel-glass">{toast}</div>}
+
+          {/* Flip & Sell Buyer Brief Card (hidden while RoomDrawer is open so zero overlap) */}
+          {gameMode === 'flip' && !roomDrawerOpen && (
+            <BuyerHud
+              buyer={activeBuyer}
+              evaluation={buyerEvaluation}
+              onSellHouse={handleSellHouse}
+              onSwitchBuyer={() => {
+                setGameMode('flip');
+                setShowWelcome(true);
+              }}
+            />
+          )}
 
           {roomDrawerOpen && (
             <RoomDrawer
@@ -212,6 +323,33 @@ export const App: React.FC = () => {
           onSetMood={handleSetMood}
           onSnapPostcard={handleSnapPostcard}
           onExit={() => setPhotoMode(false)}
+        />
+      )}
+
+      {/* About Us Modal */}
+      {showAbout && (
+        <AboutModal
+          onClose={() => setShowAbout(false)}
+          onStartFlipMode={() => {
+            handleSelectMode('flip');
+            setShowWelcome(false);
+          }}
+        />
+      )}
+
+      {/* Flip & Sell Celebration Modal */}
+      {showSaleModal && (
+        <SaleModal
+          buyer={activeBuyer}
+          evaluation={buyerEvaluation}
+          hasNextBuyer={BUYER_PROFILES.length > 1}
+          onNextBuyer={handleNextBuyer}
+          onKeepDecorating={() => setShowSaleModal(false)}
+          onSwitchToDesign={() => {
+            setShowSaleModal(false);
+            setGameMode('design');
+            showToast('Switched to Free Design Mode ✨');
+          }}
         />
       )}
 
