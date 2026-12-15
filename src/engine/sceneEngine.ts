@@ -402,15 +402,29 @@ export class SceneEngine {
         const cb = preferredCats.indexOf(CATALOG_MAP[b.catalogId]?.category || '');
         return (ca === -1 ? 99 : ca) - (cb === -1 ? 99 : cb);
       });
-      const host = surfaceHosts[0];
+      const host = surfaceHosts.find((h) => {
+        if (catalogId !== 'cozy_cat') return true;
+        const hd = CATALOG_MAP[h.catalogId];
+        return hd?.surfaces && this.findClearCatSpotOnSurface(h, hd.surfaces[0], state, uid) !== null;
+      }) ?? (catalogId === 'cozy_cat' ? undefined : surfaceHosts[0]);
       if (host) {
         const hDef = CATALOG_MAP[host.catalogId];
         const surf = hDef.surfaces![0];
-        const jitter = (Math.random() - 0.5) * 0.25;
-        placedX = host.x + jitter;
-        placedY = host.y + surf.y;
-        placedZ = host.z + (Math.random() - 0.5) * 0.18;
-        parentUid = host.uid;
+        if (catalogId === 'cozy_cat') {
+          const spot = this.findClearCatSpotOnSurface(host, surf, state, uid);
+          if (spot) {
+            placedX = spot.x;
+            placedY = spot.y;
+            placedZ = spot.z;
+            parentUid = host.uid;
+          }
+        } else {
+          const jitter = (Math.random() - 0.5) * 0.25;
+          placedX = host.x + jitter;
+          placedY = host.y + surf.y;
+          placedZ = host.z + (Math.random() - 0.5) * 0.18;
+          parentUid = host.uid;
+        }
       }
       item = {
         uid,
@@ -1718,7 +1732,7 @@ export class SceneEngine {
       if (safe) walkStart = safe;
     }
 
-    // Collect reachable, unobstructed elevated perches (<= 1.25m high!) with valid clear takeoff spots!
+    // Collect reachable, unobstructed elevated perches (<= 1.25m high!) with valid clear takeoff & free surface spots!
     const perchCandidates: { pos: THREE.Vector3; takeoff: THREE.Vector3; parentUid: string; weight: number }[] = [];
     for (const other of state.items) {
       if (other.uid === managed.uid || other.wall || other.uid === catItem?.parentUid) continue;
@@ -1728,17 +1742,12 @@ export class SceneEngine {
       const perchY = other.y + surf.y;
       if (perchY > 1.25) continue; // realistic cat jump height!
 
+      const pos = this.findClearCatSpotOnSurface(other, surf, state, managed.uid);
+      if (!pos) continue; // surface is occupied (e.g., lamp on side table) or unsuitable!
+      if (pos.distanceTo(currPos) < 0.55) continue;
+
       const takeoff = findClearFloorSpotAround(other, walkStart, state, obstacles);
       if (!takeoff) continue;
-
-      const lx = (surf.minX + surf.maxX) / 2 + (Math.random() - 0.5) * (surf.maxX - surf.minX) * 0.38;
-      const lz = (surf.minZ + surf.maxZ) / 2 + (Math.random() - 0.5) * (surf.maxZ - surf.minZ) * 0.38;
-      const cos = Math.cos(other.rotation);
-      const sin = Math.sin(other.rotation);
-      const wx = other.x + lx * cos + lz * sin;
-      const wz = other.z - lx * sin + lz * cos;
-      const pos = new THREE.Vector3(wx, perchY, wz);
-      if (pos.distanceTo(currPos) < 0.55) continue;
 
       const upArc = Math.max(0.38, (pos.y - takeoff.y) * 0.55 + 0.24);
       if (!isJumpArcClear(takeoff, pos, upArc, obstacles, new Set([other.uid]))) continue;
@@ -1803,6 +1812,81 @@ export class SceneEngine {
     brain.timer = 0.28;
     const first = finalSteps[0];
     brain.heading = Math.atan2(first.to.x - currPos.x, first.to.z - currPos.z);
+  }
+
+  /**
+   * Finds an unoccupied spot on a furniture surface with enough clearance so the Cozy Cat
+   * never curls up inside a table lamp, mug, book stack, TV, laptop, candle, or another pet.
+   */
+  private findClearCatSpotOnSurface(
+    host: PlacedItem,
+    surf: { y: number; minX: number; maxX: number; minZ: number; maxZ: number },
+    state: RoomState,
+    catUid: string
+  ): THREE.Vector3 | null {
+    if (host.catalogId === 'kitchen_sink') return null;
+
+    const perchY = host.y + surf.y;
+    const CAT_SLEEP_R = 0.21;
+
+    // Gather every item sitting on or overlapping this surface elevation
+    const occupants: { x: number; z: number; r: number }[] = [];
+    for (const occ of state.items) {
+      if (occ.uid === catUid || occ.uid === host.uid || occ.wall) continue;
+      const occDef = CATALOG_MAP[occ.catalogId];
+      if (!occDef || occDef.placement === 'rug') continue;
+      const occTop = occ.y + occDef.size[1];
+      const onHost = occ.parentUid === host.uid;
+      const verticalOverlap = occ.y <= perchY + 0.32 && occTop >= perchY - 0.06;
+      if (onHost || verticalOverlap) {
+        const r = Math.max(occDef.size[0], occDef.size[2]) * 0.5 + 0.05;
+        occupants.push({ x: occ.x, z: occ.z, r });
+      }
+    }
+
+    const spanX = surf.maxX - surf.minX;
+    const spanZ = surf.maxZ - surf.minZ;
+    const padX = Math.min(0.10, spanX * 0.22);
+    const padZ = Math.min(0.08, spanZ * 0.22);
+    const x0 = surf.minX + padX;
+    const x1 = surf.maxX - padX;
+    const z0 = surf.minZ + padZ;
+    const z1 = surf.maxZ - padZ;
+    const cx = (surf.minX + surf.maxX) * 0.5;
+    const cz = (surf.minZ + surf.maxZ) * 0.5;
+
+    const localSpots: [number, number][] = [
+      [cx, cz],
+      [x0, cz],
+      [x1, cz],
+      [cx, z0],
+      [cx, z1],
+      [x0, z0],
+      [x1, z0],
+      [x0, z1],
+      [x1, z1],
+      [
+        x0 + Math.random() * Math.max(0, x1 - x0),
+        z0 + Math.random() * Math.max(0, z1 - z0),
+      ],
+    ];
+    // Shuffle so the cat picks varied cozy spots rather than always the exact same corner
+    for (let i = localSpots.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [localSpots[i], localSpots[j]] = [localSpots[j], localSpots[i]];
+    }
+
+    const cos = Math.cos(host.rotation);
+    const sin = Math.sin(host.rotation);
+    for (const [lx, lz] of localSpots) {
+      const wx = host.x + lx * cos + lz * sin;
+      const wz = host.z - lx * sin + lz * cos;
+      const blocked = occupants.some((o) => Math.hypot(wx - o.x, wz - o.z) < CAT_SLEEP_R + o.r);
+      if (!blocked) {
+        return new THREE.Vector3(wx, perchY, wz);
+      }
+    }
+    return null;
   }
 
   private startNextCatStep(managed: ManagedObject): void {
