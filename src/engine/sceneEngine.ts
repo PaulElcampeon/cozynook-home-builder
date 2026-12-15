@@ -1148,7 +1148,7 @@ export class SceneEngine {
       const streamH = catalogId === 'kitchen_sink' ? 0.24 : 0.16;
       const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.016, streamH, 10), streamMat);
       if (catalogId === 'kitchen_sink') {
-        stream.position.set(0.14, 0.94, -0.06);
+        stream.position.set(0.0, 0.94, -0.06);
       } else {
         stream.position.set(0.0, 0.87, -0.06);
       }
