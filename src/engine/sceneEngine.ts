@@ -14,6 +14,7 @@ import {
   isJumpArcClear,
   isWalkableFloor,
 } from './catPathfinder';
+import { buildExterior, BuiltExterior } from './exteriorBuilder';
 import { buildRoom, BuiltRoom, FLOOR_SLAB_HEIGHT, wallToWorld } from './roomBuilder';
 import { createBackdropGridTexture, getContactShadowTexture, getSoftDotTexture } from './textures';
 
@@ -109,7 +110,9 @@ export class SceneEngine {
   private fillLight: THREE.DirectionalLight;
 
   private builtRoom: BuiltRoom | null = null;
+  private builtExterior: BuiltExterior | null = null;
   private roomStructKey = '';
+  private exteriorKey = '';
   private objects = new Map<string, ManagedObject>();
   private gizmo = new GizmoManager();
   private particles: FloatingParticle[] = [];
@@ -199,16 +202,16 @@ export class SceneEngine {
     const bgMat = new THREE.MeshBasicMaterial({ map: gridTex });
     this.backdropPlane = new THREE.Mesh(bgGeo, bgMat);
     this.backdropPlane.rotation.x = -Math.PI / 2;
-    this.backdropPlane.position.y = -FLOOR_SLAB_HEIGHT - 0.048;
+    this.backdropPlane.position.y = -FLOOR_SLAB_HEIGHT - 0.44;
     this.scene.add(this.backdropPlane);
 
     // Subtle shadow-catcher right under the diorama platform rim (soft so low sunset sun doesn't darken backdrop)
     const shadowCatcher = new THREE.Mesh(
-      new THREE.PlaneGeometry(14, 14),
-      new THREE.ShadowMaterial({ opacity: 0.065 })
+      new THREE.PlaneGeometry(18, 18),
+      new THREE.ShadowMaterial({ opacity: 0.055 })
     );
     shadowCatcher.rotation.x = -Math.PI / 2;
-    shadowCatcher.position.y = -FLOOR_SLAB_HEIGHT - 0.044;
+    shadowCatcher.position.y = -FLOOR_SLAB_HEIGHT - 0.435;
     shadowCatcher.receiveShadow = true;
     this.scene.add(shadowCatcher);
 
@@ -642,13 +645,25 @@ export class SceneEngine {
       this.builtRoom = buildRoom(state);
       this.scene.add(this.builtRoom.group);
       this.scene.updateMatrixWorld(true);
-      // Adjust shadow camera frustum to room size
-      const span = Math.max(state.dimensions.width, state.dimensions.depth) * 1.15;
+      // Adjust shadow camera frustum to include room + exterior garden trees
+      const span = Math.max(state.dimensions.width, state.dimensions.depth) * 1.48;
       this.sunLight.shadow.camera.left = -span;
       this.sunLight.shadow.camera.right = span;
       this.sunLight.shadow.camera.top = span;
       this.sunLight.shadow.camera.bottom = -span;
       this.sunLight.shadow.camera.updateProjectionMatrix();
+    }
+
+    // Build / rebuild surrounding floating garden environment whenever size, mood, or rain changes
+    const extKey = `${state.dimensions.width}x${state.dimensions.depth}|${state.mood}|r${rain ? 1 : 0}`;
+    if (extKey !== this.exteriorKey) {
+      this.exteriorKey = extKey;
+      if (this.builtExterior) {
+        this.scene.remove(this.builtExterior.group);
+        this.builtExterior.dispose();
+      }
+      this.builtExterior = buildExterior(state);
+      this.scene.add(this.builtExterior.group);
     }
 
     // Reconcile non-opening 3D GLB items
@@ -1078,12 +1093,12 @@ export class SceneEngine {
     const h = this.container.clientHeight || 800;
     const aspect = w / h;
     const diag = Math.hypot(state.dimensions.width, state.dimensions.depth);
-    // Automatically frame generously on both portrait phones and widescreen desktops!
-    const fitSpan = Math.max(diag * 0.92, state.dimensions.height * 2.15);
+    // Automatically frame the room + surrounding garden generously on phones & desktops!
+    const fitSpan = Math.max(diag * 1.06, state.dimensions.height * 2.15);
     let z = this.baseFrustum / fitSpan;
     if (aspect < 0.75) {
       // Portrait phone: fit width cleanly!
-      z = Math.min(z, (this.baseFrustum * aspect) / (diag * 1.06));
+      z = Math.min(z, (this.baseFrustum * aspect) / (diag * 1.15));
     } else if (aspect < 1.15) {
       z *= 0.92;
     }
@@ -1640,6 +1655,69 @@ export class SceneEngine {
       }
     }
 
+    // Living Exterior Garden: swaying trees, fluttering butterflies, glowing fireflies & 3D outdoor rain!
+    if (this.builtExterior) {
+      for (const t of this.builtExterior.trees) {
+        t.crown.rotation.z = Math.sin(elapsed * 1.15 + t.phase) * t.amp;
+        t.crown.rotation.x = Math.cos(elapsed * 0.85 + t.phase) * t.amp * 0.65;
+      }
+      for (const bf of this.builtExterior.butterflies) {
+        const a = elapsed * bf.speed + bf.phase;
+        const bx = bf.center.x + Math.cos(a) * bf.radius;
+        const bz = bf.center.z + Math.sin(a * 2) * bf.radius * 0.55;
+        const by = bf.center.y + Math.sin(a * 3.1) * 0.14;
+        bf.group.position.set(bx, by, bz);
+        bf.group.rotation.y = Math.atan2(-Math.sin(a) * bf.radius, Math.cos(a * 2) * bf.radius * 1.1);
+        const flap = Math.sin(elapsed * 18 + bf.phase) * 0.72;
+        bf.wingL.rotation.y = flap;
+        bf.wingR.rotation.y = -flap;
+      }
+      if (this.builtExterior.fireflies) {
+        const ff = this.builtExterior.fireflies;
+        const posAttr = ff.geometry.getAttribute('position') as THREE.BufferAttribute;
+        const base = ff.userData.basePositions as Float32Array;
+        if (posAttr && base) {
+          for (let i = 0; i < posAttr.count; i++) {
+            posAttr.setXYZ(
+              i,
+              base[i * 3] + Math.sin(elapsed * 0.75 + i * 1.9) * 0.22,
+              base[i * 3 + 1] + Math.cos(elapsed * 0.9 + i * 1.4) * 0.14,
+              base[i * 3 + 2] + Math.sin(elapsed * 0.68 + i * 2.3) * 0.22
+            );
+          }
+          posAttr.needsUpdate = true;
+        }
+        const fMat = ff.material as THREE.PointsMaterial;
+        fMat.opacity = 0.62 + 0.35 * Math.sin(elapsed * 2.8);
+      }
+      if (this.builtExterior.rainLines && this.builtExterior.rainBounds) {
+        const posAttr = this.builtExterior.rainLines.geometry.getAttribute('position') as THREE.BufferAttribute;
+        const arr = posAttr.array as Float32Array;
+        const fall = dt * 6.8;
+        const driftX = -dt * 0.85;
+        const driftZ = dt * 0.45;
+        const floorCut = -FLOOR_SLAB_HEIGHT - 0.05;
+        for (let i = 0; i < arr.length; i += 6) {
+          arr[i] += driftX;
+          arr[i + 1] -= fall;
+          arr[i + 2] += driftZ;
+          arr[i + 3] += driftX;
+          arr[i + 4] -= fall;
+          arr[i + 5] += driftZ;
+          if (arr[i + 4] < floorCut) {
+            const resetH = 4.1 + (i % 7) * 0.14;
+            arr[i] -= driftX * 6.0;
+            arr[i + 1] += resetH;
+            arr[i + 2] -= driftZ * 6.0;
+            arr[i + 3] -= driftX * 6.0;
+            arr[i + 4] += resetH;
+            arr[i + 5] -= driftZ * 6.0;
+          }
+        }
+        posAttr.needsUpdate = true;
+      }
+    }
+
     // Floating hearts, sleep zZz bubbles & placement dust puffs
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const h = this.particles[i];
@@ -2147,6 +2225,7 @@ export class SceneEngine {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('resize', this.onResize);
     if (this.builtRoom) this.builtRoom.dispose();
+    if (this.builtExterior) this.builtExterior.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);

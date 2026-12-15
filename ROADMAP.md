@@ -38,6 +38,8 @@
 - **Soft Contact Shadows & Corner Ambient Occlusion:** Added baked warm radial contact shadows under every floor/tabletop item (`sceneEngine.ts`), architectural floor-wall & inner-corner AO strips + floating diorama plinth shadow (`roomBuilder.ts`).
 - **Living Windows & Cozy Rain Toggle:** Upgraded window & patio-door skies to scrolling painted panoramas (drifting clouds in Day/Golden, moon & twinkling stars at Night), added floating golden dust motes in sunbeams, and shipped a TopBar **Cozy Rain** toggle (`rain` op in `roomStore.ts`) with animated falling rain streaks on window glass, moody rain lighting with extra-warm lamps, and zero-dependency synthesized Web Audio rain patter & window drips (`cozyAudio.ts`).
 - **Tactile Placement Juice:** Upgraded squash-and-stretch spring settle and added radial warm dust puff particles whenever items are spawned, dropped after dragging, duplicated, or rotated.
+- **Living Exterior Garden Environment (`src/engine/exteriorBuilder.ts`):** Added a handcrafted floating meadow & terracotta garden island around the house that adapts to any custom room size, with swaying oak/pine/cherry-blossom trees, wooden fence, flower-dotted bushes, stepping stones, glowing night/golden pathway lanterns, fluttering daytime butterflies, glowing night fireflies, and 3D falling outdoor rain streaks.
+- **Mobile Portrait UX Overhaul & Cat Surface-Occupancy Guard:** Moved mobile Color Inspector to a thumb-friendly bottom sheet (hiding the floating bar while open), removed redundant mobile 2×2 action pad for full-width catalog scrolling, tightened 360px TopBar fit, and prevented the Cozy Cat from ever napping inside lamps or occupied tabletop items.
 
 ---
 
