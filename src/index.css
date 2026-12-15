@@ -469,19 +469,125 @@ button:disabled {
 }
 
 .buyer-goal-list li {
+  list-style: none;
+}
+
+.buyer-goal-btn {
+  width: 100%;
   display: flex;
   align-items: flex-start;
   gap: 6px;
+  text-align: left;
+  padding: 4px 6px;
+  border-radius: 9px;
   font-size: 12px;
   font-weight: 700;
   color: var(--ink);
   line-height: 1.28;
 }
 
-.buyer-goal-list li.done {
+.buyer-goal-list li.clickable .buyer-goal-btn:hover {
+  background: var(--teal-soft);
+  color: var(--teal-dark);
+}
+
+.goal-jump-icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--teal);
+  opacity: 0.72;
+}
+
+.buyer-goal-list li.done .buyer-goal-btn {
   color: #2b7b50;
   text-decoration: line-through;
-  opacity: 0.82;
+  opacity: 0.84;
+  cursor: default;
+}
+
+/* ================= FLOATING ITEM QUICK BAR & CONTROLS TIP ================= */
+.floating-item-bar {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  z-index: 23;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  animation: popIn 0.16s ease;
+}
+
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -88%) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -100%) scale(1);
+  }
+}
+
+.fab-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--cream);
+  border: 1.5px solid var(--border);
+  color: var(--ink);
+}
+
+.fab-btn:hover {
+  background: #fff;
+  border-color: var(--teal);
+  color: var(--teal-dark);
+}
+
+.fab-btn.active,
+.fab-btn.accent {
+  background: var(--teal);
+  border-color: var(--teal-dark);
+  color: #fff;
+}
+
+.fab-btn.danger:hover {
+  background: #fdeceb;
+  border-color: var(--coral);
+  color: var(--coral);
+}
+
+.controls-tip-pill {
+  position: absolute;
+  top: max(68px, calc(env(safe-area-inset-top) + 58px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 24;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.tip-dismiss {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: var(--teal-dark);
+  font-size: 11px;
+}
+
+.drawer-panel.drawer-right {
+  left: auto;
+  right: max(14px, env(safe-area-inset-right));
 }
 
 .sale-offer-box {
@@ -1173,13 +1279,24 @@ button:disabled {
     border-radius: 10px;
   }
 
-  .drawer-panel {
+  .drawer-panel,
+  .drawer-panel.drawer-right {
     left: 10px;
     right: 10px;
     top: auto;
     bottom: max(10px, env(safe-area-inset-bottom));
     width: auto;
-    max-height: 54dvh;
+    max-height: 50dvh;
+  }
+
+  .controls-tip-pill {
+    top: auto;
+    bottom: 168px;
+    font-size: 11px;
+    padding: 6px 11px;
+    max-width: calc(100vw - 24px);
+    white-space: normal;
+    text-align: center;
   }
 
   .inspector-card {

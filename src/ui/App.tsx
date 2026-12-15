@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { cozyAudio } from '../audio/cozyAudio';
 import {
   BUYER_PROFILES,
+  BuyerGoalAction,
   BuyerProfile,
   evaluateBuyer,
   getSoldRecords,
@@ -11,10 +12,11 @@ import {
 import { ROOM_PRESETS, RoomPreset } from '../data/presets';
 import { SceneEngine } from '../engine/sceneEngine';
 import { roomStore } from '../store/roomStore';
-import { LightingMood, RoomDimensions, RoomState, RoomSurfaces } from '../store/types';
+import { CategoryId, LightingMood, RoomDimensions, RoomState, RoomSurfaces } from '../store/types';
 import { AboutModal } from './AboutModal';
 import { BuyerHud } from './BuyerHud';
 import { CatalogTray } from './CatalogTray';
+import { FloatingItemBar } from './FloatingItemBar';
 import { ItemInspector } from './ItemInspector';
 import { PhotoModeOverlay } from './PhotoModeOverlay';
 import { RoomDrawer } from './RoomDrawer';
@@ -23,17 +25,22 @@ import { SaveShareModal } from './SaveShareModal';
 import { TopBar } from './TopBar';
 import { GameMode, WelcomeOverlay } from './WelcomeOverlay';
 
+const HINT_SEEN_KEY = 'cozynook_controls_hint_seen_v1';
+
 export const App: React.FC = () => {
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<SceneEngine | null>(null);
 
   const [roomState, setRoomState] = useState<RoomState>(() => roomStore.getState());
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
+  const [selectionAnchor, setSelectionAnchor] = useState<{ x: number; y: number } | null>(null);
   const [showWelcome, setShowWelcome] = useState<boolean>(() => !window.location.hash.startsWith('#room='));
   const [gameMode, setGameMode] = useState<GameMode>('design');
   const [activePresetId, setActivePresetId] = useState<string>('cozy_living');
   const [activeBuyerId, setActiveBuyerId] = useState<string>(BUYER_PROFILES[0].id);
   const [soldRecords, setSoldRecords] = useState<Record<string, SoldRecord>>(() => getSoldRecords());
+  const [catalogCategory, setCatalogCategory] = useState<CategoryId>('seating');
+  const [catalogCollapsed, setCatalogCollapsed] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
   const [showSaleModal, setShowSaleModal] = useState(false);
   const [roomDrawerOpen, setRoomDrawerOpen] = useState(false);
@@ -44,7 +51,23 @@ export const App: React.FC = () => {
   const [muted, setMuted] = useState(false);
   const [musicOn, setMusicOn] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [showControlsTip, setShowControlsTip] = useState<boolean>(() => {
+    try {
+      return !localStorage.getItem(HINT_SEEN_KEY);
+    } catch {
+      return true;
+    }
+  });
   const prevDoneCountRef = useRef<number>(0);
+
+  const dismissControlsTip = () => {
+    setShowControlsTip(false);
+    try {
+      localStorage.setItem(HINT_SEEN_KEY, '1');
+    } catch {
+      // ignore
+    }
+  };
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -66,6 +89,8 @@ export const App: React.FC = () => {
         if (uid) setInspectorOpen(true);
       },
       onStatusHint: (msg) => showToast(msg),
+      onSelectionAnchor: (pos) => setSelectionAnchor(pos),
+      onFirstInteraction: () => dismissControlsTip(),
     });
     engine.setWelcomeIdle(showWelcome);
     engineRef.current = engine;
@@ -139,9 +164,41 @@ export const App: React.FC = () => {
     cozyAudio.playPop(1.1);
     setShowWelcome(false);
     if (gameMode === 'flip') {
-      showToast(`Renovating for ${activeBuyer.name} — no rush, have fun!`);
+      showToast(`Tip: Tap any buyer wish to jump straight to what you need!`);
     } else {
       showToast('Tap any item to drag, rotate, or customize!');
+    }
+  };
+
+  const handleGoalClick = (action?: BuyerGoalAction) => {
+    if (!action) return;
+    cozyAudio.playTick(1.08);
+    if (action.kind === 'room_drawer') {
+      setRoomDrawerOpen(true);
+      setInspectorOpen(false);
+      showToast('Pick a floor or wall style in Room & Paint →');
+    } else if (action.kind === 'category') {
+      setCatalogCategory(action.category);
+      setCatalogCollapsed(false);
+      setRoomDrawerOpen(false);
+      showToast('Pick an item from the catalog below 👇');
+    } else if (action.kind === 'mood') {
+      roomStore.dispatch({ type: 'SET_MOOD', mood: action.mood });
+      cozyAudio.playChime();
+    } else if (action.kind === 'select_clutter') {
+      const stray = roomState.items.find(
+        (i) => ['coffee_mug', 'book_stack', 'laptop'].includes(i.catalogId) && !i.parentUid && i.y < 0.1
+      );
+      if (stray) {
+        engineRef.current?.selectItem(stray.uid);
+        showToast('Drag onto a table or tap 🗑️ to tidy up!');
+      }
+    } else if (action.kind === 'select_window') {
+      const closedWin = roomState.items.find((i) => i.catalogId.startsWith('window_') && i.active);
+      if (closedWin) {
+        engineRef.current?.selectItem(closedWin.uid);
+        showToast('Tap ✨ Open Window Blinds to let sunlight in!');
+      }
     }
   };
 
@@ -192,6 +249,8 @@ export const App: React.FC = () => {
     showToast('Postcard saved! 📸');
   };
 
+  const isTouchDevice = typeof window !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+
   return (
     <main className="app-root">
       {/* Live 3D Three.js Canvas */}
@@ -230,7 +289,11 @@ export const App: React.FC = () => {
             onOpenWelcome={() => setShowWelcome(true)}
             onToggleRoomDrawer={() => {
               cozyAudio.playTick();
-              setRoomDrawerOpen((o) => !o);
+              setRoomDrawerOpen((o) => {
+                const next = !o;
+                if (next && gameMode === 'flip') setInspectorOpen(false);
+                return next;
+              });
             }}
             onSetMood={handleSetMood}
             onUndo={() => {
@@ -263,12 +326,27 @@ export const App: React.FC = () => {
 
           {toast && <div className="toast-hint panel-glass">{toast}</div>}
 
-          {/* Flip & Sell Buyer Brief Card (hidden while RoomDrawer is open; also yields to ItemInspector on mobile via CSS) */}
-          {gameMode === 'flip' && !roomDrawerOpen && (
+          {showControlsTip && !toast && !roomDrawerOpen && !selectedItem && (
+            <button
+              type="button"
+              className="controls-tip-pill panel-glass"
+              data-testid="controls-tip-pill"
+              onClick={dismissControlsTip}
+            >
+              {isTouchDevice
+                ? '👆 Drag item to move • Drag space to spin • Pinch to zoom'
+                : '🖱️ Drag item to move • Drag space to orbit • Scroll to zoom • R to rotate'}
+              <span className="tip-dismiss">Got it</span>
+            </button>
+          )}
+
+          {/* Flip & Sell Buyer Brief Card — stays visible on the LEFT even when Room & Paint opens on the RIGHT! */}
+          {gameMode === 'flip' && (
             <div className={selectedItem && inspectorOpen ? 'hide-mobile' : ''}>
               <BuyerHud
                 buyer={activeBuyer}
                 evaluation={buyerEvaluation}
+                onGoalClick={handleGoalClick}
                 onSellHouse={handleSellHouse}
                 onSwitchBuyer={() => {
                   setGameMode('flip');
@@ -280,11 +358,25 @@ export const App: React.FC = () => {
 
           {roomDrawerOpen && (
             <RoomDrawer
+              alignRight={gameMode === 'flip'}
               dimensions={roomState.dimensions}
               surfaces={roomState.surfaces}
               onChangeDimensions={handleChangeDimensions}
               onChangeSurfaces={handleChangeSurfaces}
               onClose={() => setRoomDrawerOpen(false)}
+            />
+          )}
+
+          {/* Floating quick-action pill hovering cleanly right above the selected item */}
+          {selectedItem && selectionAnchor && !roomDrawerOpen && (
+            <FloatingItemBar
+              item={selectedItem}
+              anchor={selectionAnchor}
+              inspectorOpen={inspectorOpen}
+              onInteract={() => engineRef.current?.triggerInteraction(selectedItem.uid)}
+              onRotate={() => engineRef.current?.rotateSelected()}
+              onToggleInspector={() => setInspectorOpen((o) => !o)}
+              onDelete={() => engineRef.current?.deleteSelected()}
             />
           )}
 
@@ -303,10 +395,15 @@ export const App: React.FC = () => {
           )}
 
           <CatalogTray
+            activeCategory={catalogCategory}
+            collapsed={catalogCollapsed}
             hasSelection={Boolean(selectedItem)}
             inspectorOpen={inspectorOpen}
+            onChangeCategory={setCatalogCategory}
+            onToggleCollapsed={() => setCatalogCollapsed((c) => !c)}
             onSpawnItem={(id) => {
               setRoomDrawerOpen(false);
+              dismissControlsTip();
               engineRef.current?.spawnCatalogItem(id);
             }}
             onRotateSelected={() => engineRef.current?.rotateSelected()}

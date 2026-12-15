@@ -1,11 +1,15 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { ChevronDown, ChevronUp, Copy, Paintbrush, RotateCw, Trash2 } from 'lucide-react';
 import { CATALOG, CATEGORIES } from '../data/catalog';
 import { CategoryId } from '../store/types';
 
 interface Props {
+  activeCategory: CategoryId;
+  collapsed: boolean;
   hasSelection: boolean;
   inspectorOpen: boolean;
+  onChangeCategory: (cat: CategoryId) => void;
+  onToggleCollapsed: () => void;
   onSpawnItem: (catalogId: string) => void;
   onRotateSelected: () => void;
   onDuplicateSelected: () => void;
@@ -14,17 +18,18 @@ interface Props {
 }
 
 export const CatalogTray: React.FC<Props> = ({
+  activeCategory,
+  collapsed,
   hasSelection,
   inspectorOpen,
+  onChangeCategory,
+  onToggleCollapsed,
   onSpawnItem,
   onRotateSelected,
   onDuplicateSelected,
   onToggleInspector,
   onDeleteSelected,
 }) => {
-  const [activeCategory, setActiveCategory] = useState<CategoryId>('seating');
-  const [collapsed, setCollapsed] = useState(false);
-
   const items = CATALOG.filter((item) => item.category === activeCategory);
 
   return (
@@ -39,7 +44,7 @@ export const CatalogTray: React.FC<Props> = ({
                 role="tab"
                 aria-selected={activeCategory === cat.id}
                 className={`cat-tab ${activeCategory === cat.id ? 'active' : ''}`}
-                onClick={() => setActiveCategory(cat.id)}
+                onClick={() => onChangeCategory(cat.id)}
               >
                 <span>{cat.emoji}</span>
                 <span>{cat.label}</span>
@@ -53,7 +58,7 @@ export const CatalogTray: React.FC<Props> = ({
         <button
           type="button"
           className="tray-collapse-btn panel-glass"
-          onClick={() => setCollapsed((c) => !c)}
+          onClick={onToggleCollapsed}
           title={collapsed ? 'Open Furniture Catalog' : 'Hide Catalog for Bigger View'}
         >
           {collapsed ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
@@ -80,7 +85,6 @@ export const CatalogTray: React.FC<Props> = ({
             ))}
           </div>
 
-          {/* 2x2 Quick Action Pad matching the reference image */}
           <div className="action-pad">
             <button
               type="button"

@@ -1,8 +1,16 @@
-import { RoomState } from '../store/types';
+import { CategoryId, LightingMood, RoomState } from '../store/types';
+
+export type BuyerGoalAction =
+  | { kind: 'room_drawer' }
+  | { kind: 'category'; category: CategoryId }
+  | { kind: 'mood'; mood: LightingMood }
+  | { kind: 'select_clutter' }
+  | { kind: 'select_window' };
 
 export interface BuyerGoalDef {
   id: string;
   label: string;
+  action?: BuyerGoalAction;
   check: (state: RoomState) => boolean;
 }
 
@@ -19,7 +27,7 @@ export interface BuyerProfile {
 }
 
 export interface BuyerEvaluation {
-  goals: { id: string; label: string; done: boolean }[];
+  goals: { id: string; label: string; done: boolean; action?: BuyerGoalAction }[];
   doneCount: number;
   totalCount: number;
   percent: number;
@@ -88,16 +96,17 @@ export const BUYER_PROFILES: BuyerProfile[] = [
       ],
     },
     goals: [
-      { id: 'tidy', label: 'Tidy loose mugs/books off the floor (stack or delete)', check: (s) => !hasLooseFloorClutter(s) },
+      { id: 'tidy', label: 'Tidy loose mugs/books off the floor (stack or delete)', action: { kind: 'select_clutter' }, check: (s) => !hasLooseFloorClutter(s) },
       {
         id: 'wood_floor',
         label: 'Install warm wood flooring (Oak, Birch, or Walnut)',
+        action: { kind: 'room_drawer' },
         check: (s) => ['honey_oak', 'scandi_birch', 'walnut_herringbone'].includes(s.surfaces.floorId),
       },
-      { id: 'sofa_rug', label: 'Place a Cozy Sofa and a soft Rug', check: (s) => hasItem(s, 'sofa_cozy') && countItems(s, ['rug_fringed', 'rug_round']) >= 1 },
-      { id: 'plants', label: 'Add at least 2 Plants (Monstera or Succulent)', check: (s) => countItems(s, ['monstera_plant', 'mini_succulent']) >= 2 },
-      { id: 'lights_sun', label: 'Hang glowing Fairy Lights & open Window Blinds', check: (s) => hasLitLight(s, ['string_lights']) && hasOpenWindow(s) },
-      { id: 'cat', label: 'Add a Cozy Cat for Mochi!', check: (s) => hasItem(s, 'cozy_cat') },
+      { id: 'sofa_rug', label: 'Place a Cozy Sofa and a soft Rug', action: { kind: 'category', category: 'seating' }, check: (s) => hasItem(s, 'sofa_cozy') && countItems(s, ['rug_fringed', 'rug_round']) >= 1 },
+      { id: 'plants', label: 'Add at least 2 Plants (Monstera or Succulent)', action: { kind: 'category', category: 'plants' }, check: (s) => countItems(s, ['monstera_plant', 'mini_succulent']) >= 2 },
+      { id: 'lights_sun', label: 'Hang glowing Fairy Lights & open Window Blinds', action: { kind: 'category', category: 'lighting' }, check: (s) => hasLitLight(s, ['string_lights']) && hasOpenWindow(s) },
+      { id: 'cat', label: 'Add a Cozy Cat for Mochi!', action: { kind: 'category', category: 'plants' }, check: (s) => hasItem(s, 'cozy_cat') },
     ],
   },
   {
@@ -130,26 +139,31 @@ export const BUYER_PROFILES: BuyerProfile[] = [
       {
         id: 'tile',
         label: 'Lay tile flooring (Sage Checker, Terracotta, or Terrazzo)',
+        action: { kind: 'room_drawer' },
         check: (s) => ['sage_checker', 'terracotta_tile', 'cream_terrazzo'].includes(s.surfaces.floorId),
       },
       {
         id: 'bright_walls',
         label: 'Paint walls a bright, sunny shade & open blinds',
+        action: { kind: 'room_drawer' },
         check: (s) => !['#54667B', '#566E5E'].includes(s.surfaces.wallColorNorth) && hasOpenWindow(s),
       },
       {
         id: 'appliances',
         label: 'Install Retro Fridge, Farmhouse Stove & Sink Counter',
+        action: { kind: 'category', category: 'kitchen' },
         check: (s) => hasItem(s, 'retro_fridge') && hasItem(s, 'kitchen_stove') && hasItem(s, 'kitchen_sink'),
       },
       {
         id: 'dining',
         label: 'Set up a Dining Table with at least 2 Wood Chairs',
+        action: { kind: 'category', category: 'tables' },
         check: (s) => hasItem(s, 'dining_table') && countItems(s, ['dining_chair']) >= 2,
       },
       {
         id: 'espresso',
         label: 'Stack a Coffee Mug onto a table or counter',
+        action: { kind: 'category', category: 'clutter' },
         check: (s) => hasStacked(s, ['coffee_mug']) && !hasLooseFloorClutter(s),
       },
     ],
@@ -180,22 +194,25 @@ export const BUYER_PROFILES: BuyerProfile[] = [
       ],
     },
     goals: [
-      { id: 'night', label: 'Switch lighting mood to Cozy Night 🌙', check: (s) => s.mood === 'night' },
+      { id: 'night', label: 'Switch lighting mood to Cozy Night 🌙', action: { kind: 'mood', mood: 'night' }, check: (s) => s.mood === 'night' },
       {
         id: 'wood',
         label: 'Lay Walnut Herringbone or Honey Oak flooring',
+        action: { kind: 'room_drawer' },
         check: (s) => ['walnut_herringbone', 'honey_oak'].includes(s.surfaces.floorId),
       },
       {
         id: 'desk_laptop',
         label: 'Place a Study Desk with a Laptop stacked on top',
+        action: { kind: 'category', category: 'tables' },
         check: (s) => hasItem(s, 'study_desk') && hasStacked(s, ['laptop']),
       },
-      { id: 'vinyl', label: 'Add a Record Player for vinyl sessions', check: (s) => hasItem(s, 'vinyl_player') },
-      { id: 'glow', label: 'Turn on at least 1 glowing Lamp or Fairy Lights', check: (s) => hasLitLight(s) },
+      { id: 'vinyl', label: 'Add a Record Player for vinyl sessions', action: { kind: 'category', category: 'clutter' }, check: (s) => hasItem(s, 'vinyl_player') },
+      { id: 'glow', label: 'Turn on at least 1 glowing Lamp or Fairy Lights', action: { kind: 'category', category: 'lighting' }, check: (s) => hasLitLight(s) },
       {
         id: 'lounge',
         label: 'Add cozy lounge seating (Beanbag, Pouf, or Armchair) + Rug',
+        action: { kind: 'category', category: 'seating' },
         check: (s) => countItems(s, ['beanbag', 'pouf_ottoman', 'armchair_cozy', 'sofa_cozy']) >= 1 && countItems(s, ['rug_fringed', 'rug_round']) >= 1,
       },
     ],
@@ -226,12 +243,12 @@ export const BUYER_PROFILES: BuyerProfile[] = [
       ],
     },
     goals: [
-      { id: 'golden', label: 'Set lighting mood to Golden Hour 🌅', check: (s) => s.mood === 'golden' },
-      { id: 'bed_rug', label: 'Add a Cozy Bed and a soft Rug', check: (s) => hasItem(s, 'cozy_bed') && countItems(s, ['rug_fringed', 'rug_round']) >= 1 },
-      { id: 'arch_win', label: 'Carve an Arched Window (with blinds open)', check: (s) => hasOpenWindow(s, ['window_arch']) },
-      { id: 'mirror', label: 'Hang an Arch Mirror on either wall', check: (s) => hasItem(s, 'arch_mirror') },
-      { id: 'greenery', label: 'Place at least 2 Plants & tidy floor clutter', check: (s) => countItems(s, ['monstera_plant', 'mini_succulent']) >= 2 && !hasLooseFloorClutter(s) },
-      { id: 'warm_lamp', label: 'Add a glowing Table Lamp or Fairy Lights', check: (s) => hasLitLight(s, ['table_lamp', 'string_lights', 'floor_lamp']) },
+      { id: 'golden', label: 'Set lighting mood to Golden Hour 🌅', action: { kind: 'mood', mood: 'golden' }, check: (s) => s.mood === 'golden' },
+      { id: 'bed_rug', label: 'Add a Cozy Bed and a soft Rug', action: { kind: 'category', category: 'bedroom' }, check: (s) => hasItem(s, 'cozy_bed') && countItems(s, ['rug_fringed', 'rug_round']) >= 1 },
+      { id: 'arch_win', label: 'Carve an Arched Window (with blinds open)', action: { kind: 'category', category: 'openings' }, check: (s) => hasOpenWindow(s, ['window_arch']) },
+      { id: 'mirror', label: 'Hang an Arch Mirror on either wall', action: { kind: 'category', category: 'wall_art' }, check: (s) => hasItem(s, 'arch_mirror') },
+      { id: 'greenery', label: 'Place at least 2 Plants & tidy floor clutter', action: { kind: 'category', category: 'plants' }, check: (s) => countItems(s, ['monstera_plant', 'mini_succulent']) >= 2 && !hasLooseFloorClutter(s) },
+      { id: 'warm_lamp', label: 'Add a glowing Table Lamp or Fairy Lights', action: { kind: 'category', category: 'lighting' }, check: (s) => hasLitLight(s, ['table_lamp', 'string_lights', 'floor_lamp']) },
     ],
   },
   {
@@ -263,12 +280,13 @@ export const BUYER_PROFILES: BuyerProfile[] = [
       {
         id: 'oak',
         label: 'Lay Honey Oak or Walnut Herringbone floor',
+        action: { kind: 'room_drawer' },
         check: (s) => ['honey_oak', 'walnut_herringbone'].includes(s.surfaces.floorId),
       },
-      { id: 'reading_set', label: 'Place a Bookcase, Armchair & Coffee Table', check: (s) => hasItem(s, 'bookcase') && hasItem(s, 'armchair_cozy') && hasItem(s, 'coffee_table') },
-      { id: 'books_stacked', label: 'Stack a Book Stack neatly onto a table', check: (s) => hasStacked(s, ['book_stack']) && !hasLooseFloorClutter(s) },
-      { id: 'lamp_sun', label: 'Turn on a Floor Lamp & open Window Blinds', check: (s) => hasLitLight(s, ['floor_lamp']) && hasOpenWindow(s) },
-      { id: 'wall_decor', label: 'Hang framed Wall Art or a Wall Clock', check: (s) => countItems(s, ['wall_art_large', 'wall_art_small', 'wall_clock']) >= 1 },
+      { id: 'reading_set', label: 'Place a Bookcase, Armchair & Coffee Table', action: { kind: 'category', category: 'storage' }, check: (s) => hasItem(s, 'bookcase') && hasItem(s, 'armchair_cozy') && hasItem(s, 'coffee_table') },
+      { id: 'books_stacked', label: 'Stack a Book Stack neatly onto a table', action: { kind: 'category', category: 'clutter' }, check: (s) => hasStacked(s, ['book_stack']) && !hasLooseFloorClutter(s) },
+      { id: 'lamp_sun', label: 'Turn on a Floor Lamp & open Window Blinds', action: { kind: 'category', category: 'lighting' }, check: (s) => hasLitLight(s, ['floor_lamp']) && hasOpenWindow(s) },
+      { id: 'wall_decor', label: 'Hang framed Wall Art or a Wall Clock', action: { kind: 'category', category: 'wall_art' }, check: (s) => countItems(s, ['wall_art_large', 'wall_art_small', 'wall_clock']) >= 1 },
     ],
   },
 ];
@@ -278,6 +296,7 @@ export function evaluateBuyer(buyer: BuyerProfile, state: RoomState): BuyerEvalu
     id: g.id,
     label: g.label,
     done: g.check(state),
+    action: g.action,
   }));
   const doneCount = goals.filter((g) => g.done).length;
   const totalCount = goals.length;

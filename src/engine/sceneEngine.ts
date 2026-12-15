@@ -29,6 +29,8 @@ interface FloatingHeart {
 export interface EngineCallbacks {
   onSelect: (uid: string | null) => void;
   onStatusHint?: (msg: string) => void;
+  onSelectionAnchor?: (pos: { x: number; y: number } | null) => void;
+  onFirstInteraction?: () => void;
 }
 
 const SNAP_STEP = 0.10;
@@ -91,6 +93,8 @@ export class SceneEngine {
   private lastTapTime = 0;
   private lastTapUid: string | null = null;
   private floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  private hoveredUid: string | null = null;
+  private lastAnchorScreen: { x: number; y: number } | null = null;
 
   private rafId = 0;
   private clock = new THREE.Clock();
@@ -184,6 +188,8 @@ export class SceneEngine {
     this.scene.add(this.fillLight);
 
     this.scene.add(this.gizmo.group);
+    this.scene.add(this.gizmo.hoverGroup);
+    this.scene.add(this.gizmo.snapMesh);
 
     this.fitCameraForViewport(roomStore.getState());
     this.syncFromState(roomStore.getState());
@@ -884,6 +890,9 @@ export class SceneEngine {
 
   private onPointerDown = (e: PointerEvent): void => {
     if (this.welcomeIdleMode) return;
+    this.callbacks.onFirstInteraction?.();
+    this.gizmo.attachHover(null);
+    this.hoveredUid = null;
     this.renderer.domElement.setPointerCapture(e.pointerId);
     this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
@@ -954,7 +963,35 @@ export class SceneEngine {
   };
 
   private onPointerMove = (e: PointerEvent): void => {
-    if (!this.activePointers.has(e.pointerId)) return;
+    // Desktop hover feedback & cursor affordances when not actively dragging!
+    if (!this.activePointers.has(e.pointerId)) {
+      if (!this.welcomeIdleMode && e.pointerType === 'mouse' && this.dragMode === 'none') {
+        const hit = this.hitTestItem(e.clientX, e.clientY);
+        if (hit.isRotateGizmo) {
+          this.renderer.domElement.style.cursor = 'pointer';
+          this.gizmo.attachHover(null);
+          this.hoveredUid = null;
+        } else if (hit.uid) {
+          this.renderer.domElement.style.cursor = 'grab';
+          if (hit.uid !== this.selectedUid) {
+            if (this.hoveredUid !== hit.uid) {
+              this.hoveredUid = hit.uid;
+              this.gizmo.attachHover(this.getObjectByUid(hit.uid));
+            }
+          } else {
+            this.gizmo.attachHover(null);
+            this.hoveredUid = null;
+          }
+        } else {
+          this.renderer.domElement.style.cursor = 'default';
+          if (this.hoveredUid !== null) {
+            this.hoveredUid = null;
+            this.gizmo.attachHover(null);
+          }
+        }
+      }
+      return;
+    }
     this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     // Handle 2-finger pinch zoom + pan on mobile/tablet
@@ -1023,6 +1060,7 @@ export class SceneEngine {
       cozyAudio.playPop(0.95);
     }
 
+    this.gizmo.hideSnapSurface();
     this.dragMode = 'none';
     this.dragItemUid = null;
   };
@@ -1127,6 +1165,7 @@ export class SceneEngine {
               const sinF = Math.sin(host.rotation);
               const wx = host.x + (lx * cosF - lz * sinF);
               const wz = host.z + (lx * sinF + lz * cosF);
+              this.gizmo.showSnapSurface(host.x, host.y, host.z, host.rotation, surf);
               roomStore.dispatch(
                 {
                   type: 'MOVE_ITEM',
@@ -1143,6 +1182,7 @@ export class SceneEngine {
           }
         }
       }
+      this.gizmo.hideSnapSurface();
     }
 
     // 3. Floor & Rug placement
@@ -1277,6 +1317,28 @@ export class SceneEngine {
 
     this.gizmo.update(elapsed);
     this.renderer.render(this.scene, this.camera);
+
+    // Emit smooth throttled 2D screen anchor for the floating quick-action bar above the selected item
+    if (this.callbacks.onSelectionAnchor) {
+      const worldAnchor = !this.welcomeIdleMode && this.dragMode !== 'item' ? this.gizmo.getTopAnchorWorld() : null;
+      if (worldAnchor) {
+        worldAnchor.project(this.camera);
+        const rect = this.renderer.domElement.getBoundingClientRect();
+        const sx = Math.round(rect.left + (worldAnchor.x * 0.5 + 0.5) * rect.width);
+        const sy = Math.round(rect.top + (-worldAnchor.y * 0.5 + 0.5) * rect.height);
+        if (
+          !this.lastAnchorScreen ||
+          Math.abs(this.lastAnchorScreen.x - sx) > 1 ||
+          Math.abs(this.lastAnchorScreen.y - sy) > 1
+        ) {
+          this.lastAnchorScreen = { x: sx, y: sy };
+          this.callbacks.onSelectionAnchor(this.lastAnchorScreen);
+        }
+      } else if (this.lastAnchorScreen !== null) {
+        this.lastAnchorScreen = null;
+        this.callbacks.onSelectionAnchor(null);
+      }
+    }
   };
 
   private exposeDebugHook(): void {

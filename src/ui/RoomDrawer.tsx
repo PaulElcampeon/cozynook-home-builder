@@ -4,6 +4,7 @@ import { FLOOR_PRESETS, TRIM_COLORS, WALL_COLORS, WALL_PATTERNS } from '../data/
 import { RoomDimensions, RoomSurfaces } from '../store/types';
 
 interface Props {
+  alignRight?: boolean;
   dimensions: RoomDimensions;
   surfaces: RoomSurfaces;
   onChangeDimensions: (dims: Partial<RoomDimensions>) => void;
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export const RoomDrawer: React.FC<Props> = ({
+  alignRight = false,
   dimensions,
   surfaces,
   onChangeDimensions,
@@ -44,7 +46,7 @@ export const RoomDrawer: React.FC<Props> = ({
   const activeColor = wallTarget === 'west' ? surfaces.wallColorWest : surfaces.wallColorNorth;
 
   return (
-    <aside className="drawer-panel panel-glass" data-testid="room-drawer">
+    <aside className={`drawer-panel panel-glass ${alignRight ? 'drawer-right' : ''}`} data-testid="room-drawer">
       <div className="drawer-header">
         <h2 className="drawer-title">Room Size &amp; Paint</h2>
         <button type="button" className="btn-icon" onClick={onClose} title="Close">

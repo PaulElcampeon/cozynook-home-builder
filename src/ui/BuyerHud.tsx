@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { CheckCircle2, ChevronDown, ChevronUp, Circle, Sparkles, Star } from 'lucide-react';
-import { BuyerEvaluation, BuyerProfile } from '../data/buyers';
+import { ArrowUpRight, CheckCircle2, ChevronDown, ChevronUp, Circle, Sparkles, Star } from 'lucide-react';
+import { BuyerEvaluation, BuyerGoalAction, BuyerProfile } from '../data/buyers';
 
 interface Props {
   buyer: BuyerProfile;
   evaluation: BuyerEvaluation;
+  onGoalClick: (action?: BuyerGoalAction) => void;
   onSellHouse: () => void;
   onSwitchBuyer: () => void;
 }
@@ -12,6 +13,7 @@ interface Props {
 export const BuyerHud: React.FC<Props> = ({
   buyer,
   evaluation,
+  onGoalClick,
   onSellHouse,
   onSwitchBuyer,
 }) => {
@@ -54,13 +56,25 @@ export const BuyerHud: React.FC<Props> = ({
 
           <ul className="buyer-goal-list">
             {evaluation.goals.map((g) => (
-              <li key={g.id} className={g.done ? 'done' : ''}>
-                {g.done ? (
-                  <CheckCircle2 size={14} color="#2ea663" style={{ flexShrink: 0, marginTop: 1 }} />
-                ) : (
-                  <Circle size={14} color="#b8a58e" style={{ flexShrink: 0, marginTop: 1 }} />
-                )}
-                <span>{g.label}</span>
+              <li key={g.id} className={g.done ? 'done' : 'clickable'}>
+                <button
+                  type="button"
+                  className="buyer-goal-btn"
+                  data-testid={`buyer-goal-${g.id}`}
+                  disabled={g.done}
+                  onClick={() => onGoalClick(g.action)}
+                  title={g.done ? 'Completed!' : 'Tap to jump straight to what you need'}
+                >
+                  {g.done ? (
+                    <CheckCircle2 size={14} color="#2ea663" style={{ flexShrink: 0, marginTop: 1 }} />
+                  ) : (
+                    <Circle size={14} color="#b8a58e" style={{ flexShrink: 0, marginTop: 1 }} />
+                  )}
+                  <span style={{ flex: 1 }}>{g.label}</span>
+                  {!g.done && g.action && (
+                    <ArrowUpRight size={13} className="goal-jump-icon" />
+                  )}
+                </button>
               </li>
             ))}
           </ul>

@@ -3,6 +3,7 @@ import {
   Camera,
   Heart,
   Home,
+  LocateFixed,
   Moon,
   Music,
   Redo2,
@@ -145,8 +146,8 @@ export const TopBar: React.FC<Props> = ({
         >
           <ZoomIn size={16} />
         </button>
-        <button type="button" className="btn-icon hide-tablet" onClick={onResetCam} title="Reset Camera">
-          <Home size={15} />
+        <button type="button" className="btn-icon" data-testid="reset-cam-btn" onClick={onResetCam} title="Reset Camera View">
+          <LocateFixed size={15} />
         </button>
 
         <button
