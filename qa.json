@@ -1,0 +1,71 @@
+{
+  "baseUrl": "http://127.0.0.1:4173",
+  "readySelector": "none",
+  "scenarios": [
+    {
+      "name": "desktop-full-walkthrough",
+      "preset": "desktop",
+      "checkImages": true,
+      "steps": [
+        { "action": "wait", "ms": 1400 },
+        { "action": "assertVisible", "selector": "[data-testid='welcome-overlay']" },
+        { "action": "assertEval", "expr": "window.__COZYNOOK__.getItemCount() >= 15" },
+        { "action": "screenshot", "file": "01-desktop-welcome.png" },
+        { "action": "click", "selector": "[data-testid='start-playing-btn']" },
+        { "action": "wait", "ms": 700 },
+        { "action": "assertVisible", "selector": "[data-testid='catalog-tray']" },
+        { "action": "eval", "code": "window.__COZYNOOK__.selectItem('lr_chair');" },
+        { "action": "wait", "ms": 500 },
+        { "action": "assertVisible", "selector": "[data-testid='item-inspector']" },
+        { "action": "screenshot", "file": "02-desktop-play-selected.png" },
+        { "action": "click", "selector": "[data-testid='room-drawer-btn']" },
+        { "action": "wait", "ms": 400 },
+        { "action": "assertVisible", "selector": "[data-testid='room-drawer']" },
+        { "action": "screenshot", "file": "03-desktop-room-drawer.png" },
+        { "action": "click", "selector": "[data-testid='room-drawer-btn']" },
+        { "action": "click", "selector": "[data-testid='mood-night']" },
+        { "action": "eval", "code": "window.__COZYNOOK__.selectItem(null);" },
+        { "action": "wait", "ms": 600 },
+        { "action": "screenshot", "file": "04-desktop-cozy-night.png" }
+      ]
+    },
+    {
+      "name": "tablet-play",
+      "preset": "tablet",
+      "steps": [
+        { "action": "wait", "ms": 1200 },
+        { "action": "click", "selector": "[data-testid='start-playing-btn']" },
+        { "action": "wait", "ms": 600 },
+        { "action": "eval", "code": "window.__COZYNOOK__.selectItem('lr_sofa');" },
+        { "action": "wait", "ms": 400 },
+        { "action": "screenshot", "file": "05-tablet-play.png" }
+      ]
+    },
+    {
+      "name": "mobile-portrait",
+      "preset": "mobile-portrait",
+      "steps": [
+        { "action": "wait", "ms": 1300 },
+        { "action": "assertVisible", "selector": "[data-testid='welcome-overlay']" },
+        { "action": "screenshot", "file": "06-mobile-portrait-welcome.png" },
+        { "action": "click", "selector": "[data-testid='start-playing-btn']" },
+        { "action": "wait", "ms": 700 },
+        { "action": "assertVisible", "selector": "[data-testid='catalog-tray']" },
+        { "action": "screenshot", "file": "07-mobile-portrait-play.png" },
+        { "action": "click", "selector": "[data-testid='room-drawer-btn']" },
+        { "action": "wait", "ms": 400 },
+        { "action": "screenshot", "file": "08-mobile-portrait-drawer.png" }
+      ]
+    },
+    {
+      "name": "mobile-landscape",
+      "preset": "mobile-landscape",
+      "steps": [
+        { "action": "wait", "ms": 1200 },
+        { "action": "click", "selector": "[data-testid='start-playing-btn']" },
+        { "action": "wait", "ms": 600 },
+        { "action": "screenshot", "file": "09-mobile-landscape-play.png" }
+      ]
+    }
+  ]
+}

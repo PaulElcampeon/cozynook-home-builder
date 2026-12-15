@@ -1,0 +1,1255 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { cozyAudio } from '../audio/cozyAudio';
+import { CATALOG_MAP } from '../data/catalog';
+import { MOOD_CONFIGS } from '../data/surfaces';
+import { generateUid, roomStore } from '../store/roomStore';
+import { LightingMood, PlacedItem, RoomState, WallSide } from '../store/types';
+import { GizmoManager } from './gizmoManager';
+import { buildRoom, BuiltRoom, FLOOR_SLAB_HEIGHT, wallToWorld } from './roomBuilder';
+import { createBackdropGridTexture } from './textures';
+
+interface ManagedObject {
+  uid: string;
+  catalogId: string;
+  group: THREE.Group;
+  pointLight?: THREE.PointLight;
+  bounceT: number;
+  baseScaleY: number;
+}
+
+interface FloatingHeart {
+  mesh: THREE.Mesh;
+  age: number;
+  vx: number;
+  vy: number;
+  vz: number;
+}
+
+export interface EngineCallbacks {
+  onSelect: (uid: string | null) => void;
+  onStatusHint?: (msg: string) => void;
+}
+
+const SNAP_STEP = 0.10;
+
+function snap(v: number): number {
+  return Math.round(v / SNAP_STEP) * SNAP_STEP;
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+export class SceneEngine {
+  private container: HTMLElement;
+  private callbacks: EngineCallbacks;
+  private renderer: THREE.WebGLRenderer;
+  private scene: THREE.Scene;
+  private camera: THREE.OrthographicCamera;
+  private loader = new GLTFLoader();
+  private modelCache = new Map<string, Promise<THREE.Group>>();
+
+  private backdropPlane: THREE.Mesh;
+  private ambientLight: THREE.AmbientLight;
+  private hemiLight: THREE.HemisphereLight;
+  private sunLight: THREE.DirectionalLight;
+  private fillLight: THREE.DirectionalLight;
+
+  private builtRoom: BuiltRoom | null = null;
+  private roomStructKey = '';
+  private objects = new Map<string, ManagedObject>();
+  private gizmo = new GizmoManager();
+  private hearts: FloatingHeart[] = [];
+
+  // Camera spherical orbit state (smooth damped)
+  private targetAzimuth = Math.PI / 4; // 45 deg true iso
+  private targetElevation = 0.615; // ~35.26 deg
+  private targetZoom = 1.0;
+  private targetPan = new THREE.Vector3(0, 0.85, 0);
+  private azimuth = Math.PI / 4;
+  private elevation = 0.615;
+  private zoom = 1.0;
+  private pan = new THREE.Vector3(0, 0.85, 0);
+  private baseFrustum = 10.5;
+  private closeUpMode = false;
+  private welcomeIdleMode = true;
+  private freeOrbit360 = false;
+
+  // Selection & Pointer/Touch interaction state
+  private selectedUid: string | null = null;
+  private raycaster = new THREE.Raycaster();
+  private activePointers = new Map<number, { x: number; y: number }>();
+  private dragMode: 'none' | 'orbit' | 'pan' | 'item' | 'pinch' = 'none';
+  private dragItemUid: string | null = null;
+  private dragStartClient = { x: 0, y: 0 };
+  private dragMoved = false;
+  private dragOffset = new THREE.Vector3();
+  private lastPointer = { x: 0, y: 0 };
+  private lastPinchDist = 0;
+  private lastPinchCenter = { x: 0, y: 0 };
+  private lastTapTime = 0;
+  private lastTapUid: string | null = null;
+  private floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+  private rafId = 0;
+  private clock = new THREE.Clock();
+  private disposed = false;
+  private unsubStore: () => void;
+
+  constructor(container: HTMLElement, callbacks: EngineCallbacks) {
+    this.container = container;
+    this.callbacks = callbacks;
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color('#F5EFE5');
+
+    const w = Math.max(1, container.clientWidth);
+    const h = Math.max(1, container.clientHeight);
+    const aspect = w / h;
+    this.camera = new THREE.OrthographicCamera(
+      (-this.baseFrustum * aspect) / 2,
+      (this.baseFrustum * aspect) / 2,
+      this.baseFrustum / 2,
+      -this.baseFrustum / 2,
+      -40,
+      90
+    );
+
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: false,
+      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(w, h);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    this.renderer.domElement.style.display = 'block';
+    this.renderer.domElement.style.width = '100%';
+    this.renderer.domElement.style.height = '100%';
+    this.renderer.domElement.style.touchAction = 'none';
+    this.renderer.domElement.style.userSelect = 'none';
+    container.appendChild(this.renderer.domElement);
+
+    // Studio backdrop isometric grid plane underneath the raised diorama slab
+    // Uses MeshBasicMaterial so both Day and Cozy Night keep a crisp subtle studio grid!
+    const gridTex = createBackdropGridTexture('#F5EFE5', '#E5DBCC');
+    const bgGeo = new THREE.PlaneGeometry(52, 52);
+    const bgMat = new THREE.MeshBasicMaterial({ map: gridTex });
+    this.backdropPlane = new THREE.Mesh(bgGeo, bgMat);
+    this.backdropPlane.rotation.x = -Math.PI / 2;
+    this.backdropPlane.position.y = -FLOOR_SLAB_HEIGHT - 0.048;
+    this.scene.add(this.backdropPlane);
+
+    // Subtle shadow-catcher right under the diorama platform
+    const shadowCatcher = new THREE.Mesh(
+      new THREE.PlaneGeometry(24, 24),
+      new THREE.ShadowMaterial({ opacity: 0.16 })
+    );
+    shadowCatcher.rotation.x = -Math.PI / 2;
+    shadowCatcher.position.y = -FLOOR_SLAB_HEIGHT - 0.044;
+    shadowCatcher.receiveShadow = true;
+    this.scene.add(shadowCatcher);
+
+    // Warm Cozy Lighting Rig
+    this.ambientLight = new THREE.AmbientLight('#FFF7EA', 0.55);
+    this.scene.add(this.ambientLight);
+
+    this.hemiLight = new THREE.HemisphereLight('#FFFDF7', '#D9C2A5', 0.72);
+    this.scene.add(this.hemiLight);
+
+    const isMobile = Math.min(w, h) < 700;
+    this.sunLight = new THREE.DirectionalLight('#FFF4DF', 1.42);
+    this.sunLight.position.set(8.5, 13.0, 9.5);
+    this.sunLight.castShadow = true;
+    this.sunLight.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
+    this.sunLight.shadow.camera.left = -7.5;
+    this.sunLight.shadow.camera.right = 7.5;
+    this.sunLight.shadow.camera.top = 7.5;
+    this.sunLight.shadow.camera.bottom = -7.5;
+    this.sunLight.shadow.camera.near = 1;
+    this.sunLight.shadow.camera.far = 36;
+    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.normalBias = 0.025;
+    this.scene.add(this.sunLight);
+
+    this.fillLight = new THREE.DirectionalLight('#D4E6FA', 0.42);
+    this.fillLight.position.set(-9, 8, -5);
+    this.scene.add(this.fillLight);
+
+    this.scene.add(this.gizmo.group);
+
+    this.fitCameraForViewport(roomStore.getState());
+    this.syncFromState(roomStore.getState());
+    this.unsubStore = roomStore.subscribe((next) => this.syncFromState(next));
+
+    this.bindEvents();
+    this.exposeDebugHook();
+    this.animate();
+  }
+
+  // ---- PUBLIC CONTROLS ----
+
+  setWelcomeIdle(idle: boolean): void {
+    this.welcomeIdleMode = idle;
+    const state = roomStore.getState();
+    if (idle) {
+      const w = this.container.clientWidth || 1280;
+      const h = this.container.clientHeight || 800;
+      if (w / h < 0.75) {
+        // On mobile portrait welcome screen, lift the room into the upper half above the welcome sheet!
+        this.targetPan.set(0, -1.65, 0);
+        this.pan.copy(this.targetPan);
+      } else {
+        // On desktop/landscape welcome screen, shift room subtly right of the welcome card!
+        this.targetPan.set(-1.1, state.dimensions.height * 0.28, 1.1);
+        this.pan.copy(this.targetPan);
+      }
+    } else {
+      this.resetCamera();
+    }
+  }
+
+  rotateCameraStep(dir: -1 | 1): void {
+    cozyAudio.playTick(dir > 0 ? 1.05 : 0.92);
+    this.targetAzimuth += dir * (Math.PI / 4);
+    if (!this.freeOrbit360) {
+      this.targetAzimuth = clamp(this.targetAzimuth, -0.30, Math.PI * 0.5 + 0.30);
+    }
+  }
+
+  toggleFreeOrbit(): boolean {
+    this.freeOrbit360 = !this.freeOrbit360;
+    cozyAudio.playTick(1.1);
+    if (!this.freeOrbit360) {
+      this.targetAzimuth = clamp(this.targetAzimuth, -0.25, Math.PI * 0.5 + 0.25);
+    }
+    return this.freeOrbit360;
+  }
+
+  toggleCloseUp(): boolean {
+    this.closeUpMode = !this.closeUpMode;
+    cozyAudio.playTick(this.closeUpMode ? 1.18 : 0.88);
+    if (this.closeUpMode) {
+      this.targetZoom = this.getDefaultZoom(roomStore.getState()) * 1.65;
+      this.targetElevation = 0.42;
+      if (this.selectedUid) {
+        const obj = this.getObjectByUid(this.selectedUid);
+        if (obj) {
+          const box = new THREE.Box3().setFromObject(obj);
+          box.getCenter(this.targetPan);
+        }
+      }
+    } else {
+      this.resetCamera();
+    }
+    return this.closeUpMode;
+  }
+
+  resetCamera(): void {
+    const state = roomStore.getState();
+    this.closeUpMode = false;
+    this.targetAzimuth = Math.PI / 4;
+    this.targetElevation = 0.615;
+    this.targetPan.set(0, state.dimensions.height * 0.28, 0);
+    this.targetZoom = this.getDefaultZoom(state);
+  }
+
+  zoomBy(factor: number): void {
+    this.targetZoom = clamp(this.targetZoom * factor, 0.55, 3.2);
+  }
+
+  selectItem(uid: string | null): void {
+    this.selectedUid = uid;
+    this.refreshGizmo();
+    this.callbacks.onSelect(uid);
+  }
+
+  /** Spawns a catalog item cleanly in an open spot (floor, surface, or wall) and selects it! */
+  spawnCatalogItem(catalogId: string): PlacedItem | null {
+    const def = CATALOG_MAP[catalogId];
+    if (!def) return null;
+    const state = roomStore.getState();
+    const { width, depth, height } = state.dimensions;
+    const uid = generateUid(catalogId.slice(0, 4));
+
+    let item: PlacedItem;
+    if (def.placement === 'wall' || def.placement === 'opening') {
+      // Pick wall with fewer items, and find clear spot along wall
+      const northItems = state.items.filter((i) => i.wall === 'north');
+      const westItems = state.items.filter((i) => i.wall === 'west');
+      const wall: WallSide = northItems.length <= westItems.length ? 'north' : 'west';
+      const wallLen = wall === 'north' ? width : depth;
+      let wallPos = wallLen * 0.5;
+      const existing = state.items.filter((i) => i.wall === wall && i.wallPos !== undefined);
+      // Try offsets until clear
+      const candidates = [0.5, 0.3, 0.7, 0.22, 0.78, 0.42, 0.58];
+      for (const frac of candidates) {
+        const p = clamp(wallLen * frac, def.size[0] / 2 + 0.3, wallLen - def.size[0] / 2 - 0.3);
+        const collides = existing.some((e) => Math.abs((e.wallPos ?? 0) - p) < (def.size[0] * 0.65));
+        if (!collides) {
+          wallPos = p;
+          break;
+        }
+      }
+      const mountY = def.id.startsWith('door_')
+        ? 0
+        : clamp(def.defaultMountY ?? 1.4, 0.6, height - def.size[1] - 0.15);
+      item = {
+        uid,
+        catalogId,
+        x: 0,
+        y: mountY,
+        z: 0,
+        rotation: wall === 'west' ? Math.PI / 2 : 0,
+        wall,
+        wallPos: snap(wallPos),
+        colors: {},
+        active: def.interactive === 'light' ? true : false,
+      };
+    } else if (def.placement === 'surface') {
+      // Try to place right on top of a coffee table / desk / counter / side table if one exists!
+      let placedX = 0;
+      let placedY = 0;
+      let placedZ = 0;
+      let parentUid: string | undefined;
+      const host = state.items.find((i) => {
+        const d = CATALOG_MAP[i.catalogId];
+        return d && d.surfaces && d.surfaces.length > 0 && !i.wall;
+      });
+      if (host) {
+        const hDef = CATALOG_MAP[host.catalogId];
+        const surf = hDef.surfaces![0];
+        const jitter = (Math.random() - 0.5) * 0.25;
+        placedX = host.x + jitter;
+        placedY = host.y + surf.y;
+        placedZ = host.z + (Math.random() - 0.5) * 0.18;
+        parentUid = host.uid;
+      }
+      item = {
+        uid,
+        catalogId,
+        x: snap(placedX),
+        y: placedY,
+        z: snap(placedZ),
+        rotation: 0,
+        colors: {},
+        active: def.interactive === 'light' ? true : undefined,
+        parentUid,
+      };
+    } else {
+      // Floor or rug item: find an open spot near center
+      let px = 0;
+      let pz = 0;
+      const offsets = [
+        [0, 0], [0.9, 0.5], [-0.9, 0.5], [0.5, -0.9], [-0.5, 1.1], [1.2, -0.4], [-1.2, -0.4],
+      ];
+      const floorItems = state.items.filter((i) => !i.wall && CATALOG_MAP[i.catalogId]?.placement === 'floor');
+      for (const [ox, oz] of offsets) {
+        const cx = clamp(ox, -width / 2 + 0.6, width / 2 - 0.6);
+        const cz = clamp(oz, -depth / 2 + 0.6, depth / 2 - 0.6);
+        const busy = floorItems.some((f) => Math.hypot(f.x - cx, f.z - cz) < 0.72);
+        if (!busy || def.placement === 'rug') {
+          px = cx;
+          pz = cz;
+          break;
+        }
+      }
+      item = {
+        uid,
+        catalogId,
+        x: snap(px),
+        y: 0,
+        z: snap(pz),
+        rotation: 0,
+        colors: {},
+        active: def.interactive === 'light' ? true : undefined,
+      };
+    }
+
+    roomStore.dispatch({ type: 'PLACE_ITEM', item });
+    cozyAudio.playPop(1.08);
+    this.selectItem(uid);
+    return item;
+  }
+
+  rotateSelected(): void {
+    if (!this.selectedUid) return;
+    const item = roomStore.findItem(this.selectedUid);
+    if (!item) return;
+    const def = CATALOG_MAP[item.catalogId];
+    if (!def) return;
+    if (def.placement === 'wall' || def.placement === 'opening') {
+      // Flip between North and West wall!
+      const state = roomStore.getState();
+      const nextWall: WallSide = item.wall === 'north' ? 'west' : 'north';
+      const wallLen = nextWall === 'north' ? state.dimensions.width : state.dimensions.depth;
+      const nextPos = clamp(item.wallPos ?? wallLen / 2, def.size[0] / 2 + 0.25, wallLen - def.size[0] / 2 - 0.25);
+      roomStore.dispatch({
+        type: 'MOVE_ITEM',
+        uid: item.uid,
+        x: 0,
+        y: item.y,
+        z: 0,
+        wall: nextWall,
+        wallPos: snap(nextPos),
+        rotation: nextWall === 'west' ? Math.PI / 2 : 0,
+      });
+      cozyAudio.playTick(1.1);
+      return;
+    }
+    const nextRot = (Math.round(item.rotation / (Math.PI / 2)) + 1) * (Math.PI / 2);
+    roomStore.dispatch({ type: 'ROTATE_ITEM', uid: item.uid, rotation: nextRot });
+    const managed = this.objects.get(item.uid);
+    if (managed) managed.bounceT = 1.0;
+    cozyAudio.playTick(1.05);
+  }
+
+  duplicateSelected(): void {
+    if (!this.selectedUid) return;
+    const item = roomStore.findItem(this.selectedUid);
+    if (!item) return;
+    const state = roomStore.getState();
+    const uid = generateUid('dup');
+    const copy: PlacedItem = {
+      ...JSON.parse(JSON.stringify(item)),
+      uid,
+      parentUid: undefined,
+    };
+    if (copy.wall) {
+      const wallLen = copy.wall === 'north' ? state.dimensions.width : state.dimensions.depth;
+      copy.wallPos = clamp((copy.wallPos ?? wallLen / 2) + 0.65, 0.5, wallLen - 0.5);
+    } else {
+      copy.x = clamp(copy.x + 0.55, -state.dimensions.width / 2 + 0.4, state.dimensions.width / 2 - 0.4);
+      copy.z = clamp(copy.z + 0.55, -state.dimensions.depth / 2 + 0.4, state.dimensions.depth / 2 - 0.4);
+      copy.y = 0;
+    }
+    roomStore.dispatch({ type: 'PLACE_ITEM', item: copy });
+    cozyAudio.playPop(1.15);
+    this.selectItem(uid);
+  }
+
+  deleteSelected(): void {
+    if (!this.selectedUid) return;
+    const uid = this.selectedUid;
+    this.selectItem(null);
+    roomStore.dispatch({ type: 'DELETE_ITEM', uid });
+    cozyAudio.playDelete();
+  }
+
+  triggerInteraction(uid: string): void {
+    const item = roomStore.findItem(uid);
+    if (!item) return;
+    const def = CATALOG_MAP[item.catalogId];
+    if (!def?.interactive) return;
+
+    if (def.interactive === 'pet') {
+      cozyAudio.playPurr();
+      const obj = this.objects.get(uid);
+      if (obj) {
+        obj.bounceT = 1.0;
+        const pos = new THREE.Vector3();
+        obj.group.getWorldPosition(pos);
+        this.spawnHearts(pos.x, pos.y + 0.34, pos.z);
+      }
+      this.callbacks.onStatusHint?.('Purrrr! The cozy cat loves you 🐱');
+      return;
+    }
+
+    const nextActive = !item.active;
+    roomStore.dispatch({ type: 'TOGGLE_ITEM_ACTIVE', uid, active: nextActive });
+    cozyAudio.playSwitch(nextActive);
+    if (def.interactive === 'blinds') {
+      this.callbacks.onStatusHint?.(nextActive ? 'Blinds lowered 🪟' : 'Blinds opened ☀️');
+    } else if (def.interactive === 'door') {
+      this.callbacks.onStatusHint?.(nextActive ? 'Door opened 🚪' : 'Door closed 🚪');
+    } else if (def.interactive === 'light') {
+      this.callbacks.onStatusHint?.(nextActive ? 'Light turned on 💡' : 'Light turned off');
+    }
+  }
+
+  /** Capture a crisp HUD-free postcard PNG data URL */
+  capturePostcard(): string {
+    const prevGizmo = this.gizmo.group.visible;
+    this.gizmo.group.visible = false;
+    this.renderer.render(this.scene, this.camera);
+    const dataUrl = this.renderer.domElement.toDataURL('image/png');
+    this.gizmo.group.visible = prevGizmo;
+    cozyAudio.playShutter();
+    return dataUrl;
+  }
+
+  // ---- STATE SYNCHRONIZATION ----
+
+  private syncFromState(state: RoomState): void {
+    this.applyMood(state.mood);
+
+    // Build structural signature (dimensions + surfaces + mood + all opening items)
+    const openingsSig = state.items
+      .filter((i) => CATALOG_MAP[i.catalogId]?.placement === 'opening')
+      .map((i) => `${i.uid}:${i.catalogId}:${i.wall}:${i.wallPos}:${i.y}:${i.active ? 1 : 0}:${JSON.stringify(i.colors)}`)
+      .join('|');
+    const structKey = `${state.dimensions.width}x${state.dimensions.depth}x${state.dimensions.height}|${JSON.stringify(state.surfaces)}|${state.mood}|${openingsSig}`;
+
+    if (structKey !== this.roomStructKey) {
+      this.roomStructKey = structKey;
+      if (this.builtRoom) {
+        this.scene.remove(this.builtRoom.group);
+        this.builtRoom.dispose();
+      }
+      this.builtRoom = buildRoom(state);
+      this.scene.add(this.builtRoom.group);
+      // Adjust shadow camera frustum to room size
+      const span = Math.max(state.dimensions.width, state.dimensions.depth) * 1.15;
+      this.sunLight.shadow.camera.left = -span;
+      this.sunLight.shadow.camera.right = span;
+      this.sunLight.shadow.camera.top = span;
+      this.sunLight.shadow.camera.bottom = -span;
+      this.sunLight.shadow.camera.updateProjectionMatrix();
+    }
+
+    // Reconcile non-opening 3D GLB items
+    const activeIds = new Set<string>();
+    for (const item of state.items) {
+      const def = CATALOG_MAP[item.catalogId];
+      if (!def || def.placement === 'opening') continue;
+      activeIds.add(item.uid);
+
+      const existing = this.objects.get(item.uid);
+      if (existing) {
+        this.applyItemTransform(existing, item, state);
+        this.applyItemAppearance(existing, item, state.mood);
+      } else {
+        this.loadAndMountItem(item, state);
+      }
+    }
+
+    // Remove deleted items
+    for (const [uid, managed] of this.objects.entries()) {
+      if (!activeIds.has(uid)) {
+        this.scene.remove(managed.group);
+        this.objects.delete(uid);
+      }
+    }
+
+    // Validate selection still exists
+    if (this.selectedUid && !state.items.some((i) => i.uid === this.selectedUid)) {
+      this.selectedUid = null;
+      this.callbacks.onSelect(null);
+    }
+    this.refreshGizmo();
+  }
+
+  private loadModelTemplate(url: string): Promise<THREE.Group> {
+    let prom = this.modelCache.get(url);
+    if (!prom) {
+      prom = new Promise<THREE.Group>((resolve, reject) => {
+        this.loader.load(
+          url,
+          (gltf) => resolve(gltf.scene),
+          undefined,
+          (err) => reject(err)
+        );
+      });
+      this.modelCache.set(url, prom);
+    }
+    return prom;
+  }
+
+  private loadAndMountItem(item: PlacedItem, state: RoomState): void {
+    const def = CATALOG_MAP[item.catalogId];
+    if (!def?.model) return;
+
+    const group = new THREE.Group();
+    group.userData = { uid: item.uid, catalogId: item.catalogId };
+    const managed: ManagedObject = {
+      uid: item.uid,
+      catalogId: item.catalogId,
+      group,
+      bounceT: 0.75,
+      baseScaleY: 1,
+    };
+
+    // Real warm point light for lamps & string lights!
+    if (def.lightOffset) {
+      const pl = new THREE.PointLight(
+        def.lightColor || '#FFD594',
+        (def.lightIntensity || 1.5) * MOOD_CONFIGS[state.mood].lampMultiplier,
+        def.lightDistance || 5.0,
+        1.7
+      );
+      pl.position.set(def.lightOffset[0], def.lightOffset[1], def.lightOffset[2]);
+      pl.castShadow = false;
+      group.add(pl);
+      managed.pointLight = pl;
+    }
+
+    this.objects.set(item.uid, managed);
+    this.applyItemTransform(managed, item, state);
+    this.scene.add(group);
+
+    this.loadModelTemplate(def.model)
+      .then((template) => {
+        if (this.disposed || !this.objects.has(item.uid)) return;
+        const clone = template.clone(true);
+        const isRug = def.placement === 'rug';
+        clone.traverse((child) => {
+          child.userData.uid = item.uid;
+          if (child instanceof THREE.Mesh) {
+            child.castShadow = !isRug;
+            child.receiveShadow = true;
+            // Clone material so per-item recoloring is completely isolated
+            if (Array.isArray(child.material)) {
+              child.material = child.material.map((m) => m.clone());
+            } else if (child.material) {
+              child.material = child.material.clone();
+            }
+            // Keep original base colors for resetting if needed
+            const mat = child.material as THREE.MeshStandardMaterial;
+            if (mat && mat.color) {
+              mat.userData.defaultColor = mat.color.getHex();
+              mat.userData.defaultEmissive = mat.emissive ? mat.emissive.getHex() : 0x000000;
+              mat.userData.defaultEmissiveIntensity = mat.emissiveIntensity ?? 0;
+            }
+          }
+        });
+        group.add(clone);
+        const latest = roomStore.findItem(item.uid);
+        if (latest) {
+          this.applyItemAppearance(managed, latest, roomStore.getState().mood);
+        }
+        if (this.selectedUid === item.uid) {
+          this.refreshGizmo();
+        }
+      })
+      .catch((err) => {
+        console.warn('[CozyNook] Failed loading GLB:', def.model, err);
+      });
+  }
+
+  private applyItemTransform(managed: ManagedObject, item: PlacedItem, state: RoomState): void {
+    const def = CATALOG_MAP[item.catalogId];
+    if (!def) return;
+    if (def.placement === 'wall' && item.wall) {
+      const pos = wallToWorld(
+        item.wall,
+        item.wallPos ?? state.dimensions.width / 2,
+        item.y,
+        state.dimensions.width,
+        state.dimensions.depth,
+        def.size[2] / 2 + 0.015
+      );
+      managed.group.position.set(pos.x, pos.y, pos.z);
+      managed.group.rotation.set(0, pos.rotY, 0);
+    } else {
+      managed.group.position.set(item.x, item.y, item.z);
+      managed.group.rotation.set(0, item.rotation, 0);
+    }
+  }
+
+  private applyItemAppearance(managed: ManagedObject, item: PlacedItem, mood: LightingMood): void {
+    const def = CATALOG_MAP[item.catalogId];
+    const isLight = def?.interactive === 'light';
+    const isLit = isLight ? item.active !== false : false;
+    const moodMult = MOOD_CONFIGS[mood].lampMultiplier;
+
+    if (managed.pointLight && def) {
+      managed.pointLight.intensity = isLit ? (def.lightIntensity || 1.5) * moodMult : 0;
+    }
+
+    managed.group.traverse((child) => {
+      if (!(child instanceof THREE.Mesh)) return;
+      const mats = Array.isArray(child.material) ? child.material : [child.material];
+      for (const m of mats) {
+        const std = m as THREE.MeshStandardMaterial;
+        if (!std || !std.name) continue;
+        // Strip Blender duplicate suffix like ".001" if ever present
+        const slotName = std.name.replace(/\.\d+$/, '');
+        if (item.colors[slotName]) {
+          std.color.set(item.colors[slotName]);
+        } else if (std.userData.defaultColor !== undefined) {
+          std.color.setHex(std.userData.defaultColor);
+        }
+        if (isLight && (slotName === 'lamp_bulb' || slotName === 'lamp_shade')) {
+          if (isLit) {
+            const glowHex = item.colors.lamp_bulb || (slotName === 'lamp_bulb' ? '#FFE299' : '#FFDFB0');
+            std.emissive.set(glowHex);
+            std.emissiveIntensity = slotName === 'lamp_bulb' ? 2.2 * moodMult : 0.35 * moodMult;
+          } else {
+            std.emissive.set('#000000');
+            std.emissiveIntensity = 0;
+          }
+        }
+      }
+    });
+  }
+
+  private applyMood(mood: LightingMood): void {
+    const cfg = MOOD_CONFIGS[mood];
+    this.scene.background = new THREE.Color(cfg.bgColor);
+    this.ambientLight.color.set(cfg.ambientColor);
+    this.ambientLight.intensity = cfg.ambientIntensity;
+    this.hemiLight.color.set(cfg.hemiSky);
+    this.hemiLight.groundColor.set(cfg.hemiGround);
+    this.hemiLight.intensity = cfg.hemiIntensity;
+    this.sunLight.color.set(cfg.sunColor);
+    this.sunLight.intensity = cfg.sunIntensity;
+    this.sunLight.position.set(...cfg.sunPos);
+    this.fillLight.color.set(cfg.fillColor);
+    this.fillLight.intensity = cfg.fillIntensity;
+
+    const bgMat = this.backdropPlane.material as THREE.MeshBasicMaterial;
+    if (bgMat.userData.mood !== mood) {
+      bgMat.map?.dispose();
+      bgMat.map = createBackdropGridTexture(cfg.bgColor, cfg.gridColor);
+      bgMat.needsUpdate = true;
+      bgMat.userData.mood = mood;
+    }
+  }
+
+  private getObjectByUid(uid: string): THREE.Object3D | null {
+    const managed = this.objects.get(uid);
+    if (managed) return managed.group;
+    const opening = this.builtRoom?.openingRefs.get(uid);
+    if (opening) return opening.group;
+    return null;
+  }
+
+  private refreshGizmo(): void {
+    if (!this.selectedUid) {
+      this.gizmo.attachTo(null);
+      return;
+    }
+    const obj = this.getObjectByUid(this.selectedUid);
+    const item = roomStore.findItem(this.selectedUid);
+    const def = item ? CATALOG_MAP[item.catalogId] : null;
+    const showCrown = def ? def.placement !== 'opening' : true;
+    this.gizmo.attachTo(obj, showCrown);
+  }
+
+  private spawnHearts(x: number, y: number, z: number): void {
+    const mat = new THREE.MeshBasicMaterial({ color: '#FF7B9C', transparent: true, opacity: 1 });
+    for (let i = 0; i < 4; i++) {
+      const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.065, 1), mat.clone());
+      mesh.position.set(x + (Math.random() - 0.5) * 0.22, y + i * 0.05, z + (Math.random() - 0.5) * 0.22);
+      mesh.scale.set(1.1, 1.0, 0.5);
+      this.scene.add(mesh);
+      this.hearts.push({
+        mesh,
+        age: -i * 0.08,
+        vx: (Math.random() - 0.5) * 0.25,
+        vy: 0.72 + Math.random() * 0.22,
+        vz: (Math.random() - 0.5) * 0.25,
+      });
+    }
+  }
+
+  // ---- POINTER & MULTI-TOUCH CONTROLS (DESKTOP + TABLET + MOBILE) ----
+
+  private getDefaultZoom(state: RoomState): number {
+    const w = this.container.clientWidth || 1280;
+    const h = this.container.clientHeight || 800;
+    const aspect = w / h;
+    const diag = Math.hypot(state.dimensions.width, state.dimensions.depth);
+    // Automatically frame generously on both portrait phones and widescreen desktops!
+    const fitSpan = Math.max(diag * 0.92, state.dimensions.height * 2.15);
+    let z = this.baseFrustum / fitSpan;
+    if (aspect < 0.75) {
+      // Portrait phone: fit width cleanly!
+      z = Math.min(z, (this.baseFrustum * aspect) / (diag * 1.06));
+    } else if (aspect < 1.15) {
+      z *= 0.92;
+    }
+    return clamp(z, 0.55, 1.55);
+  }
+
+  private fitCameraForViewport(state: RoomState): void {
+    this.targetZoom = this.getDefaultZoom(state);
+    this.zoom = this.targetZoom;
+    this.targetPan.set(0, state.dimensions.height * 0.28, 0);
+    this.pan.copy(this.targetPan);
+  }
+
+  private clientToNDC(clientX: number, clientY: number): THREE.Vector2 {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    return new THREE.Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1
+    );
+  }
+
+  private hitTestItem(clientX: number, clientY: number): { uid: string | null; isRotateGizmo: boolean; point?: THREE.Vector3 } {
+    this.raycaster.setFromCamera(this.clientToNDC(clientX, clientY), this.camera);
+
+    // 1. Check floating rotate gizmo crown first!
+    if (this.gizmo.group.visible) {
+      const gizHits = this.raycaster.intersectObject(this.gizmo.rotateHitMesh, false);
+      if (gizHits.length > 0) {
+        return { uid: this.selectedUid, isRotateGizmo: true };
+      }
+    }
+
+    // 2. Check all furniture objects + wall openings
+    const targets: THREE.Object3D[] = [];
+    for (const m of this.objects.values()) targets.push(m.group);
+    if (this.builtRoom) {
+      for (const ref of this.builtRoom.openingRefs.values()) targets.push(ref.group);
+    }
+
+    const hits = this.raycaster.intersectObjects(targets, true);
+    // Prefer non-rug items over rugs when clicking something sitting on top of a rug!
+    let rugFallback: { uid: string; point: THREE.Vector3 } | null = null;
+    for (const hit of hits) {
+      let curr: THREE.Object3D | null = hit.object;
+      let foundUid: string | null = null;
+      while (curr) {
+        if (curr.userData?.uid) {
+          foundUid = curr.userData.uid;
+          break;
+        }
+        curr = curr.parent;
+      }
+      if (!foundUid) continue;
+      const item = roomStore.findItem(foundUid);
+      const def = item ? CATALOG_MAP[item.catalogId] : null;
+      if (def?.placement === 'rug') {
+        if (!rugFallback) rugFallback = { uid: foundUid, point: hit.point };
+        continue;
+      }
+      return { uid: foundUid, isRotateGizmo: false, point: hit.point };
+    }
+    if (rugFallback) return { uid: rugFallback.uid, isRotateGizmo: false, point: rugFallback.point };
+    return { uid: null, isRotateGizmo: false };
+  }
+
+  private onPointerDown = (e: PointerEvent): void => {
+    if (this.welcomeIdleMode) return;
+    this.renderer.domElement.setPointerCapture(e.pointerId);
+    this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // Multi-touch (2 fingers): pinch to zoom + 2-finger drag to pan!
+    if (this.activePointers.size === 2) {
+      const pts = Array.from(this.activePointers.values());
+      this.dragMode = 'pinch';
+      this.dragItemUid = null;
+      this.lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      this.lastPinchCenter = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      return;
+    }
+
+    this.dragStartClient = { x: e.clientX, y: e.clientY };
+    this.lastPointer = { x: e.clientX, y: e.clientY };
+    this.dragMoved = false;
+
+    // Right-click or middle-click or Shift+click pans camera
+    if (e.button === 2 || e.button === 1 || e.shiftKey) {
+      this.dragMode = 'pan';
+      return;
+    }
+
+    const hit = this.hitTestItem(e.clientX, e.clientY);
+    if (hit.isRotateGizmo) {
+      this.rotateSelected();
+      this.dragMode = 'none';
+      return;
+    }
+
+    if (hit.uid) {
+      const now = performance.now();
+      const isDoubleTap = hit.uid === this.lastTapUid && now - this.lastTapTime < 340;
+      this.lastTapTime = now;
+      this.lastTapUid = hit.uid;
+
+      if (this.selectedUid !== hit.uid) {
+        this.selectItem(hit.uid);
+        cozyAudio.playTick(0.96);
+      }
+
+      if (isDoubleTap) {
+        this.triggerInteraction(hit.uid);
+        this.dragMode = 'none';
+        return;
+      }
+
+      // Prepare smooth item drag (checkpoints undo only once actual drag movement starts!)
+      this.dragMode = 'item';
+      this.dragItemUid = hit.uid;
+      const item = roomStore.findItem(hit.uid);
+      if (item && hit.point && !item.wall) {
+        this.dragOffset.set(item.x - hit.point.x, 0, item.z - hit.point.z);
+      } else {
+        this.dragOffset.set(0, 0, 0);
+      }
+      return;
+    }
+
+    // Clicked empty space: start gentle orbit (and deselect on clean click without drag)
+    this.dragMode = 'orbit';
+    this.dragItemUid = null;
+  };
+
+  private onPointerMove = (e: PointerEvent): void => {
+    if (!this.activePointers.has(e.pointerId)) return;
+    this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // Handle 2-finger pinch zoom + pan on mobile/tablet
+    if (this.dragMode === 'pinch' && this.activePointers.size >= 2) {
+      const pts = Array.from(this.activePointers.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const center = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      if (this.lastPinchDist > 5) {
+        this.zoomBy(dist / this.lastPinchDist);
+      }
+      this.applyPanDelta(center.x - this.lastPinchCenter.x, center.y - this.lastPinchCenter.y);
+      this.lastPinchDist = dist;
+      this.lastPinchCenter = center;
+      return;
+    }
+
+    const dx = e.clientX - this.lastPointer.x;
+    const dy = e.clientY - this.lastPointer.y;
+    this.lastPointer = { x: e.clientX, y: e.clientY };
+
+    const totalDist = Math.hypot(e.clientX - this.dragStartClient.x, e.clientY - this.dragStartClient.y);
+    if (totalDist > 6 && !this.dragMoved) {
+      this.dragMoved = true;
+      if (this.dragMode === 'item') {
+        roomStore.checkpoint();
+      }
+    }
+
+    if (this.dragMode === 'orbit') {
+      this.targetAzimuth -= dx * 0.0068;
+      if (!this.freeOrbit360) {
+        this.targetAzimuth = clamp(this.targetAzimuth, -0.28, Math.PI * 0.5 + 0.28);
+      }
+      this.targetElevation = clamp(this.targetElevation + dy * 0.0052, 0.28, 1.15);
+      return;
+    }
+
+    if (this.dragMode === 'pan') {
+      this.applyPanDelta(dx, dy);
+      return;
+    }
+
+    if (this.dragMode === 'item' && this.dragMoved && this.dragItemUid) {
+      this.dragItemToClient(this.dragItemUid, e.clientX, e.clientY, e.altKey);
+    }
+  };
+
+  private onPointerUp = (e: PointerEvent): void => {
+    this.activePointers.delete(e.pointerId);
+    try {
+      this.renderer.domElement.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+
+    if (this.activePointers.size === 1) {
+      const remaining = Array.from(this.activePointers.values())[0];
+      this.lastPointer = { x: remaining.x, y: remaining.y };
+      this.dragMode = 'orbit';
+      return;
+    }
+
+    if (this.dragMode === 'orbit' && !this.dragMoved) {
+      this.selectItem(null);
+    } else if (this.dragMode === 'item' && this.dragMoved) {
+      cozyAudio.playPop(0.95);
+    }
+
+    this.dragMode = 'none';
+    this.dragItemUid = null;
+  };
+
+  private onWheel = (e: WheelEvent): void => {
+    if (this.welcomeIdleMode) return;
+    e.preventDefault();
+    const factor = e.deltaY > 0 ? 0.92 : 1.09;
+    this.zoomBy(factor);
+  };
+
+  private applyPanDelta(dx: number, dy: number): void {
+    const h = this.container.clientHeight || 800;
+    const worldPerPx = this.baseFrustum / this.zoom / h;
+    const right = new THREE.Vector3();
+    const up = new THREE.Vector3();
+    this.camera.matrixWorld.extractBasis(right, up, new THREE.Vector3());
+    this.targetPan.addScaledVector(right, -dx * worldPerPx);
+    this.targetPan.addScaledVector(up, dy * worldPerPx);
+    this.targetPan.x = clamp(this.targetPan.x, -4.5, 4.5);
+    this.targetPan.y = clamp(this.targetPan.y, 0.1, 3.6);
+    this.targetPan.z = clamp(this.targetPan.z, -4.5, 4.5);
+  }
+
+  private dragItemToClient(uid: string, clientX: number, clientY: number, freeSnap: boolean): void {
+    const item = roomStore.findItem(uid);
+    if (!item) return;
+    const def = CATALOG_MAP[item.catalogId];
+    if (!def) return;
+    const state = roomStore.getState();
+    const { width, depth, height } = state.dimensions;
+
+    this.raycaster.setFromCamera(this.clientToNDC(clientX, clientY), this.camera);
+
+    // 1. Wall-mounted items & Recessed Openings (Windows/Doors)
+    if ((def.placement === 'wall' || def.placement === 'opening') && this.builtRoom) {
+      const hits = this.raycaster.intersectObjects([this.builtRoom.wallHitNorth, this.builtRoom.wallHitWest], false);
+      if (hits.length === 0) return;
+      const hit = hits[0];
+      const isNorth = hit.object === this.builtRoom.wallHitNorth;
+      const wall: WallSide = isNorth ? 'north' : 'west';
+      const wallLen = isNorth ? width : depth;
+      const rawWallPos = isNorth ? hit.point.x + width / 2 : depth / 2 - hit.point.z;
+      const halfSpan = def.size[0] / 2 + 0.16;
+      const wallPos = clamp(freeSnap ? rawWallPos : snap(rawWallPos), halfSpan, wallLen - halfSpan);
+      const isDoor = def.id.startsWith('door_');
+      const mountY = isDoor
+        ? 0
+        : clamp(freeSnap ? hit.point.y - def.size[1] / 2 : snap(hit.point.y - def.size[1] / 2), 0.35, height - def.size[1] - 0.12);
+      roomStore.dispatch(
+        {
+          type: 'MOVE_ITEM',
+          uid,
+          x: 0,
+          y: mountY,
+          z: 0,
+          wall,
+          wallPos,
+          rotation: wall === 'west' ? Math.PI / 2 : 0,
+        },
+        false
+      );
+      return;
+    }
+
+    // 2. Stackable surface clutter items (coffee mug, books, table lamp, laptop, cozy cat, etc.)
+    if (def.placement === 'surface') {
+      const hostCandidates: THREE.Object3D[] = [];
+      for (const other of state.items) {
+        if (other.uid === uid) continue;
+        const oDef = CATALOG_MAP[other.catalogId];
+        if (!oDef?.surfaces || oDef.surfaces.length === 0) continue;
+        const m = this.objects.get(other.uid);
+        if (m) hostCandidates.push(m.group);
+      }
+      if (hostCandidates.length > 0) {
+        const hits = this.raycaster.intersectObjects(hostCandidates, true);
+        if (hits.length > 0) {
+          const hit = hits[0];
+          let curr: THREE.Object3D | null = hit.object;
+          let hostUid: string | null = null;
+          while (curr) {
+            if (curr.userData?.uid) {
+              hostUid = curr.userData.uid;
+              break;
+            }
+            curr = curr.parent;
+          }
+          if (hostUid) {
+            const host = roomStore.findItem(hostUid);
+            const hDef = host ? CATALOG_MAP[host.catalogId] : null;
+            if (host && hDef?.surfaces && !host.wall) {
+              const surf = hDef.surfaces[0];
+              // Clamp within host surface in host local space
+              const dx = hit.point.x - host.x;
+              const dz = hit.point.z - host.z;
+              const cos = Math.cos(-host.rotation);
+              const sin = Math.sin(-host.rotation);
+              const lx = clamp(dx * cos - dz * sin, surf.minX, surf.maxX);
+              const lz = clamp(dx * sin + dz * cos, surf.minZ, surf.maxZ);
+              const cosF = Math.cos(host.rotation);
+              const sinF = Math.sin(host.rotation);
+              const wx = host.x + (lx * cosF - lz * sinF);
+              const wz = host.z + (lx * sinF + lz * cosF);
+              roomStore.dispatch(
+                {
+                  type: 'MOVE_ITEM',
+                  uid,
+                  x: wx,
+                  y: host.y + surf.y,
+                  z: wz,
+                  parentUid: host.uid,
+                },
+                false
+              );
+              return;
+            }
+          }
+        }
+      }
+    }
+
+    // 3. Floor & Rug placement
+    const floorHit = new THREE.Vector3();
+    if (!this.raycaster.ray.intersectPlane(this.floorPlane, floorHit)) return;
+
+    const rawX = floorHit.x + this.dragOffset.x;
+    const rawZ = floorHit.z + this.dragOffset.z;
+    const rot = Math.abs(Math.sin(item.rotation)) > 0.7;
+    const halfX = (rot ? def.size[2] : def.size[0]) / 2 + 0.04;
+    const halfZ = (rot ? def.size[0] : def.size[2]) / 2 + 0.04;
+
+    const x = clamp(freeSnap ? rawX : snap(rawX), -width / 2 + halfX, width / 2 - halfX);
+    const z = clamp(freeSnap ? rawZ : snap(rawZ), -depth / 2 + halfZ, depth / 2 - halfZ);
+    const y = def.placement === 'surface' ? 0.025 : 0;
+
+    roomStore.dispatch({ type: 'MOVE_ITEM', uid, x, y, z, parentUid: '' }, false);
+  }
+
+  private onKeyDown = (e: KeyboardEvent): void => {
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) roomStore.redo();
+      else roomStore.undo();
+      cozyAudio.playTick(0.95);
+      return;
+    }
+    if (e.key.toLowerCase() === 'r' && this.selectedUid) {
+      e.preventDefault();
+      this.rotateSelected();
+    } else if ((e.key === 'Backspace' || e.key === 'Delete') && this.selectedUid) {
+      e.preventDefault();
+      this.deleteSelected();
+    } else if (e.key.toLowerCase() === 'd' && this.selectedUid && !e.metaKey && !e.ctrlKey) {
+      e.preventDefault();
+      this.duplicateSelected();
+    } else if (e.key === 'Escape') {
+      this.selectItem(null);
+    }
+  };
+
+  private onResize = (): void => {
+    if (this.disposed) return;
+    const w = Math.max(1, this.container.clientWidth);
+    const h = Math.max(1, this.container.clientHeight);
+    const aspect = w / h;
+    this.camera.left = (-this.baseFrustum * aspect) / 2;
+    this.camera.right = (this.baseFrustum * aspect) / 2;
+    this.camera.top = this.baseFrustum / 2;
+    this.camera.bottom = -this.baseFrustum / 2;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h);
+    if (!this.closeUpMode) {
+      this.targetZoom = this.getDefaultZoom(roomStore.getState());
+    }
+  };
+
+  private bindEvents(): void {
+    const dom = this.renderer.domElement;
+    dom.addEventListener('pointerdown', this.onPointerDown);
+    dom.addEventListener('pointermove', this.onPointerMove);
+    dom.addEventListener('pointerup', this.onPointerUp);
+    dom.addEventListener('pointercancel', this.onPointerUp);
+    dom.addEventListener('wheel', this.onWheel, { passive: false });
+    dom.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('resize', this.onResize);
+  }
+
+  private animate = (): void => {
+    if (this.disposed) return;
+    this.rafId = requestAnimationFrame(this.animate);
+
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const elapsed = this.clock.elapsedTime;
+
+    // Gentle breathing camera drift on landing hero screen
+    const idleAzOffset = this.welcomeIdleMode ? Math.sin(elapsed * 0.32) * 0.055 : 0;
+    const damp = 1 - Math.exp(-10 * dt);
+    this.azimuth += (this.targetAzimuth + idleAzOffset - this.azimuth) * damp;
+    this.elevation += (this.targetElevation - this.elevation) * damp;
+    this.zoom += (this.targetZoom - this.zoom) * damp;
+    this.pan.lerp(this.targetPan, damp);
+
+    const dist = 18;
+    const horiz = dist * Math.cos(this.elevation);
+    this.camera.position.set(
+      this.pan.x + Math.sin(this.azimuth) * horiz,
+      this.pan.y + Math.sin(this.elevation) * dist,
+      this.pan.z + Math.cos(this.azimuth) * horiz
+    );
+    this.camera.lookAt(this.pan);
+    this.camera.zoom = this.zoom;
+    this.camera.updateProjectionMatrix();
+
+    // Living cozy animations (plants swaying, cat breathing, bounce spring pops!)
+    for (const managed of this.objects.values()) {
+      const def = CATALOG_MAP[managed.catalogId];
+      if (managed.bounceT > 0) {
+        managed.bounceT = Math.max(0, managed.bounceT - dt * 3.6);
+        const s = 1 + Math.sin(managed.bounceT * Math.PI * 2) * 0.10 * managed.bounceT;
+        managed.group.scale.set(s, 1 / Math.sqrt(s), s);
+        if (managed.bounceT === 0) managed.group.scale.set(1, 1, 1);
+      } else if (def?.sway) {
+        const phase = elapsed * 1.45 + managed.group.position.x * 2.1;
+        managed.group.rotation.z = Math.sin(phase) * 0.018;
+      } else if (def?.interactive === 'pet') {
+        const breath = 1 + Math.sin(elapsed * 2.2) * 0.032;
+        managed.group.scale.set(1, breath, 1);
+      }
+    }
+
+    // Floating hearts when petting the cat
+    for (let i = this.hearts.length - 1; i >= 0; i--) {
+      const h = this.hearts[i];
+      h.age += dt;
+      if (h.age < 0) continue;
+      h.mesh.position.x += h.vx * dt;
+      h.mesh.position.y += h.vy * dt;
+      h.mesh.position.z += h.vz * dt;
+      h.mesh.rotation.y += dt * 3;
+      const mat = h.mesh.material as THREE.MeshBasicMaterial;
+      mat.opacity = Math.max(0, 1 - h.age / 1.15);
+      if (h.age >= 1.15) {
+        this.scene.remove(h.mesh);
+        h.mesh.geometry.dispose();
+        mat.dispose();
+        this.hearts.splice(i, 1);
+      }
+    }
+
+    this.gizmo.update(elapsed);
+    this.renderer.render(this.scene, this.camera);
+  };
+
+  private exposeDebugHook(): void {
+    (window as unknown as Record<string, unknown>).__COZYNOOK__ = {
+      getState: () => roomStore.getState(),
+      getItemCount: () => roomStore.getState().items.length,
+      selectItem: (uid: string | null) => this.selectItem(uid),
+      setMood: (mood: LightingMood) => roomStore.dispatch({ type: 'SET_MOOD', mood }),
+      spawnItem: (catalogId: string) => this.spawnCatalogItem(catalogId),
+      rotateSelected: () => this.rotateSelected(),
+      triggerInteraction: (uid: string) => this.triggerInteraction(uid),
+      toggleCloseUp: () => this.toggleCloseUp(),
+      resetCamera: () => this.resetCamera(),
+      getCameraInfo: () => ({
+        azimuth: this.azimuth,
+        elevation: this.elevation,
+        zoom: this.zoom,
+        pan: this.pan.toArray(),
+      }),
+    };
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    cancelAnimationFrame(this.rafId);
+    this.unsubStore();
+    window.removeEventListener('keydown', this.onKeyDown);
+    window.removeEventListener('resize', this.onResize);
+    if (this.builtRoom) this.builtRoom.dispose();
+    this.renderer.dispose();
+    if (this.renderer.domElement.parentNode === this.container) {
+      this.container.removeChild(this.renderer.domElement);
+    }
+  }
+}

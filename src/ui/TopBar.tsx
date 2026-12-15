@@ -1,0 +1,170 @@
+import React from 'react';
+import {
+  Camera,
+  Home,
+  Moon,
+  Music,
+  Redo2,
+  RotateCcw,
+  RotateCw,
+  Ruler,
+  Save,
+  Sun,
+  Sunset,
+  Undo2,
+  Volume2,
+  VolumeX,
+  ZoomIn,
+} from 'lucide-react';
+import { LightingMood } from '../store/types';
+
+interface Props {
+  mood: LightingMood;
+  canUndo: boolean;
+  canRedo: boolean;
+  roomDrawerOpen: boolean;
+  closeUp: boolean;
+  muted: boolean;
+  musicOn: boolean;
+  onOpenWelcome: () => void;
+  onToggleRoomDrawer: () => void;
+  onSetMood: (mood: LightingMood) => void;
+  onUndo: () => void;
+  onRedo: () => void;
+  onCamRotate: (dir: -1 | 1) => void;
+  onToggleCloseUp: () => void;
+  onResetCam: () => void;
+  onToggleMute: () => void;
+  onToggleMusic: () => void;
+  onEnterPhotoMode: () => void;
+  onOpenSaveShare: () => void;
+}
+
+export const TopBar: React.FC<Props> = ({
+  mood,
+  canUndo,
+  canRedo,
+  roomDrawerOpen,
+  closeUp,
+  muted,
+  musicOn,
+  onOpenWelcome,
+  onToggleRoomDrawer,
+  onSetMood,
+  onUndo,
+  onRedo,
+  onCamRotate,
+  onToggleCloseUp,
+  onResetCam,
+  onToggleMute,
+  onToggleMusic,
+  onEnterPhotoMode,
+  onOpenSaveShare,
+}) => {
+  return (
+    <header className="top-bar" data-testid="top-bar">
+      {/* Left: Brand & Room Size / Surfaces */}
+      <div className="top-group panel-glass">
+        <button type="button" className="logo-btn" onClick={onOpenWelcome} title="Templates & Home">
+          <span className="logo-dot" />
+          <span className="hide-mobile">CozyNook</span>
+          <Home size={15} className="hide-tablet" style={{ display: 'none' }} />
+        </button>
+
+        <button
+          type="button"
+          className={`btn-pill ${roomDrawerOpen ? 'active' : ''}`}
+          data-testid="room-drawer-btn"
+          onClick={onToggleRoomDrawer}
+          title="Room Size, Floor & Wall Paint"
+        >
+          <Ruler size={15} />
+          <span>
+            Room<span className="hide-mobile"> &amp; Paint</span>
+          </span>
+        </button>
+      </div>
+
+      {/* Center: Lighting Mood Switcher */}
+      <div className="top-group panel-glass mood-pills" role="group" aria-label="Lighting Mood">
+        <button
+          type="button"
+          className={`mood-btn ${mood === 'morning' ? 'active' : ''}`}
+          data-testid="mood-morning"
+          onClick={() => onSetMood('morning')}
+          title="Morning Daylight"
+        >
+          <Sun size={15} />
+          <span className="hide-mobile">Day</span>
+        </button>
+        <button
+          type="button"
+          className={`mood-btn ${mood === 'golden' ? 'active' : ''}`}
+          data-testid="mood-golden"
+          onClick={() => onSetMood('golden')}
+          title="Golden Hour Sunset"
+        >
+          <Sunset size={15} />
+          <span className="hide-mobile">Golden</span>
+        </button>
+        <button
+          type="button"
+          className={`mood-btn ${mood === 'night' ? 'active' : ''}`}
+          data-testid="mood-night"
+          onClick={() => onSetMood('night')}
+          title="Cozy Night Glow"
+        >
+          <Moon size={15} />
+          <span className="hide-mobile">Night</span>
+        </button>
+      </div>
+
+      {/* Right: Undo/Redo, Camera, Audio, Photo, Save */}
+      <div className="top-group panel-glass">
+        <button type="button" className="btn-icon" onClick={onUndo} disabled={!canUndo} title="Undo (Ctrl+Z)">
+          <Undo2 size={16} />
+        </button>
+        <button type="button" className="btn-icon hide-mobile" onClick={onRedo} disabled={!canRedo} title="Redo">
+          <Redo2 size={16} />
+        </button>
+
+        <button type="button" className="btn-icon hide-tablet" onClick={() => onCamRotate(-1)} title="Orbit Left">
+          <RotateCcw size={16} />
+        </button>
+        <button type="button" className="btn-icon hide-tablet" onClick={() => onCamRotate(1)} title="Orbit Right">
+          <RotateCw size={16} />
+        </button>
+        <button
+          type="button"
+          className={`btn-icon hide-mobile ${closeUp ? 'active' : ''}`}
+          onClick={onToggleCloseUp}
+          title="Close-Up Inspect Mode"
+        >
+          <ZoomIn size={16} />
+        </button>
+        <button type="button" className="btn-icon hide-tablet" onClick={onResetCam} title="Reset Camera">
+          <Home size={15} />
+        </button>
+
+        <button
+          type="button"
+          className={`btn-icon hide-mobile ${musicOn && !muted ? 'active' : ''}`}
+          onClick={onToggleMusic}
+          title="Toggle Cozy Ambient Chimes"
+        >
+          <Music size={15} />
+        </button>
+        <button type="button" className="btn-icon hide-mobile" onClick={onToggleMute} title={muted ? 'Unmute Sound' : 'Mute Sound'}>
+          {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+        </button>
+
+        <button type="button" className="btn-icon" data-testid="photo-mode-btn" onClick={onEnterPhotoMode} title="Photo Mode Postcard">
+          <Camera size={16} />
+        </button>
+        <button type="button" className="btn-icon" data-testid="save-share-btn" onClick={onOpenSaveShare} title="Save & Share Room">
+          <Save size={16} />
+        </button>
+      </div>
+    </header>
+  );
+};
