@@ -770,8 +770,8 @@ export class SceneEngine {
           managed.catBrain = {
             mode: 'sleeping',
             steps: [],
-            timer: 6.0 + Math.random() * 5.0,
-            zzzTimer: 1.0 + Math.random() * 1.2,
+            timer: 600, // sleeps peacefully for 10 minutes unless poked awake!
+            zzzTimer: 2.2 + Math.random() * 1.5,
             walkPhase: 0,
             startPos: group.position.clone(),
             targetPos: group.position.clone(),
@@ -1115,7 +1115,7 @@ export class SceneEngine {
       if (draggedManaged?.catBrain) {
         draggedManaged.catBrain.mode = 'sleeping';
         draggedManaged.catBrain.steps = [];
-        draggedManaged.catBrain.timer = 8.0;
+        draggedManaged.catBrain.timer = 600;
         draggedManaged.group.rotation.x = 0;
         draggedManaged.group.rotation.z = 0;
       }
@@ -1668,10 +1668,10 @@ export class SceneEngine {
     const brain = managed.catBrain!;
     const next = brain.steps.shift();
     if (!next) {
-      // Arrived! Curl back into cozy sleeping donut & persist resting spot silently
+      // Arrived! Curl back into cozy sleeping donut for 10 minutes (or until poked!)
       brain.mode = 'sleeping';
-      brain.timer = 7.0 + Math.random() * 6.5;
-      brain.zzzTimer = 0.9;
+      brain.timer = 600;
+      brain.zzzTimer = 2.4;
       managed.group.position.copy(brain.targetPos);
       managed.group.rotation.set(0, brain.heading, 0);
       managed.bounceT = 0.35;
@@ -1717,14 +1717,14 @@ export class SceneEngine {
     if (r.activeModel) r.activeModel.visible = !isSleeping;
 
     if (isSleeping) {
-      // True curled-up sleeping ball + gentle breathing + floating zZz bubbles!
+      // True curled-up sleeping ball + slow calm breathing + unhurried floating z bubbles!
       if (r.sleepModel) {
-        const breath = 1 + Math.sin(elapsed * 1.9) * 0.045;
+        const breath = 1 + Math.sin(elapsed * 1.15) * 0.04;
         r.sleepModel.scale.set(1.0 + (breath - 1) * 0.35, breath, 1.0);
       }
       brain.zzzTimer -= dt;
       if (brain.zzzTimer <= 0 && !this.welcomeIdleMode) {
-        brain.zzzTimer = 2.1 + Math.random() * 0.9;
+        brain.zzzTimer = 3.8 + Math.random() * 1.4;
         const wp = new THREE.Vector3();
         managed.group.getWorldPosition(wp);
         this.spawnSleepZ(wp.x, wp.y, wp.z);
