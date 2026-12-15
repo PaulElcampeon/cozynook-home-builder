@@ -657,6 +657,8 @@ export class SceneEngine {
     // Build / rebuild surrounding floating garden environment whenever size, mood, or rain changes
     const extKey = `${state.dimensions.width}x${state.dimensions.depth}|${state.mood}|r${rain ? 1 : 0}`;
     if (extKey !== this.exteriorKey) {
+      const prevSize = this.exteriorKey.split('|')[0];
+      const nextSize = `${state.dimensions.width}x${state.dimensions.depth}`;
       this.exteriorKey = extKey;
       if (this.builtExterior) {
         this.scene.remove(this.builtExterior.group);
@@ -664,6 +666,10 @@ export class SceneEngine {
       }
       this.builtExterior = buildExterior(state);
       this.scene.add(this.builtExterior.group);
+      // Smoothly re-frame camera when user resizes room dimensions!
+      if (prevSize && prevSize !== nextSize && !this.closeUpMode && !this.welcomeIdleMode) {
+        this.targetZoom = this.getDefaultZoom(state);
+      }
     }
 
     // Reconcile non-opening 3D GLB items

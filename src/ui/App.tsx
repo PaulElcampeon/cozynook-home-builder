@@ -354,9 +354,9 @@ export const App: React.FC = () => {
             </button>
           )}
 
-          {/* Flip & Sell Buyer Brief Card — stays visible on the LEFT even when Room & Paint opens on the RIGHT! */}
+          {/* Flip & Sell Buyer Brief Card — stays visible on desktop LEFT even when Room & Paint opens on RIGHT; hides on narrow mobile while Room & Paint or Color Sheet is open so the 3D room stays visible! */}
           {gameMode === 'flip' && (
-            <div className={selectedItem && inspectorOpen ? 'hide-mobile' : ''}>
+            <div className={(selectedItem && inspectorOpen) || roomDrawerOpen ? 'hide-mobile' : ''}>
               <BuyerHud
                 buyer={activeBuyer}
                 evaluation={buyerEvaluation}
