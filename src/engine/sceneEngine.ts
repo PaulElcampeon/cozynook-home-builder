@@ -10,12 +10,12 @@ import { buildRoom, BuiltRoom, FLOOR_SLAB_HEIGHT, wallToWorld } from './roomBuil
 import { createBackdropGridTexture } from './textures';
 
 interface CatRig {
+  activeModel?: THREE.Object3D;
+  sleepModel?: THREE.Object3D;
   torso?: THREE.Object3D;
   head?: THREE.Object3D;
   earL?: THREE.Object3D;
   earR?: THREE.Object3D;
-  eyesOpen?: THREE.Object3D;
-  eyesSleep?: THREE.Object3D;
   legFL?: THREE.Object3D;
   legFR?: THREE.Object3D;
   legBL?: THREE.Object3D;
@@ -23,10 +23,17 @@ interface CatRig {
   tail?: THREE.Object3D;
 }
 
+interface CatStep {
+  kind: 'walk' | 'jump';
+  to: THREE.Vector3;
+  parentUid?: string;
+}
+
 interface CatBrain {
   mode: 'sleeping' | 'waking' | 'walking' | 'jumping';
-  nextMoveMode: 'walking' | 'jumping';
+  steps: CatStep[];
   timer: number;
+  zzzTimer: number;
   walkPhase: number;
   startPos: THREE.Vector3;
   targetPos: THREE.Vector3;
@@ -49,11 +56,14 @@ interface ManagedObject {
 }
 
 interface FloatingHeart {
-  mesh: THREE.Mesh;
+  mesh: THREE.Object3D;
+  mat: THREE.Material & { opacity: number };
   age: number;
+  maxAge: number;
   vx: number;
   vy: number;
   vz: number;
+  spin: boolean;
 }
 
 export interface EngineCallbacks {
@@ -93,6 +103,7 @@ export class SceneEngine {
   private objects = new Map<string, ManagedObject>();
   private gizmo = new GizmoManager();
   private hearts: FloatingHeart[] = [];
+  private zzzTexture: THREE.CanvasTexture | null = null;
 
   // Camera spherical orbit state (smooth damped)
   private targetAzimuth = Math.PI / 4; // 45 deg true iso
@@ -731,27 +742,28 @@ export class SceneEngine {
           }
         }
 
-        // Initialize autonomous living cat brain + articulated rig bindings!
+        // Initialize autonomous living cat brain + dual-pose rig bindings!
         if (item.catalogId === 'cozy_cat') {
           const rig: CatRig = {
+            activeModel: clone.getObjectByName('CatActiveModel'),
+            sleepModel: clone.getObjectByName('CatSleepModel'),
             torso: clone.getObjectByName('CatTorso'),
             head: clone.getObjectByName('CatHead'),
             earL: clone.getObjectByName('CatEarL'),
             earR: clone.getObjectByName('CatEarR'),
-            eyesOpen: clone.getObjectByName('CatEyesOpen'),
-            eyesSleep: clone.getObjectByName('CatEyesSleep'),
             legFL: clone.getObjectByName('CatLegFL'),
             legFR: clone.getObjectByName('CatLegFR'),
             legBL: clone.getObjectByName('CatLegBL'),
             legBR: clone.getObjectByName('CatLegBR'),
             tail: clone.getObjectByName('CatTailBase'),
           };
-          if (rig.eyesOpen) rig.eyesOpen.visible = false;
-          if (rig.eyesSleep) rig.eyesSleep.visible = true;
+          if (rig.activeModel) rig.activeModel.visible = false;
+          if (rig.sleepModel) rig.sleepModel.visible = true;
           managed.catBrain = {
             mode: 'sleeping',
-            nextMoveMode: 'walking',
-            timer: 5.5 + Math.random() * 5.0,
+            steps: [],
+            timer: 6.0 + Math.random() * 5.0,
+            zzzTimer: 1.0 + Math.random() * 1.2,
             walkPhase: 0,
             startPos: group.position.clone(),
             targetPos: group.position.clone(),
@@ -894,20 +906,67 @@ export class SceneEngine {
   }
 
   private spawnHearts(x: number, y: number, z: number): void {
-    const mat = new THREE.MeshBasicMaterial({ color: '#FF7B9C', transparent: true, opacity: 1 });
     for (let i = 0; i < 4; i++) {
-      const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.065, 1), mat.clone());
+      const mat = new THREE.MeshBasicMaterial({ color: '#FF7B9C', transparent: true, opacity: 1 });
+      const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.065, 1), mat);
       mesh.position.set(x + (Math.random() - 0.5) * 0.22, y + i * 0.05, z + (Math.random() - 0.5) * 0.22);
       mesh.scale.set(1.1, 1.0, 0.5);
       this.scene.add(mesh);
       this.hearts.push({
         mesh,
+        mat,
         age: -i * 0.08,
+        maxAge: 1.15,
         vx: (Math.random() - 0.5) * 0.25,
         vy: 0.72 + Math.random() * 0.22,
         vz: (Math.random() - 0.5) * 0.25,
+        spin: true,
       });
     }
+  }
+
+  private getZzzTexture(): THREE.CanvasTexture {
+    if (!this.zzzTexture) {
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      const ctx = c.getContext('2d')!;
+      ctx.clearRect(0, 0, 64, 64);
+      ctx.font = 'bold 42px Fredoka, Nunito, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = 'rgba(255, 251, 244, 0.92)';
+      ctx.strokeText('z', 32, 34);
+      ctx.fillStyle = '#5C7B96';
+      ctx.fillText('z', 32, 34);
+      this.zzzTexture = new THREE.CanvasTexture(c);
+      this.zzzTexture.colorSpace = THREE.SRGBColorSpace;
+    }
+    return this.zzzTexture;
+  }
+
+  private spawnSleepZ(x: number, y: number, z: number): void {
+    const mat = new THREE.SpriteMaterial({
+      map: this.getZzzTexture(),
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+    });
+    const sprite = new THREE.Sprite(mat);
+    sprite.position.set(x + (Math.random() - 0.5) * 0.08, y + 0.28, z + (Math.random() - 0.5) * 0.08);
+    sprite.scale.set(0.18, 0.18, 1);
+    this.scene.add(sprite);
+    this.hearts.push({
+      mesh: sprite,
+      mat,
+      age: 0,
+      maxAge: 1.85,
+      vx: (Math.random() - 0.5) * 0.08,
+      vy: 0.26,
+      vz: (Math.random() - 0.5) * 0.08,
+      spin: false,
+    });
   }
 
   // ---- POINTER & MULTI-TOUCH CONTROLS (DESKTOP + TABLET + MOBILE) ----
@@ -1047,6 +1106,7 @@ export class SceneEngine {
       const draggedManaged = this.objects.get(hit.uid);
       if (draggedManaged?.catBrain) {
         draggedManaged.catBrain.mode = 'sleeping';
+        draggedManaged.catBrain.steps = [];
         draggedManaged.catBrain.timer = 8.0;
         draggedManaged.group.rotation.x = 0;
         draggedManaged.group.rotation.z = 0;
@@ -1425,7 +1485,7 @@ export class SceneEngine {
       }
     }
 
-    // Floating hearts when petting the cat
+    // Floating hearts & sleep zZz bubbles
     for (let i = this.hearts.length - 1; i >= 0; i--) {
       const h = this.hearts[i];
       h.age += dt;
@@ -1433,13 +1493,17 @@ export class SceneEngine {
       h.mesh.position.x += h.vx * dt;
       h.mesh.position.y += h.vy * dt;
       h.mesh.position.z += h.vz * dt;
-      h.mesh.rotation.y += dt * 3;
-      const mat = h.mesh.material as THREE.MeshBasicMaterial;
-      mat.opacity = Math.max(0, 1 - h.age / 1.15);
-      if (h.age >= 1.15) {
+      if (h.spin) {
+        h.mesh.rotation.y += dt * 3;
+      } else {
+        const s = 0.16 + (h.age / h.maxAge) * 0.12;
+        h.mesh.scale.set(s, s, 1);
+      }
+      h.mat.opacity = Math.max(0, 1 - h.age / h.maxAge);
+      if (h.age >= h.maxAge) {
         this.scene.remove(h.mesh);
-        h.mesh.geometry.dispose();
-        mat.dispose();
+        if (h.mesh instanceof THREE.Mesh) h.mesh.geometry.dispose();
+        h.mat.dispose();
         this.hearts.splice(i, 1);
       }
     }
@@ -1477,70 +1541,150 @@ export class SceneEngine {
     const { width, depth } = state.dimensions;
     const currPos = managed.group.position.clone();
 
-    // Collect cozy elevated perches (cat tree, sofas, beds, armchairs, tables, dressers!)
-    const perches: { pos: THREE.Vector3; parentUid: string; weight: number }[] = [];
+    const clampFloor = (x: number, z: number) =>
+      new THREE.Vector3(
+        clamp(x, -width / 2 + 0.52, width / 2 - 0.52),
+        0.025,
+        clamp(z, -depth / 2 + 0.52, depth / 2 - 0.52)
+      );
+
+    // Collect cozy reachable elevated perches (cat tree, sofas, beds, armchairs, coffee table, desk, dresser!)
+    const perches: { pos: THREE.Vector3; takeoff: THREE.Vector3; parentUid: string }[] = [];
     for (const other of state.items) {
       if (other.uid === managed.uid || other.wall) continue;
       const oDef = CATALOG_MAP[other.catalogId];
       if (!oDef?.surfaces || oDef.surfaces.length === 0) continue;
       const surf = oDef.surfaces[0];
-      const lx = (surf.minX + surf.maxX) / 2 + (Math.random() - 0.5) * (surf.maxX - surf.minX) * 0.45;
-      const lz = (surf.minZ + surf.maxZ) / 2 + (Math.random() - 0.5) * (surf.maxZ - surf.minZ) * 0.45;
+      const lx = (surf.minX + surf.maxX) / 2 + (Math.random() - 0.5) * (surf.maxX - surf.minX) * 0.42;
+      const lz = (surf.minZ + surf.maxZ) / 2 + (Math.random() - 0.5) * (surf.maxZ - surf.minZ) * 0.42;
       const cos = Math.cos(other.rotation);
       const sin = Math.sin(other.rotation);
       const wx = other.x + lx * cos - lz * sin;
       const wz = other.z + lx * sin + lz * cos;
       const pos = new THREE.Vector3(wx, other.y + surf.y, wz);
-      if (pos.distanceTo(currPos) < 0.45) continue;
-      const weight = other.catalogId === 'cat_tree' ? 4 : ['sofa_cozy', 'sectional_sofa', 'cozy_bed', 'armchair_cozy'].includes(other.catalogId) ? 2 : 1;
-      for (let k = 0; k < weight; k++) perches.push({ pos, parentUid: other.uid, weight });
+      if (pos.distanceTo(currPos) < 0.55) continue;
+
+      // Compute a natural floor takeoff spot right in front of the furniture!
+      const frontDist = Math.max(oDef.size[0], oDef.size[2]) * 0.55 + 0.36;
+      const fx = other.x + Math.sin(other.rotation) * frontDist;
+      const fz = other.z + Math.cos(other.rotation) * frontDist;
+      const takeoff = clampFloor(fx, fz);
+
+      const weight =
+        other.catalogId === 'cat_tree'
+          ? 4
+          : ['sofa_cozy', 'sectional_sofa', 'cozy_bed', 'armchair_cozy'].includes(other.catalogId)
+          ? 2
+          : 1;
+      for (let k = 0; k < weight; k++) perches.push({ pos, takeoff, parentUid: other.uid });
     }
 
-    let targetPos: THREE.Vector3;
-    let targetParentUid: string | undefined;
+    const steps: CatStep[] = [];
+    let walkFrom = currPos.clone();
 
-    if (perches.length > 0 && Math.random() < 0.68) {
+    // STEP 1: If cat is currently up on furniture, it MUST jump DOWN to the floor first!
+    if (currPos.y > 0.08) {
+      // Jump toward room center ~0.68m away from current perch
+      const toCenter = new THREE.Vector2(-currPos.x, -currPos.z);
+      if (toCenter.lengthSq() < 0.04) toCenter.set(1, 1);
+      toCenter.normalize().multiplyScalar(0.68);
+      const dropPos = clampFloor(currPos.x + toCenter.x, currPos.z + toCenter.y);
+      steps.push({ kind: 'jump', to: dropPos, parentUid: '' });
+      walkFrom = dropPos;
+    }
+
+    if (perches.length > 0 && Math.random() < 0.72) {
       const pick = perches[Math.floor(Math.random() * perches.length)];
-      targetPos = pick.pos;
-      targetParentUid = pick.parentUid;
+      // STEP 2: Walk across the floor to the base of the target furniture
+      if (walkFrom.distanceTo(pick.takeoff) > 0.24) {
+        steps.push({ kind: 'walk', to: pick.takeoff, parentUid: '' });
+      }
+      // STEP 3: Crouch & jump UP onto the target furniture!
+      steps.push({ kind: 'jump', to: pick.pos, parentUid: pick.parentUid });
     } else {
-      // Pick a cozy open floor / rug spot inside the room!
-      const rx = clamp((Math.random() - 0.5) * (width - 1.4), -width / 2 + 0.55, width / 2 - 0.55);
-      const rz = clamp((Math.random() - 0.5) * (depth - 1.4), -depth / 2 + 0.55, depth / 2 - 0.55);
-      targetPos = new THREE.Vector3(rx, 0.025, rz);
-      targetParentUid = '';
+      // Stroll to a cozy open floor / rug spot
+      const floorSpot = clampFloor((Math.random() - 0.5) * (width - 1.4), (Math.random() - 0.5) * (depth - 1.4));
+      steps.push({ kind: 'walk', to: floorSpot, parentUid: '' });
     }
 
-    const dist = currPos.distanceTo(targetPos);
-    const dy = Math.abs(targetPos.y - currPos.y);
-    brain.startPos.copy(currPos);
-    brain.targetPos.copy(targetPos);
-    brain.targetParentUid = targetParentUid;
-    brain.progress = 0;
-    brain.heading = Math.atan2(targetPos.x - currPos.x, targetPos.z - currPos.z);
-
-    // Choose proper gait: crouch-jump if changing height, 4-leg trot if strolling across the floor!
-    if (dy > 0.08) {
-      brain.nextMoveMode = 'jumping';
-      brain.duration = clamp(0.82 + dist * 0.20, 0.85, 1.45);
-    } else {
-      brain.nextMoveMode = 'walking';
-      brain.duration = clamp(dist / 0.78, 0.9, 3.6);
-    }
-    // Brief cute stand-up / wake transition before moving!
+    brain.steps = steps;
     brain.mode = 'waking';
-    brain.timer = 0.34;
+    brain.timer = 0.28;
+    const first = steps[0];
+    brain.heading = Math.atan2(first.to.x - currPos.x, first.to.z - currPos.z);
+  }
+
+  private startNextCatStep(managed: ManagedObject): void {
+    const brain = managed.catBrain!;
+    const next = brain.steps.shift();
+    if (!next) {
+      // Arrived! Curl back into cozy sleeping donut & persist resting spot silently
+      brain.mode = 'sleeping';
+      brain.timer = 7.0 + Math.random() * 6.5;
+      brain.zzzTimer = 0.9;
+      managed.group.position.copy(brain.targetPos);
+      managed.group.rotation.set(0, brain.heading, 0);
+      managed.bounceT = 0.35;
+      roomStore.dispatch(
+        {
+          type: 'MOVE_ITEM',
+          uid: managed.uid,
+          x: brain.targetPos.x,
+          y: brain.targetPos.y,
+          z: brain.targetPos.z,
+          rotation: brain.heading,
+          parentUid: brain.targetParentUid ?? '',
+        },
+        false
+      );
+      return;
+    }
+
+    brain.startPos.copy(managed.group.position);
+    brain.targetPos.copy(next.to);
+    brain.targetParentUid = next.parentUid;
+    brain.progress = 0;
+    const dist = brain.startPos.distanceTo(brain.targetPos);
+    brain.heading = Math.atan2(brain.targetPos.x - brain.startPos.x, brain.targetPos.z - brain.startPos.z);
+
+    if (next.kind === 'jump') {
+      brain.mode = 'jumping';
+      const dy = Math.abs(brain.targetPos.y - brain.startPos.y);
+      brain.duration = clamp(0.76 + dy * 0.32 + dist * 0.14, 0.78, 1.35);
+    } else {
+      brain.mode = 'walking';
+      brain.duration = clamp(dist / 0.82, 0.55, 3.6);
+    }
   }
 
   private updateCatBrain(managed: ManagedObject, dt: number, elapsed: number): void {
     const brain = managed.catBrain!;
     const r = brain.rig;
-    const damp = 1 - Math.exp(-12 * dt);
+    const damp = 1 - Math.exp(-13 * dt);
 
-    const setEyes = (awake: boolean) => {
-      if (r.eyesOpen) r.eyesOpen.visible = awake;
-      if (r.eyesSleep) r.eyesSleep.visible = !awake;
-    };
+    const isSleeping = brain.mode === 'sleeping';
+    if (r.sleepModel) r.sleepModel.visible = isSleeping;
+    if (r.activeModel) r.activeModel.visible = !isSleeping;
+
+    if (isSleeping) {
+      // True curled-up sleeping ball + gentle breathing + floating zZz bubbles!
+      if (r.sleepModel) {
+        const breath = 1 + Math.sin(elapsed * 1.9) * 0.045;
+        r.sleepModel.scale.set(1.0 + (breath - 1) * 0.35, breath, 1.0);
+      }
+      brain.zzzTimer -= dt;
+      if (brain.zzzTimer <= 0 && !this.welcomeIdleMode) {
+        brain.zzzTimer = 2.1 + Math.random() * 0.9;
+        const wp = new THREE.Vector3();
+        managed.group.getWorldPosition(wp);
+        this.spawnSleepZ(wp.x, wp.y, wp.z);
+      }
+      brain.timer -= dt;
+      if (brain.timer <= 0 && !this.welcomeIdleMode) {
+        this.commandCatMove(managed);
+      }
+      return;
+    }
 
     const lerpPose = (
       torsoY: number,
@@ -1548,7 +1692,6 @@ export class SceneEngine {
       torsoRotZ: number,
       headRotX: number,
       headRotY: number,
-      headRotZ: number,
       fl: number,
       fr: number,
       bl: number,
@@ -1564,7 +1707,6 @@ export class SceneEngine {
       if (r.head) {
         r.head.rotation.x = THREE.MathUtils.lerp(r.head.rotation.x, headRotX, damp);
         r.head.rotation.y = THREE.MathUtils.lerp(r.head.rotation.y, headRotY, damp);
-        r.head.rotation.z = THREE.MathUtils.lerp(r.head.rotation.z, headRotZ, damp);
       }
       if (r.legFL) r.legFL.rotation.x = THREE.MathUtils.lerp(r.legFL.rotation.x, fl, damp);
       if (r.legFR) r.legFR.rotation.x = THREE.MathUtils.lerp(r.legFR.rotation.x, fr, damp);
@@ -1576,87 +1718,48 @@ export class SceneEngine {
       }
     };
 
-    // Subtle cute occasional ear twitch!
     const earTwitch = Math.sin(elapsed * 1.9) > 0.96 ? Math.sin(elapsed * 28) * 0.22 : 0;
     if (r.earL) r.earL.rotation.z = earTwitch;
     if (r.earR) r.earR.rotation.z = -earTwitch * 0.5;
 
-    if (brain.mode === 'sleeping') {
-      setEyes(false);
-      // Loaf/curled sleeping pose with gentle chest breathing & lazy tail tip flick
-      lerpPose(
-        0.095,
-        0.04,
-        0.0,
-        0.22,
-        0.16,
-        0.14,
-        -1.25,
-        -1.25,
-        1.15,
-        1.15,
-        -0.88,
-        0.92 + Math.sin(elapsed * 1.1) * 0.08
-      );
-      if (r.torso) {
-        const breath = 1 + Math.sin(elapsed * 2.1) * 0.045;
-        r.torso.scale.set(1.03, breath, 1.0);
-      }
-      brain.timer -= dt;
-      if (brain.timer <= 0 && !this.welcomeIdleMode) {
-        this.commandCatMove(managed);
-      }
-      return;
-    }
-
     if (brain.mode === 'waking') {
-      setEyes(true);
-      if (r.torso) r.torso.scale.set(1, 1, 1);
-      // Smoothly stand up, perk ears & turn toward target direction!
       const angleDiff = Math.atan2(
         Math.sin(brain.heading - managed.group.rotation.y),
         Math.cos(brain.heading - managed.group.rotation.y)
       );
-      managed.group.rotation.y += angleDiff * Math.min(1, dt * 10);
-      lerpPose(0.165, -0.06, 0, -0.12, 0, 0, 0, 0, 0, 0, -0.12, Math.sin(elapsed * 5) * 0.16);
+      managed.group.rotation.y += angleDiff * Math.min(1, dt * 12);
+      lerpPose(0.165, -0.05, 0, -0.10, 0, 0, 0, 0, 0, -0.10, Math.sin(elapsed * 6) * 0.16);
       brain.timer -= dt;
       if (brain.timer <= 0) {
-        brain.mode = brain.nextMoveMode;
-        brain.progress = 0;
+        this.startNextCatStep(managed);
       }
       return;
     }
 
-    setEyes(true);
-    if (r.torso) r.torso.scale.set(1, 1, 1);
     brain.progress = Math.min(1, brain.progress + dt / brain.duration);
     const t = brain.progress;
 
-    // Smooth yaw alignment along travel heading
     const angleDiff = Math.atan2(
       Math.sin(brain.heading - managed.group.rotation.y),
       Math.cos(brain.heading - managed.group.rotation.y)
     );
-    managed.group.rotation.y += angleDiff * Math.min(1, dt * 12);
+    managed.group.rotation.y += angleDiff * Math.min(1, dt * 14);
 
     if (brain.mode === 'walking') {
-      // Proper 4-leg diagonal cat trot!
-      const ease = t < 0.12 ? (t / 0.12) * 0.12 : t > 0.88 ? 0.88 + ((t - 0.88) / 0.12) * 0.12 : t;
-      const x = THREE.MathUtils.lerp(brain.startPos.x, brain.targetPos.x, ease);
-      const z = THREE.MathUtils.lerp(brain.startPos.z, brain.targetPos.z, ease);
-      const y = THREE.MathUtils.lerp(brain.startPos.y, brain.targetPos.y, ease);
+      const x = THREE.MathUtils.lerp(brain.startPos.x, brain.targetPos.x, t);
+      const z = THREE.MathUtils.lerp(brain.startPos.z, brain.targetPos.z, t);
+      const y = THREE.MathUtils.lerp(brain.startPos.y, brain.targetPos.y, t);
       managed.group.position.set(x, y, z);
 
-      brain.walkPhase += dt * 12.5;
+      brain.walkPhase += dt * 13.0;
       const swing = Math.sin(brain.walkPhase) * 0.65;
       const bob = Math.abs(Math.sin(brain.walkPhase)) * 0.022;
       lerpPose(
         0.165 + bob,
         0.04,
         Math.sin(brain.walkPhase) * 0.055,
-        Math.sin(brain.walkPhase * 2) * 0.06,
+        Math.sin(brain.walkPhase * 2) * 0.05,
         Math.sin(brain.walkPhase * 0.5) * 0.12,
-        0,
         swing,
         -swing,
         -swing,
@@ -1665,27 +1768,32 @@ export class SceneEngine {
         Math.sin(brain.walkPhase * 0.85) * 0.28
       );
     } else if (brain.mode === 'jumping') {
-      // Phase 1 (0..0.20): Crouch & coil before leaping!
-      if (t < 0.20) {
+      const jumpingUp = brain.targetPos.y > brain.startPos.y + 0.05;
+      // Phase 1 (0..0.24): Crouch & coil before leaping UP (or peer over edge before jumping DOWN)
+      if (t < 0.24) {
         managed.group.position.copy(brain.startPos);
-        lerpPose(0.11, -0.18, 0, -0.26, 0, 0, -0.45, -0.45, 0.72, 0.72, -0.45, 0);
+        if (jumpingUp) {
+          lerpPose(0.11, -0.22, 0, -0.35, 0, -0.45, -0.45, 0.75, 0.75, -0.45, 0);
+        } else {
+          lerpPose(0.12, 0.18, 0, 0.30, 0, -0.35, -0.35, 0.45, 0.45, -0.25, 0);
+        }
       } else {
-        // Phase 2 & 3 (0.20..1.0): Parabolic mid-air leap stretch -> front-paw landing!
-        const airT = (t - 0.20) / 0.80;
+        // Phase 2 & 3 (0.24..1.0): Parabolic leap arc with graceful stretch & landing reach!
+        const airT = (t - 0.24) / 0.76;
         const x = THREE.MathUtils.lerp(brain.startPos.x, brain.targetPos.x, airT);
         const z = THREE.MathUtils.lerp(brain.startPos.z, brain.targetPos.z, airT);
         const baseY = THREE.MathUtils.lerp(brain.startPos.y, brain.targetPos.y, airT);
-        const arcH = Math.max(0.42, Math.abs(brain.targetPos.y - brain.startPos.y) * 0.62 + 0.22);
+        const arcH = jumpingUp
+          ? Math.max(0.38, (brain.targetPos.y - brain.startPos.y) * 0.55 + 0.24)
+          : Math.max(0.28, (brain.startPos.y - brain.targetPos.y) * 0.30 + 0.16);
         const y = baseY + Math.sin(airT * Math.PI) * arcH;
         managed.group.position.set(x, y, z);
 
         const pitch = -Math.cos(airT * Math.PI) * 0.42;
         if (airT < 0.58) {
-          // Graceful mid-air stretch: front paws forward, hind legs trailing!
-          lerpPose(0.17, pitch, 0, -0.15, 0, 0, -0.90, -0.90, 0.88, 0.88, -0.78, 0);
+          lerpPose(0.17, pitch, 0, -0.14, 0, -0.88, -0.88, 0.88, 0.88, -0.78, 0);
         } else {
-          // Preparing to land: front paws reach down, hind legs tuck forward!
-          lerpPose(0.15, pitch * 0.7, 0, 0.10, 0, 0, -0.30, -0.30, -0.35, -0.35, -0.35, 0);
+          lerpPose(0.15, pitch * 0.6, 0, 0.12, 0, -0.28, -0.28, -0.30, -0.30, -0.32, 0);
         }
       }
     }
@@ -1695,23 +1803,8 @@ export class SceneEngine {
     }
 
     if (t >= 1) {
-      brain.mode = 'sleeping';
-      brain.timer = 6.5 + Math.random() * 6.5;
       managed.group.position.copy(brain.targetPos);
-      managed.group.rotation.set(0, brain.heading, 0);
-      managed.bounceT = 0.45;
-      roomStore.dispatch(
-        {
-          type: 'MOVE_ITEM',
-          uid: managed.uid,
-          x: brain.targetPos.x,
-          y: brain.targetPos.y,
-          z: brain.targetPos.z,
-          rotation: brain.heading,
-          parentUid: brain.targetParentUid ?? '',
-        },
-        false
-      );
+      this.startNextCatStep(managed);
     }
   }
 

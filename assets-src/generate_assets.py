@@ -499,17 +499,18 @@ def add_empty(name, loc=(0, 0, 0), parent=None):
 
 
 def build_cozy_cat():
-    # Articulated low-poly Cozy Cat with clean joint pivots for real Three.js animations:
-    # Standing pose by default (front faces -Y in Blender -> +Z in Three.js, grounded at Z=0!)
-    # Three.js animates CatTorso, CatHead, CatEarL/R, CatEyeOpen/Sleep, CatLegFL/FR/BL/BR, CatTailBase!
-    torso = add_empty("CatTorso", (0.0, 0.0, 0.165))
+    # Dual-pose Cozy Cat in one lightweight GLB (both share cat_fur & cat_accent for live RGB recoloring!):
+    # 1) CatActiveModel: Articulated 4-legged standing/walking/jumping cat
+    # 2) CatSleepModel:  Adorable curled-up sleeping donut cat (shown when napping + floating zZz!)
+    active_root = add_empty("CatActiveModel", (0.0, 0.0, 0.0))
+    torso = add_empty("CatTorso", (0.0, 0.0, 0.165), parent=active_root)
 
     body = add_sphere("BodyMesh", 0.115, (0.95, 1.42, 0.86), (0.0, 0.0, 0.0), segs=20, rings=14, mat="cat_fur")
     body.parent = torso
     belly = add_sphere("BellyMesh", 0.088, (0.86, 1.15, 0.65), (0.0, -0.015, -0.032), segs=16, rings=10, mat="cat_accent")
     belly.parent = torso
 
-    # Head pivot at neck front (-Y is forward!)
+    # Head pivot at neck front (-Y is forward -> +Z in Three.js)
     head = add_empty("CatHead", (0.0, -0.155, 0.065), parent=torso)
     skull = add_sphere("SkullMesh", 0.086, (1.06, 0.96, 0.92), (0.0, -0.025, 0.02), segs=18, rings=12, mat="cat_fur")
     skull.parent = head
@@ -518,22 +519,15 @@ def build_cozy_cat():
     nose = add_sphere("NoseMesh", 0.011, (1.2, 0.8, 0.9), (0.0, -0.128, 0.014), segs=10, rings=8, mat="pot")
     nose.parent = head
 
-    # Articulated pointy ears
     for ename, sx in (("CatEarL", -0.048), ("CatEarR", 0.048)):
         ear_piv = add_empty(ename, (sx, -0.015, 0.082), parent=head)
         ear = add_cyl(f"{ename}Mesh", 0.030, 0.006, 0.062, (0.0, 0.0, 0.024), (math.radians(-8), math.radians(-16 if sx < 0 else 16), 0), segs=6, bevel=0.004, mat="cat_fur")
         ear.parent = ear_piv
 
-    # Awake eyes (bright cute dark beads) + Sleeping eyes (happy closed lines)
-    eyes_open = add_empty("CatEyesOpen", (0.0, 0.0, 0.0), parent=head)
-    eyes_sleep = add_empty("CatEyesSleep", (0.0, 0.0, 0.0), parent=head)
     for sx in (-0.032, 0.032):
         eo = add_sphere("EyeOpen", 0.013, (1.0, 0.7, 1.1), (sx, -0.104, 0.030), segs=10, rings=8, mat="dark_detail")
-        eo.parent = eyes_open
-        es = add_rounded_box("EyeSleep", (0.022, 0.010, 0.007), (sx, -0.105, 0.026), bevel=0.002, mat="dark_detail")
-        es.parent = eyes_sleep
+        eo.parent = head
 
-    # Four articulated legs pivoted at shoulder/hip (top at local z=0, paw bottom at local z=-0.165!)
     leg_defs = [
         ("CatLegFL", (-0.064, -0.095, -0.025)),
         ("CatLegFR", (0.064, -0.095, -0.025)),
@@ -547,13 +541,40 @@ def build_cozy_cat():
         paw = add_sphere(f"{lname}Paw", 0.026, (0.95, 1.18, 0.72), (0.0, -0.010, -0.122), segs=12, rings=8, mat="cat_accent")
         paw.parent = lpiv
 
-    # Articulated upright curved tail pivoted at rump (+Y is back!)
     tail_base = add_empty("CatTailBase", (0.0, 0.145, 0.025), parent=torso)
     tail_pts = [(0.0, 0.0, 0.0), (0.0, 0.065, 0.055), (0.0, 0.095, 0.135), (0.0, 0.075, 0.205)]
     tail_mesh = add_curve_tube("TailMesh", tail_pts, radius=0.022, mat="cat_fur")
     tail_mesh.parent = tail_base
     tail_tip = add_sphere("TailTipMesh", 0.023, (1, 1, 1), (0.0, 0.075, 0.205), segs=12, rings=8, mat="cat_accent")
     tail_tip.parent = tail_base
+
+    # 2) Curled-Up Sleeping Donut Cat (hidden during thumbnail render? No — let's keep it cleanly positioned
+    #    at origin; Three.js hides CatActiveModel when sleeping and hides CatSleepModel when awake!)
+    sleep_root = add_empty("CatSleepModel", (0.0, 0.0, 0.0))
+    s_body = add_sphere("SleepBody", 0.155, (1.18, 0.96, 0.62), (0.0, 0.02, 0.095), segs=20, rings=14, mat="cat_fur")
+    s_body.parent = sleep_root
+    s_belly = add_sphere("SleepBelly", 0.10, (0.95, 0.85, 0.50), (0.0, -0.05, 0.075), mat="cat_accent")
+    s_belly.parent = sleep_root
+    s_head = add_sphere("SleepHead", 0.092, (1.05, 0.98, 0.92), (-0.09, -0.09, 0.145), segs=18, rings=12, mat="cat_fur")
+    s_head.parent = sleep_root
+    s_muz = add_sphere("SleepMuzzle", 0.042, (1.1, 0.8, 0.75), (-0.11, -0.165, 0.128), mat="cat_accent")
+    s_muz.parent = sleep_root
+    for sx in (-0.055, 0.045):
+        s_ear = add_cyl("SleepEar", 0.034, 0.006, 0.065, (-0.09 + sx, -0.085, 0.225), (math.radians(-10), math.radians(-18 if sx < 0 else 18), 0), segs=6, bevel=0.004, mat="cat_fur")
+        s_ear.parent = sleep_root
+    for sx in (-0.032, 0.026):
+        s_eye = add_rounded_box("SleepEye", (0.022, 0.012, 0.008), (-0.105 + sx, -0.175, 0.155), bevel=0.003, mat="dark_detail")
+        s_eye.parent = sleep_root
+    s_nose = add_sphere("SleepNose", 0.010, (1.2, 0.8, 0.9), (-0.11, -0.195, 0.136), mat="pot")
+    s_nose.parent = sleep_root
+    for sx in (-0.042, 0.032):
+        s_paw = add_sphere("SleepPaw", 0.032, (1.0, 1.35, 0.65), (-0.075 + sx, -0.105, 0.032), mat="cat_accent")
+        s_paw.parent = sleep_root
+    s_tail_pts = [(0.13, 0.07, 0.045), (0.185, -0.02, 0.045), (0.135, -0.12, 0.045), (0.045, -0.145, 0.045)]
+    s_tail = add_curve_tube("SleepTail", s_tail_pts, radius=0.026, mat="cat_fur")
+    s_tail.parent = sleep_root
+    s_ttip = add_sphere("SleepTailTip", 0.026, (1, 1, 1), (0.045, -0.145, 0.045), mat="cat_accent")
+    s_ttip.parent = sleep_root
 
 
 def build_fishbowl():
@@ -1063,7 +1084,16 @@ def main():
             export_materials="EXPORT",
             export_apply=True,
         )
-        # Render Cycles isometric thumbnail
+        # Render Cycles isometric thumbnail (for dual-pose cozy_cat, hide CatSleepModel during standing thumb render!)
+        sleep_node = bpy.data.objects.get("CatSleepModel")
+        if sleep_node:
+            for o in bpy.context.scene.objects:
+                p = o
+                while p:
+                    if p == sleep_node:
+                        o.hide_render = True
+                        break
+                    p = p.parent
         center, size = compute_scene_bounds()
         scene = setup_thumb_scene(center, size)
         thumb_path = os.path.join(THUMBS_DIR, f"{name}.png")
