@@ -1293,9 +1293,9 @@ button:disabled {
   }
 
   .welcome-card {
-    padding: 13px 13px 11px;
-    max-height: 60dvh;
-    gap: 7px;
+    padding: 12px 12px 10px;
+    max-height: 64dvh;
+    gap: 6px;
   }
 
   .brand-badge {
@@ -1513,46 +1513,117 @@ button:disabled {
   }
 }
 
-/* Mobile landscape ultra-compact mode */
-@media (max-height: 460px) {
+/* Mobile landscape ultra-compact mode (covers all modern phones in landscape!) */
+@media (max-height: 520px) {
   .welcome-layer {
     align-items: center;
     justify-content: flex-start;
+    padding: 8px 14px;
   }
 
   .welcome-card {
-    max-height: calc(100dvh - 20px);
-    width: min(360px, 60vw);
-    padding: 12px 14px;
-    gap: 8px;
+    max-height: calc(100dvh - 16px);
+    width: min(350px, 54vw);
+    padding: 10px 13px;
+    gap: 6px;
   }
 
+  .welcome-title {
+    font-size: 22px;
+  }
+
+  .welcome-sub,
   .welcome-perks,
   .preset-sub {
     display: none;
   }
 
+  .preset-grid {
+    gap: 5px;
+  }
+
+  .preset-btn {
+    padding: 5px 8px;
+    gap: 6px;
+  }
+
+  .preset-title {
+    font-size: 11.5px;
+  }
+
+  .cta-play {
+    padding: 8px 14px;
+    font-size: 14px;
+  }
+
+  .catalog-wrap {
+    bottom: 6px;
+    gap: 4px;
+  }
+
+  .cat-tabs {
+    padding: 3px 6px;
+    gap: 4px;
+  }
+
+  .cat-tab {
+    padding: 4px 9px;
+    font-size: 11.5px;
+  }
+
   .catalog-dock {
-    padding: 6px 8px;
+    padding: 5px 7px;
+    border-radius: 16px;
+    gap: 6px;
   }
 
   .item-card {
-    flex: 0 0 76px;
-    padding: 4px;
+    flex: 0 0 72px;
+    padding: 4px 3px;
+    border-radius: 12px;
   }
 
   .item-card-thumb {
-    width: 44px;
-    height: 40px;
+    width: 38px;
+    height: 34px;
+  }
+
+  .item-card-name {
+    font-size: 9.5px;
+  }
+
+  .item-free-pill {
+    display: none;
   }
 
   .action-pad {
-    grid-template-columns: repeat(2, 34px);
-    grid-template-rows: repeat(2, 34px);
+    display: none;
   }
 
-  .action-pad-btn {
-    width: 34px;
-    height: 34px;
+  .top-bar {
+    top: 6px;
+    left: 8px;
+    right: 8px;
+    gap: 4px;
+  }
+
+  .top-group {
+    padding: 3px;
+    gap: 2px;
+  }
+
+  .top-group .btn-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  .mood-btn {
+    padding: 5px 8px;
+    font-size: 11.5px;
+  }
+
+  .brand-wordmark,
+  .hide-tablet {
+    display: none !important;
   }
 }

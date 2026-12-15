@@ -238,6 +238,27 @@ try {
 
   assert(mErrors.length === 0, `Mobile 0 console/page errors (${mErrors.join('; ')})`);
   await mCtx.close();
+
+  // 3. MOBILE LANDSCAPE (844x390 — iPhone landscape!)
+  const lCtx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+  const lPage = await lCtx.newPage();
+  const lErrors = [];
+  lPage.on('console', (m) => { if (m.type() === 'error') lErrors.push(m.text()); });
+  lPage.on('pageerror', (e) => lErrors.push(e.message));
+
+  await lPage.goto(baseUrl, { waitUntil: 'networkidle' });
+  await lPage.waitForTimeout(800);
+  const lStartBox = await lPage.locator('[data-testid="start-playing-btn"]').boundingBox();
+  assert(lStartBox && lStartBox.y + lStartBox.height <= 390, `Mobile Landscape 844x390 Welcome CTA visible without scrolling (${Math.round((lStartBox?.y || 0) + (lStartBox?.height || 0))}px)`);
+  await snap(lPage, '05-mobile-landscape-welcome.png');
+
+  await lPage.locator('[data-testid="start-playing-btn"]').click();
+  await lPage.waitForTimeout(750);
+  const dockBox = await lPage.locator('.catalog-wrap').boundingBox();
+  assert(dockBox && dockBox.height <= 135, `Mobile Landscape CatalogTray is ultra-compact (${Math.round(dockBox?.height || 0)}px)`);
+  await snap(lPage, '06-mobile-landscape-play.png');
+  assert(lErrors.length === 0, `Mobile Landscape 0 console/page errors (${lErrors.join('; ')})`);
+  await lCtx.close();
 } finally {
   await browser.close();
   server.close();
