@@ -111,6 +111,13 @@ function applyOp(state: RoomState, op: RoomOp): RoomState {
       }
       return next;
     }
+    case 'SET_ITEM_VARIANT': {
+      const target = next.items.find((i) => i.uid === op.uid);
+      if (target) {
+        target.variant = op.variant;
+      }
+      return next;
+    }
     case 'DELETE_ITEM': {
       next.items = next.items.filter((i) => i.uid !== op.uid);
       // Unparent any children that were on it (drop them to floor cleanly)

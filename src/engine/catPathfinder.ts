@@ -24,7 +24,26 @@ export function buildFloorObstacles(state: RoomState, excludeUid?: string): Obst
     const def = CATALOG_MAP[item.catalogId];
     if (!def) continue;
     if (def.placement === 'rug' || def.placement === 'wall' || def.placement === 'opening') continue;
-    // Ignore tiny surface items if sitting on the floor? Actually keep them small obstacles unless too tiny
+    // Ceiling fixtures hang overhead (>2.2m) — never block floor walking!
+    if (item.catalogId === 'ceiling_fan' || item.catalogId === 'pendant_lamp') continue;
+    // Interior Archway has an open walkthrough center — only its left & right piers block floor walking!
+    if (item.catalogId === 'divider_arch') {
+      const cos = Math.cos(item.rotation);
+      const sin = Math.sin(item.rotation);
+      for (const localX of [-0.71, 0.71]) {
+        obs.push({
+          uid: item.uid,
+          cx: item.x + localX * cos,
+          cz: item.z - localX * sin,
+          halfW: 0.19,
+          halfD: 0.10,
+          height: def.size[1],
+          cos,
+          sin,
+        });
+      }
+      continue;
+    }
     const halfW = def.size[0] / 2;
     const halfD = def.size[2] / 2;
     obs.push({

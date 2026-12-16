@@ -293,7 +293,7 @@
       <a href="#storage">Data Storage &amp; Sync</a>
       <a href="#infra">Cloudflare, Hosting &amp; CI/CD</a>
       <a href="#tools">Reusable Tools &amp; QA</a>
-      <a href="#catalog">75-Item Free Catalog</a>
+      <a href="#catalog">81-Item Free Catalog</a>
       <a href="#pets">Living Pets &amp; Cat AI</a>
       <a href="#buyers">Worlds &amp; Controls</a>
       <a href="#buildlog">Build Log &amp; Bug Fixes</a>
@@ -317,7 +317,7 @@
             A free, relaxing, browser-based <strong>isometric 3D home design &amp; furnishing game</strong> built with Three.js, React 19, TypeScript, and a bespoke Blender 5.x low-poly 3D asset library — playable on desktop, tablet, and mobile.
           </p>
           <div class="stats">
-            <div class="stat"><span>75</span> Free Items</div>
+            <div class="stat"><span>81</span> Free Items</div>
             <div class="stat"><span>5</span> Outside Worlds</div>
             <div class="stat"><span>3</span> Cozy Music Tracks</div>
             <div class="stat"><span>Cozy Rain</span> + Snowflakes</div>
@@ -377,6 +377,7 @@
         <tbody>
           <tr><td><strong>Live Autosave</strong> (<code>localStorage</code>)</td><td><code>cozynook_autosave_v1</code></td><td>Full serialized <code>RoomState</code> JSON (dimensions, surfaces, lighting mood, rain, outside setting, and all placed items/colors/scales). Updated automatically on every <code>roomStore.dispatch()</code>. On page refresh, CozyNook restores this room and preselects the <code>💾 Continue</code> card on the Welcome screen.</td></tr>
           <tr><td><strong>Named Save Slots</strong> (<code>localStorage</code>)</td><td><code>cozynook_saved_slots_v1</code></td><td>Array of user-named <code>SavedRoomSlot</code> records (<code>id</code>, <code>name</code>, <code>updatedAt</code>, <code>state</code>) managed inside <code>SaveShareModal</code> so players can keep multiple houses and switch anytime.</td></tr>
+          <tr><td><strong>Favorites List</strong> (<code>localStorage</code>)</td><td><code>cozynook_favorites_v1</code></td><td>Persisted array of ❤️ favorited catalog item IDs displayed in the CatalogTray's Favorites tab.</td></tr>
           <tr><td><strong>Controls Tip Flag</strong> (<code>localStorage</code>)</td><td><code>cozynook_controls_hint_seen_v1</code></td><td>Simple <code>"1"</code> flag so the one-time bottom controls hint pill stays dismissed after the player's first interaction.</td></tr>
           <tr><td><strong>Shareable Room URL</strong> (URL Hash)</td><td><code>#room=&lt;base64-utf8-json&gt;</code></td><td>Zero-server room sharing: encodes the entire <code>RoomState</code> into the URL fragment via <code>encodeRoomToHash()</code>. Opening a shared link takes priority over autosave and loads directly into Play Mode.</td></tr>
           <tr><td><strong>In-Memory Undo/Redo</strong></td><td><code>past[]</code> / <code>future[]</code> (max 60)</td><td>Event-sourced <code>RoomOp</code> command stack in <code>roomStore.ts</code> covering 14 ops (<code>LOAD_STATE</code>, <code>SET_NAME</code>, <code>SET_DIMENSIONS</code>, <code>SET_SURFACES</code>, <code>SET_MOOD</code>, <code>SET_RAIN</code>, <code>SET_SETTING</code>, <code>PLACE_ITEM</code>, <code>MOVE_ITEM</code>, <code>ROTATE_ITEM</code>, <code>SCALE_ITEM</code>, <code>UPDATE_ITEM_COLOR</code>, <code>TOGGLE_ITEM_ACTIVE</code>, <code>DELETE_ITEM</code>).</td></tr>
@@ -431,7 +432,7 @@
     </section>
 
     <section id="catalog" data-searchable>
-      <h2>75-Item Free Catalog Gallery</h2>
+      <h2>81-Item Free Catalog Gallery</h2>
       <p>Every item is 100% free, interchangeable, and rendered with its own transparent Cycles isometric thumbnail from <code>public/thumbs/</code>. Every furniture piece exposes semantic material slots (<code>fabric_main</code>, <code>wood_main</code>, <code>cat_fur</code>, etc.) recolorable via presets or custom RGB pickers.</p>
       <div class="thumb-grid" id="thumbGrid"></div>
     </section>
@@ -503,6 +504,7 @@
         <li><span class="badge b-done">Done</span> <strong>Phase 5 (75 Items, Interactive Goldfish, Resizable Rugs, 3 Music Tracks &amp; 5 Outside Worlds):</strong> Expanded catalog to 75 free items (Home Office PCs/desks, Kitchen Diner, Bathroom &amp; Spa, Radiators, Tiger/Checker/Cloud Rugs), added interactive Goldfish feeding with bubbles &amp; flakes, added Undo-aware rug resizing (<code>50%–200%</code>), streamlined the game into pure Design Mode, composed 3 selectable Web Audio background music tracks (<em>Lo-Fi Study</em>, <em>Gentle Piano</em>, <em>Music Box</em>), and built 5 selectable 3D exterior worlds.</li>
         <li><span class="badge b-done">Done</span> <strong>Phase 6 (Grounded Horizon Worlds, Manhattan Penthouse, Painted Skies &amp; Reusable Tooling):</strong> Redesigned Penthouse atop a descending 14m glass skyscraper tower with sun-deck loungers, 25 Art-Deco/modern skyscrapers, and a ground-level Manhattan street grid with 4 cruising taxis; added <code>🌆 Skyline Penthouse</code> starter room; expanded Garden, Forest, Busy Street &amp; Snowy Peaks into full 62m horizon worlds; replaced flat white backgrounds with painted sky/cloud/starry-night gradients; clamped max zoom-out to default room framing; fixed goldfish forward swim heading (<code>atan2(-vz, vx)</code>); synced Welcome screen with autosave on refresh; and created reusable <code>scripts/qa-check.mjs</code> (<code>npm run qa</code>) and <code>scripts/deploy.sh</code> (<code>npm run deploy</code> / <code>npm run release</code>) tools.</li>
         <li><span class="badge b-done">Done</span> <strong>Phase 7 (14 Animated Interactive Appliances, Mobile Landscape Polish &amp; Arch Mirror Fix):</strong> Added live 3D procedural FX &amp; synthesized Web Audio SFX for 14 household appliances &amp; decor items (glowing 4-burner stove + steam, microwave glow/vibration/ding, sink &amp; vanity running water streams, clawfoot tub bubble bath, popping toaster toast, pouring espresso maker, steaming coffee mug, sliding printer page, spinning 33 RPM vinyl platter + notes, playable upright piano arpeggio, rocking chair motion, laptop screen toggle, and wall clock chime); polished mobile landscape (<code>max-height: 520px</code>) with an ultra-compact <code>123px</code> CatalogTray, unclipped Welcome card &amp; TopBar, and added Mobile Landscape (<code>844×390</code>) assertions to <code>npm run qa</code> (18/18 checks); rebuilt <code>arch_mirror.glb</code> in Blender 5.3.1 as a single seamless extruded arch mesh eliminating coplanar z-fighting.</li>
+        <li><span class="badge b-done">Done</span> <strong>Phase 8 (Options A &amp; B — 81 Items, Cozy Puppy AI, Search/Favorites/Ghost Drag, Wall Art Gallery, Animated TV, Interior Archways &amp; Ceiling Fixtures):</strong> Added 6 new Blender 5.3.1 models (dual-pose <strong>Cozy Puppy</strong> with 2D A* floor pathfinding &amp; bark SFX, <strong>Interior Archway</strong> with walkable open center portal, <strong>Partition Wall</strong>, <strong>Wood Slat Divider</strong>, <strong>Spinning Ceiling Fan</strong> with dome light, and <strong>Trio Pendant Lights</strong>); added instant Catalog Search, ❤️ Favorites (<code>cozynook_favorites_v1</code>), and Drag-from-Tray 3D Ghost Placement Preview; added 6 clickable miniature Wall Art Gallery paintings and 3 live animated Smart TV channels (Fireplace, Lo-Fi Rain, Retro Aquarium); expanded <code>npm run qa</code> to 22 automated checks across Desktop, Mobile Portrait &amp; Mobile Landscape.</li>
         <li><span class="badge b-done">Fixed</span> <strong>QA Bug Sweep:</strong> Fixed missing favicon 404, active pill hover contrast, window gizmo matrix sync &amp; sunbeam raycast exclusion, tall-furniture drag-start jump, tabletop clutter host priority, mobile portrait TopBar fit, duplicate <code>kitchen_island</code> entry, cat air-jumping, rotated-sofa Y-rotation sign overlap (<code>8a8a918</code>), and orthographic CSS-pixel dust mote sizing.</li>
       </ul>
     </section>
@@ -586,7 +588,8 @@ npm run release -- "Your commit message"</code></pre>
       'radiator_modern','clawfoot_tub','bathroom_vanity','toilet_cozy','canopy_bed','baby_crib',
       'rocking_chair','desk_chair','piano_upright','pet_bed','espresso_machine',
       'computer_desk','desktop_pc','dual_monitor','gaming_chair','printer_desk',
-      'desk_lamp','dining_table_round','bar_stool','microwave_retro','toaster_retro'
+      'desk_lamp','dining_table_round','bar_stool','microwave_retro','toaster_retro',
+      'golden_puppy','divider_arch','divider_wall','divider_slat','ceiling_fan','pendant_lamp'
     ];
     const grid = document.getElementById('thumbGrid');
     grid.innerHTML = THUMBS.map(id => {

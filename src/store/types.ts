@@ -51,7 +51,7 @@ export interface CatalogItem {
   /** Material slots the user can customize with swatches */
   customizableSlots?: MaterialSlotDef[];
   /** Interactive behavior when clicked or toggled in inspector */
-  interactive?: 'light' | 'blinds' | 'pet' | 'door' | 'fish' | 'water' | 'cook' | 'action' | 'motion';
+  interactive?: 'light' | 'blinds' | 'pet' | 'door' | 'fish' | 'water' | 'cook' | 'action' | 'motion' | 'art' | 'tv' | 'fan';
   /** Swaying botanical animation */
   sway?: boolean;
   /** Emits real light when turned on */
@@ -98,6 +98,8 @@ export interface PlacedItem {
   colors: Record<string, string>;
   /** Interactive toggle state (e.g., lamp on=true, blinds closed=true, door open=true) */
   active?: boolean;
+  /** Optional artwork painting index (0..5) or TV channel index (0..3) */
+  variant?: number;
   /** Optional parent item UID when stacked on a table/shelf */
   parentUid?: string;
 }
@@ -131,6 +133,7 @@ export type RoomOp =
   | { type: 'SCALE_ITEM'; uid: string; scale: number }
   | { type: 'UPDATE_ITEM_COLOR'; uid: string; slot: string; hex: string }
   | { type: 'TOGGLE_ITEM_ACTIVE'; uid: string; active?: boolean }
+  | { type: 'SET_ITEM_VARIANT'; uid: string; variant: number }
   | { type: 'DELETE_ITEM'; uid: string }
   | { type: 'CLEAR_ITEMS' };
 

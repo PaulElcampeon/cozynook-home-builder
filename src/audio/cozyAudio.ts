@@ -398,6 +398,35 @@ class CozyAudio {
     }
   }
 
+  /** Playful happy golden puppy double-woof! */
+  playBark(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [0, 0.16].forEach((delay, idx) => {
+      const t = now + delay;
+      const osc = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      const base = idx === 0 ? 310 : 355;
+      osc.frequency.setValueAtTime(base * 0.78, t);
+      osc.frequency.exponentialRampToValueAtTime(base * 1.25, t + 0.045);
+      osc.frequency.exponentialRampToValueAtTime(base * 0.65, t + 0.12);
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(880, t);
+      filter.Q.value = 2.4;
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.14, t + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.125);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.14);
+    });
+  }
+
   /** Soft delete swoosh */
   playDelete(): void {
     const ctx = this.ensureContext();

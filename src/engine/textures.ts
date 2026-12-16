@@ -444,6 +444,321 @@ export function getSkyBackgroundTexture(
   return tex;
 }
 
+export const ART_GALLERY_NAMES = [
+  'Sunset Dunes',
+  'Botanical Monstera',
+  'Starry Night',
+  'Bauhaus Modern',
+  'Alpine Peaks',
+  'Cozy Cat Portrait',
+] as const;
+
+const artGalleryCache = new Map<number, THREE.CanvasTexture>();
+
+/** Renders 1 of 6 crisp miniature canvas paintings for clickable Wall Art Gallery! */
+export function getArtPaintingTexture(variant: number): THREE.CanvasTexture {
+  const idx = ((variant % ART_GALLERY_NAMES.length) + ART_GALLERY_NAMES.length) % ART_GALLERY_NAMES.length;
+  const cached = artGalleryCache.get(idx);
+  if (cached) return cached;
+
+  const w = 256;
+  const h = 320;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d')!;
+
+  if (idx === 0) {
+    // 0: Sunset Dunes (warm terracotta & teal desert hills)
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#F7DFC2');
+    g.addColorStop(0.65, '#F2B88B');
+    g.addColorStop(1, '#DF8B67');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#FFF5D6';
+    ctx.beginPath();
+    ctx.arc(w * 0.62, h * 0.34, 42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#C96D52';
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.72);
+    ctx.quadraticCurveTo(w * 0.35, h * 0.54, w, h * 0.68);
+    ctx.lineTo(w, h);
+    ctx.lineTo(0, h);
+    ctx.fill();
+    ctx.fillStyle = '#4E8E88';
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.84);
+    ctx.quadraticCurveTo(w * 0.62, h * 0.68, w, h * 0.86);
+    ctx.lineTo(w, h);
+    ctx.lineTo(0, h);
+    ctx.fill();
+  } else if (idx === 1) {
+    // 1: Botanical Monstera Print
+    ctx.fillStyle = '#F6F0E4';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#E8DAC4';
+    ctx.beginPath();
+    ctx.arc(w * 0.5, h * 0.52, 86, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#3E7A56';
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.48, h * 0.88);
+    ctx.quadraticCurveTo(w * 0.52, h * 0.55, w * 0.54, h * 0.24);
+    ctx.stroke();
+    ctx.fillStyle = '#4B8E62';
+    for (const [ang, lx, ly, rx, ry] of [
+      [-0.55, 102, 175, 42, 22],
+      [0.52, 166, 165, 44, 22],
+      [-0.45, 104, 122, 38, 20],
+      [0.45, 162, 114, 38, 20],
+      [0.05, 134, 80, 28, 36],
+    ] as [number, number, number, number, number][]) {
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(ang);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  } else if (idx === 2) {
+    // 2: Starry Night Sky
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#101C3B');
+    g.addColorStop(0.65, '#1F3561');
+    g.addColorStop(1, '#314B75');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#FFE499';
+    ctx.beginPath();
+    ctx.arc(w * 0.72, h * 0.26, 28, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#182A52';
+    ctx.beginPath();
+    ctx.arc(w * 0.78, h * 0.23, 25, 0, Math.PI * 2);
+    ctx.fill();
+    const r = mulberry32(421);
+    for (let i = 0; i < 42; i++) {
+      ctx.fillStyle = i % 3 === 0 ? '#FFE8A8' : '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(r() * w, r() * h * 0.72, 1.5 + r() * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#0D1529';
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.78);
+    ctx.lineTo(w * 0.28, h * 0.62);
+    ctx.lineTo(w * 0.58, h * 0.75);
+    ctx.lineTo(w * 0.84, h * 0.64);
+    ctx.lineTo(w, h * 0.76);
+    ctx.lineTo(w, h);
+    ctx.lineTo(0, h);
+    ctx.fill();
+  } else if (idx === 3) {
+    // 3: Bauhaus Geometric Abstract
+    ctx.fillStyle = '#F4ECE0';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#D96B52';
+    ctx.beginPath();
+    ctx.arc(w * 0.38, h * 0.34, 62, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#3B6F7A';
+    ctx.fillRect(w * 0.36, h * 0.44, 118, 126);
+    ctx.fillStyle = '#E8B854';
+    ctx.beginPath();
+    ctx.arc(w * 0.70, h * 0.76, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#2B2520';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(32, h * 0.56);
+    ctx.lineTo(w - 32, h * 0.56);
+    ctx.stroke();
+  } else if (idx === 4) {
+    // 4: Misty Alpine Peaks
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#A8D0E6');
+    g.addColorStop(0.55, '#E4EEF4');
+    g.addColorStop(1, '#F8F4EC');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    const drawPeak = (cx: number, topY: number, halfW: number, bodyCol: string) => {
+      ctx.fillStyle = bodyCol;
+      ctx.beginPath();
+      ctx.moveTo(cx, topY);
+      ctx.lineTo(cx + halfW, h);
+      ctx.lineTo(cx - halfW, h);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.moveTo(cx, topY);
+      ctx.lineTo(cx + halfW * 0.35, topY + (h - topY) * 0.34);
+      ctx.lineTo(cx, topY + (h - topY) * 0.28);
+      ctx.lineTo(cx - halfW * 0.35, topY + (h - topY) * 0.36);
+      ctx.fill();
+    };
+    drawPeak(w * 0.30, h * 0.32, 115, '#728FA6');
+    drawPeak(w * 0.72, h * 0.24, 125, '#59758C');
+    drawPeak(w * 0.52, h * 0.48, 105, '#8BA6B8');
+  } else {
+    // 5: Cozy Cat Portrait!
+    ctx.fillStyle = '#E5EFEA';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#F7DFC4';
+    ctx.beginPath();
+    ctx.arc(w * 0.5, h * 0.52, 92, 0, Math.PI * 2);
+    ctx.fill();
+    // Ears
+    ctx.fillStyle = '#E08E48';
+    ctx.beginPath();
+    ctx.moveTo(76, 134); ctx.lineTo(66, 78); ctx.lineTo(116, 112); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(180, 134); ctx.lineTo(190, 78); ctx.lineTo(140, 112); ctx.fill();
+    // Head
+    ctx.beginPath();
+    ctx.arc(w * 0.5, h * 0.54, 64, 0, Math.PI * 2);
+    ctx.fill();
+    // Cream muzzle
+    ctx.fillStyle = '#FFF5E8';
+    ctx.beginPath();
+    ctx.ellipse(w * 0.5, h * 0.60, 28, 20, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Eyes & nose
+    ctx.fillStyle = '#2A221C';
+    ctx.beginPath();
+    ctx.arc(104, 162, 7, 0, Math.PI * 2);
+    ctx.arc(152, 162, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#D96B52';
+    ctx.beginPath();
+    ctx.arc(w * 0.5, 180, 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  artGalleryCache.set(idx, tex);
+  return tex;
+}
+
+export const TV_CHANNEL_NAMES = ['Off', 'Cozy Fireplace 🔥', 'Lo-Fi Rainy Window 🌧️', 'Retro Aquarium 🐠'] as const;
+
+/** Draws an animated frame for the Cozy Smart TV screen channels! */
+export function drawTvChannelFrame(ctx: CanvasRenderingContext2D, channel: number, t: number): void {
+  const w = ctx.canvas.width;
+  const h = ctx.canvas.height;
+  if (channel <= 0) {
+    ctx.fillStyle = '#141820';
+    ctx.fillRect(0, 0, w, h);
+    return;
+  }
+
+  if (channel === 1) {
+    // Channel 1: Cozy Crackling Fireplace!
+    ctx.fillStyle = '#24140D';
+    ctx.fillRect(0, 0, w, h);
+    const glow = ctx.createRadialGradient(w * 0.5, h * 0.72, 10, w * 0.5, h * 0.68, 120);
+    glow.addColorStop(0, 'rgba(255, 196, 84, 0.92)');
+    glow.addColorStop(0.5, 'rgba(235, 96, 36, 0.55)');
+    glow.addColorStop(1, 'rgba(36, 20, 13, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, w, h);
+    // Logs
+    ctx.fillStyle = '#4B2A18';
+    ctx.fillRect(w * 0.24, h * 0.74, w * 0.52, 18);
+    // Dancing layered flames
+    for (let i = 0; i < 5; i++) {
+      const fx = w * (0.34 + i * 0.08) + Math.sin(t * 7 + i * 1.9) * 6;
+      const fh = 42 + Math.sin(t * 10 + i * 2.3) * 14 + (i === 2 ? 18 : 0);
+      ctx.fillStyle = i % 2 === 0 ? '#FF7A26' : '#FFD24C';
+      ctx.beginPath();
+      ctx.moveTo(fx - 16, h * 0.76);
+      ctx.quadraticCurveTo(fx, h * 0.76 - fh, fx + 16, h * 0.76);
+      ctx.fill();
+    }
+  } else if (channel === 2) {
+    // Channel 2: Lo-Fi Rainy Window + City Lights
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#1D294D');
+    g.addColorStop(0.65, '#3E4775');
+    g.addColorStop(1, '#75567B');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    // Distant silhouettes + warm city bokeh
+    ctx.fillStyle = '#18203B';
+    ctx.fillRect(14, 72, 42, 88);
+    ctx.fillRect(64, 52, 50, 108);
+    ctx.fillRect(124, 66, 48, 94);
+    ctx.fillRect(182, 48, 56, 112);
+    ctx.fillStyle = '#FFE099';
+    for (let i = 0; i < 16; i++) {
+      const bx = 22 + (i * 15) % (w - 36);
+      const by = 68 + ((i * 29) % 72);
+      ctx.fillRect(bx, by, 6, 8);
+    }
+    // Animated falling rain streaks
+    ctx.strokeStyle = 'rgba(210, 232, 255, 0.55)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 24; i++) {
+      const rx = ((i * 29 + t * 28) % (w + 20)) - 10;
+      const ry = ((i * 37 + t * 145) % (h + 24)) - 12;
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - 4, ry + 14);
+      ctx.stroke();
+    }
+  } else {
+    // Channel 3: Retro Aquarium!
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#2B8EBA');
+    g.addColorStop(1, '#144B6E');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    // Sandy bottom + swaying kelp
+    ctx.fillStyle = '#D9C28E';
+    ctx.fillRect(0, h - 22, w, 22);
+    ctx.strokeStyle = '#48A868';
+    ctx.lineWidth = 6;
+    for (const kx of [36, 54, 198, 218]) {
+      ctx.beginPath();
+      ctx.moveTo(kx, h - 18);
+      ctx.quadraticCurveTo(kx + Math.sin(t * 2.5 + kx) * 10, h * 0.62, kx + Math.cos(t * 2 + kx) * 8, h * 0.36);
+      ctx.stroke();
+    }
+    // Swimming colorful tropical fish!
+    const fishSpecs = [
+      { speed: 34, y: 52, col: '#FF933B', dir: 1 },
+      { speed: 26, y: 92, col: '#FFE05C', dir: -1 },
+      { speed: 42, y: 118, col: '#FF6B8A', dir: 1 },
+    ];
+    for (const f of fishSpecs) {
+      const fx = f.dir > 0 ? ((t * f.speed + f.y * 3) % (w + 40)) - 20 : w + 20 - ((t * f.speed + f.y * 2) % (w + 40));
+      const fy = f.y + Math.sin(t * 3.5 + f.y) * 6;
+      ctx.fillStyle = f.col;
+      ctx.beginPath();
+      ctx.ellipse(fx, fy, 13, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(fx - f.dir * 11, fy);
+      ctx.lineTo(fx - f.dir * 21, fy - 7);
+      ctx.lineTo(fx - f.dir * 21, fy + 7);
+      ctx.fill();
+    }
+    // Rising bubbles
+    ctx.fillStyle = 'rgba(220, 248, 255, 0.7)';
+    for (let i = 0; i < 8; i++) {
+      const bx = 40 + (i * 31) % (w - 60);
+      const by = h - 24 - ((t * 36 + i * 27) % (h - 28));
+      ctx.beginPath();
+      ctx.arc(bx, by, 3 + (i % 2), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
 let cachedContactShadow: THREE.CanvasTexture | null = null;
 /** Soft warm radial contact shadow placed directly under furniture feet/bases */
 export function getContactShadowTexture(): THREE.CanvasTexture {

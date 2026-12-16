@@ -1,5 +1,5 @@
 import React from 'react';
-import { Copy, DoorOpen, Droplets, Fish, Flame, Heart, Lightbulb, Music, Play, RotateCw, Sparkles, Trash2, X } from 'lucide-react';
+import { Copy, DoorOpen, Droplets, Fan, Fish, Flame, Heart, Image, Lightbulb, Music, Play, RotateCw, Sparkles, Trash2, Tv, X } from 'lucide-react';
 import { CATALOG_MAP } from '../data/catalog';
 import { COLOR_PALETTES } from '../data/surfaces';
 import { PlacedItem } from '../store/types';
@@ -39,7 +39,18 @@ export const ItemInspector: React.FC<Props> = ({
     }
     if (def.interactive === 'blinds') return item.active ? 'Open Window Blinds' : 'Close Window Blinds';
     if (def.interactive === 'door') return item.active ? 'Close Door' : 'Open Door';
-    if (def.interactive === 'pet') return 'Poke Cat (Meow & Hop!) 🐱';
+    if (def.interactive === 'pet') {
+      return def.id === 'golden_puppy' ? 'Pet Puppy (Woof & Trot!) 🐶' : 'Poke Cat (Meow & Hop!) 🐱';
+    }
+    if (def.interactive === 'art') return 'Next Gallery Painting 🎨';
+    if (def.interactive === 'tv') {
+      const ch = item.variant ?? (item.active === false ? 0 : 1);
+      const names = ['TV Off', 'Fireplace Ch.', 'Lo-Fi Rain Ch.', 'Aquarium Ch.'];
+      return `Switch Channel (${names[ch % 4]}) 📺`;
+    }
+    if (def.interactive === 'fan') {
+      return item.active !== false ? 'Turn Fan & Light Off' : 'Spin Fan & Light On 🌀';
+    }
     if (def.interactive === 'fish') return 'Feed Goldfish 🐟';
     if (def.interactive === 'water') {
       if (def.id === 'clawfoot_tub') return item.active ? 'Drain Bubble Bath' : 'Run Bubble Bath 🛁';
@@ -100,6 +111,9 @@ export const ItemInspector: React.FC<Props> = ({
           {def.interactive === 'cook' && <Flame size={15} />}
           {def.interactive === 'motion' && <Music size={15} />}
           {def.interactive === 'action' && <Play size={15} />}
+          {def.interactive === 'art' && <Image size={15} />}
+          {def.interactive === 'tv' && <Tv size={15} />}
+          {def.interactive === 'fan' && <Fan size={15} />}
           <span>{label}</span>
         </button>
       )}

@@ -1354,6 +1354,197 @@ def build_toaster_retro():
     add_rounded_box("Lever", (0.035, 0.026, 0.018), (0.145, 0, 0.13), bevel=0.006, mat="metal_accent")
 
 
+def build_golden_puppy():
+    """Dual-pose Golden Puppy: PuppyActiveModel (standing/trotting/wagging) + PuppySleepModel (curled up napping!)"""
+    active_root = add_empty("PuppyActiveModel", (0.0, 0.0, 0.0))
+    torso = add_empty("PuppyTorso", (0.0, 0.0, 0.195), parent=active_root)
+
+    body = add_sphere("PBody", 0.132, (0.94, 1.48, 0.88), (0.0, 0.0, 0.0), segs=20, rings=14, mat="cat_fur")
+    body.parent = torso
+    chest = add_sphere("PChest", 0.102, (0.90, 1.05, 0.80), (0.0, -0.075, -0.015), segs=16, rings=10, mat="cat_accent")
+    chest.parent = torso
+
+    # Cute colored dog collar + gold name tag!
+    collar = add_torus("PCollar", 0.090, 0.018, (0.0, -0.145, 0.042), rot=(math.radians(52), 0, 0), major_segs=18, mat="fabric_main")
+    collar.parent = torso
+    tag = add_sphere("PCollarTag", 0.018, (1.0, 0.5, 1.0), (0.0, -0.212, -0.022), segs=10, rings=8, mat="metal_accent")
+    tag.parent = torso
+
+    # Head pivot (-Y forward -> +Z in Three.js)
+    head = add_empty("PuppyHead", (0.0, -0.175, 0.088), parent=torso)
+    skull = add_sphere("PSkull", 0.098, (1.02, 1.04, 0.94), (0.0, -0.02, 0.025), segs=18, rings=12, mat="cat_fur")
+    skull.parent = head
+    snout = add_sphere("PSnout", 0.056, (0.94, 1.24, 0.78), (0.0, -0.115, -0.008), segs=14, rings=10, mat="cat_accent")
+    snout.parent = head
+    nose = add_sphere("PNose", 0.020, (1.15, 0.85, 0.90), (0.0, -0.168, 0.010), segs=10, rings=8, mat="dark_detail")
+    nose.parent = head
+    tongue = add_sphere("PTongue", 0.016, (0.9, 0.55, 1.25), (0.0, -0.145, -0.042), segs=10, rings=8, mat="pot")
+    tongue.parent = head
+
+    # Adorable floppy puppy ears!
+    for ename, sx in (("PuppyEarL", -0.082), ("PuppyEarR", 0.082)):
+        ear_piv = add_empty(ename, (sx, -0.01, 0.068), parent=head)
+        ear = add_sphere(
+            f"{ename}Mesh",
+            0.042,
+            (0.45, 0.85, 1.55),
+            (0.014 if sx > 0 else -0.014, 0.0, -0.045),
+            rot=(0.12, math.radians(18 if sx > 0 else -18), 0),
+            segs=12,
+            rings=10,
+            mat="wood_main",
+        )
+        ear.parent = ear_piv
+
+    for sx in (-0.038, 0.038):
+        eo = add_sphere("PEye", 0.014, (1.0, 0.7, 1.1), (sx, -0.112, 0.042), segs=10, rings=8, mat="dark_detail")
+        eo.parent = head
+
+    leg_defs = [
+        ("PuppyLegFL", (-0.072, -0.105, -0.032)),
+        ("PuppyLegFR", (0.072, -0.105, -0.032)),
+        ("PuppyLegBL", (-0.074, 0.108, -0.032)),
+        ("PuppyLegBR", (0.074, 0.108, -0.032)),
+    ]
+    for lname, lpos in leg_defs:
+        lpiv = add_empty(lname, lpos, parent=torso)
+        limb = add_cyl(f"{lname}Upper", 0.028, 0.032, 0.135, (0.0, 0.0, -0.068), segs=12, bevel=0.006, mat="cat_fur")
+        limb.parent = lpiv
+        paw = add_sphere(f"{lname}Paw", 0.032, (0.98, 1.22, 0.72), (0.0, -0.012, -0.142), segs=12, rings=8, mat="cat_accent")
+        paw.parent = lpiv
+
+    tail_base = add_empty("PuppyTailBase", (0.0, 0.168, 0.035), parent=torso)
+    tail_pts = [(0.0, 0.0, 0.0), (0.0, 0.075, 0.065), (0.0, 0.125, 0.145)]
+    tail_mesh = add_curve_tube("PTailMesh", tail_pts, radius=0.028, mat="cat_fur")
+    tail_mesh.parent = tail_base
+    tail_tip = add_sphere("PTailTip", 0.028, (1, 1, 1), (0.0, 0.125, 0.145), segs=12, rings=8, mat="cat_accent")
+    tail_tip.parent = tail_base
+
+    # Curled-up sleeping puppy pose!
+    sleep_root = add_empty("PuppySleepModel", (0.0, 0.0, 0.0))
+    s_body = add_sphere("PSleepBody", 0.165, (1.20, 1.05, 0.62), (0.02, 0.02, 0.095), segs=22, rings=14, mat="cat_fur")
+    s_body.parent = sleep_root
+    s_head = add_sphere("PSleepHead", 0.095, (1.05, 1.02, 0.85), (-0.11, -0.105, 0.135), segs=18, rings=12, mat="cat_fur")
+    s_head.parent = sleep_root
+    s_snout = add_sphere("PSleepSnout", 0.052, (0.96, 1.22, 0.72), (-0.125, -0.185, 0.118), segs=14, rings=10, mat="cat_accent")
+    s_snout.parent = sleep_root
+    s_nose = add_sphere("PSleepNose", 0.018, (1.1, 0.85, 0.9), (-0.125, -0.232, 0.126), segs=10, rings=8, mat="dark_detail")
+    s_nose.parent = sleep_root
+    for sx in (-0.072, 0.062):
+        s_ear = add_sphere("PSleepEar", 0.038, (0.5, 0.9, 1.35), (-0.11 + sx, -0.10, 0.115), segs=10, rings=8, mat="wood_main")
+        s_ear.parent = sleep_root
+    for sx in (-0.034, 0.028):
+        s_eye = add_rounded_box("PSleepEye", (0.024, 0.012, 0.008), (-0.115 + sx, -0.192, 0.155), bevel=0.003, mat="dark_detail")
+        s_eye.parent = sleep_root
+    s_collar = add_torus("PSleepCollar", 0.088, 0.016, (-0.06, -0.06, 0.12), rot=(math.radians(40), 0, math.radians(-30)), major_segs=16, mat="fabric_main")
+    s_collar.parent = sleep_root
+    s_tail = add_curve_tube("PSleepTail", [(0.15, 0.08, 0.05), (0.21, -0.02, 0.05), (0.14, -0.14, 0.05)], radius=0.030, mat="cat_fur")
+    s_tail.parent = sleep_root
+
+
+def build_divider_wall():
+    """Paintable interior partition wall with matching baseboards and crisp top cap"""
+    w, t, h = 1.60, 0.14, 2.55
+    add_rounded_box("WallPanel", (w, t, h - 0.12), (0, 0, 0.10 + (h - 0.12) / 2), bevel=0.008, mat="ceramic")
+    add_rounded_box("Baseboard", (w + 0.02, t + 0.028, 0.12), (0, 0, 0.06), bevel=0.008, mat="fabric_accent")
+    add_rounded_box("TopCap", (w + 0.02, t + 0.024, 0.05), (0, 0, h - 0.025), bevel=0.008, mat="fabric_accent")
+
+
+def build_divider_arch():
+    """Architectural interior archway portal divider (single seamless bmesh arch, zero coplanar overlap!)"""
+    w, t, h = 1.80, 0.16, 2.65
+    open_w = 1.04
+    open_straight_h = 1.56
+    r = open_w / 2.0
+    segs = 20
+
+    # Build clean 2D wall silhouette with arched cutout, then extrude along Y
+    bm = bmesh.new()
+    y0 = -t / 2.0
+    # Left pillar (full height)
+    lp = [(-w / 2, 0), (-r, 0), (-r, h), (-w / 2, h)]
+    # Right pillar (full height)
+    rp = [(r, 0), (w / 2, 0), (w / 2, h), (r, h)]
+    # Arch spandrel above the semicircular opening
+    spandrel = [(-r, h), (r, h)]
+    for i in range(segs + 1):
+        ang = (i / segs) * math.pi  # 0 (right) -> pi (left)
+        spandrel.append((math.cos(ang) * r, open_straight_h + math.sin(ang) * r))
+
+    for poly in (lp, rp, spandrel):
+        verts = [bm.verts.new((px, y0, pz)) for (px, pz) in poly]
+        face = bm.faces.new(verts)
+        res = bmesh.ops.extrude_face_region(bm, geom=[face])
+        ex_verts = [e for e in res["geom"] if isinstance(e, bmesh.types.BMVert)]
+        bmesh.ops.translate(bm, vec=(0.0, t, 0.0), verts=ex_verts)
+
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new("ArchWall")
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new("ArchWall", mesh)
+    bpy.context.collection.objects.link(obj)
+    for p in obj.data.polygons:
+        p.use_smooth = False
+    obj.data.materials.append(get_mat("ceramic"))
+
+    # Crisp baseboards on left & right piers + warm wood inner threshold trim
+    pier_w = (w - open_w) / 2.0
+    for sx in (-w / 2 + pier_w / 2, w / 2 - pier_w / 2):
+        add_rounded_box("PierBase", (pier_w + 0.018, t + 0.026, 0.12), (sx, 0, 0.06), bevel=0.006, mat="wood_main")
+    add_rounded_box("ArchCap", (w + 0.02, t + 0.024, 0.055), (0, 0, h + 0.02), bevel=0.008, mat="wood_main")
+
+
+def build_divider_slat():
+    """Scandinavian vertical oak slat room divider screen"""
+    w, t, h = 1.24, 0.10, 2.35
+    add_rounded_box("BaseRail", (w, t, 0.07), (0, 0, 0.035), bevel=0.010, mat="wood_dark")
+    add_rounded_box("TopRail", (w, t, 0.06), (0, 0, h - 0.03), bevel=0.010, mat="wood_dark")
+    n_slats = 10
+    for i in range(n_slats):
+        sx = -w / 2 + 0.075 + i * ((w - 0.15) / (n_slats - 1))
+        add_rounded_box(f"Slat{i}", (0.048, 0.072, h - 0.12), (sx, 0, h / 2), bevel=0.008, mat="wood_main")
+
+
+def build_ceiling_fan():
+    """Modern brass & walnut spinning ceiling fan with warm glowing frosted dome light"""
+    z_hub = 2.66
+    # Ceiling canopy + downrod
+    add_cyl("Canopy", 0.09, 0.11, 0.05, (0, 0, 3.04), segs=18, bevel=0.008, mat="metal_accent")
+    add_cyl("Downrod", 0.018, 0.018, 0.36, (0, 0, 2.86), segs=12, mat="metal_accent")
+    add_cyl("MotorHub", 0.115, 0.115, 0.09, (0, 0, z_hub), segs=22, bevel=0.012, mat="metal_accent")
+    # Glowing frosted dome globe underneath
+    add_sphere("LightGlobe", 0.095, (1.0, 1.0, 0.72), (0, 0, z_hub - 0.075), segs=18, rings=12, mat="lamp_bulb")
+
+    # 4 contoured wooden blades parented under FanBlades empty so Three.js spins them smoothly!
+    blades_piv = add_empty("FanBlades", (0.0, 0.0, z_hub))
+    for i in range(4):
+        ang = i * (math.pi / 2.0)
+        bx = math.cos(ang) * 0.34
+        by = math.sin(ang) * 0.34
+        blade = add_rounded_box(
+            f"Blade{i}",
+            (0.46, 0.135, 0.014),
+            (bx, by, 0.0),
+            rot=(math.radians(8), 0, ang),
+            bevel=0.006,
+            mat="wood_main",
+        )
+        blade.parent = blades_piv
+
+
+def build_pendant_lamp():
+    """Cozy trio of staggered brass-and-glass globe pendant lights"""
+    add_rounded_box("CeilingBar", (0.86, 0.10, 0.045), (0, 0, 3.04), bevel=0.010, mat="metal_accent")
+    pendants = [(-0.30, 0.02, 2.48), (0.0, -0.02, 2.34), (0.30, 0.02, 2.52)]
+    for i, (px, py, pz) in enumerate(pendants):
+        cord_h = 3.02 - pz
+        add_cyl(f"Cord{i}", 0.006, 0.006, cord_h, (px, py, pz + cord_h / 2), segs=8, mat="dark_detail")
+        add_cyl(f"Socket{i}", 0.028, 0.022, 0.055, (px, py, pz + 0.085), segs=14, bevel=0.005, mat="metal_accent")
+        add_sphere(f"Globe{i}", 0.098, (1.0, 1.0, 0.96), (px, py, pz), segs=20, rings=14, mat="lamp_bulb")
+
+
 MODELS = [
     ("sofa_cozy", build_sofa_cozy),
     ("sectional_sofa", build_sectional_sofa),
@@ -1388,6 +1579,7 @@ MODELS = [
     ("fiddle_tree", build_fiddle_tree),
     ("mini_succulent", build_mini_succulent),
     ("cozy_cat", build_cozy_cat),
+    ("golden_puppy", build_golden_puppy),
     ("cat_tree", build_cat_tree),
     ("pet_bed", build_pet_bed),
     ("fishbowl", build_fishbowl),
@@ -1425,6 +1617,11 @@ MODELS = [
     ("kitchen_island", build_kitchen_island),
     ("retro_fridge", build_retro_fridge),
     ("kitchen_stove", build_kitchen_stove),
+    ("divider_wall", build_divider_wall),
+    ("divider_arch", build_divider_arch),
+    ("divider_slat", build_divider_slat),
+    ("ceiling_fan", build_ceiling_fan),
+    ("pendant_lamp", build_pendant_lamp),
 ]
 
 
@@ -1596,15 +1793,16 @@ def main():
             export_apply=True,
         )
         # Render Cycles isometric thumbnail (for dual-pose cozy_cat, hide CatSleepModel during standing thumb render!)
-        sleep_node = bpy.data.objects.get("CatSleepModel")
-        if sleep_node:
-            for o in bpy.context.scene.objects:
-                p = o
-                while p:
-                    if p == sleep_node:
-                        o.hide_render = True
-                        break
-                    p = p.parent
+        for sleep_name in ("CatSleepModel", "PuppySleepModel"):
+            sleep_node = bpy.data.objects.get(sleep_name)
+            if sleep_node:
+                for o in bpy.context.scene.objects:
+                    p = o
+                    while p:
+                        if p == sleep_node:
+                            o.hide_render = True
+                            break
+                        p = p.parent
         center, size = compute_scene_bounds()
         scene = setup_thumb_scene(center, size)
         thumb_path = os.path.join(THUMBS_DIR, f"{name}.png")

@@ -16,7 +16,16 @@ import {
 } from './catPathfinder';
 import { buildExterior, BuiltExterior } from './exteriorBuilder';
 import { buildRoom, BuiltRoom, FLOOR_SLAB_HEIGHT, wallToWorld } from './roomBuilder';
-import { createBackdropGridTexture, getContactShadowTexture, getSkyBackgroundTexture, getSoftDotTexture } from './textures';
+import {
+  ART_GALLERY_NAMES,
+  createBackdropGridTexture,
+  drawTvChannelFrame,
+  getArtPaintingTexture,
+  getContactShadowTexture,
+  getSkyBackgroundTexture,
+  getSoftDotTexture,
+  TV_CHANNEL_NAMES,
+} from './textures';
 
 interface CatRig {
   activeModel?: THREE.Object3D;
@@ -40,6 +49,7 @@ interface CatStep {
 
 interface CatBrain {
   mode: 'sleeping' | 'waking' | 'walking' | 'jumping';
+  isPuppy?: boolean;
   steps: CatStep[];
   timer: number;
   zzzTimer: number;
@@ -67,6 +77,13 @@ interface ManagedObject {
   fxTimer?: number;
   actionT?: number;
   vinylDisc?: THREE.Object3D;
+  fanBlades?: THREE.Object3D;
+  fanSpeed?: number;
+  artScreen?: THREE.Mesh;
+  tvCanvasCtx?: CanvasRenderingContext2D;
+  tvTex?: THREE.CanvasTexture;
+  tvChannel?: number;
+  tvFrameTimer?: number;
   fishPivot?: THREE.Group;
   fishFeedT?: number;
   fishPhase?: number;
@@ -129,6 +146,9 @@ export class SceneEngine {
   private particles: FloatingParticle[] = [];
   private zzzTexture: THREE.CanvasTexture | null = null;
   private noteTexture: THREE.CanvasTexture | null = null;
+  private ghostGroup: THREE.Group | null = null;
+  private ghostCatalogId: string | null = null;
+  private ghostPlacement: { x: number; y: number; z: number; wall?: WallSide; wallPos?: number; parentUid?: string; rotation: number } | null = null;
 
   // Camera spherical orbit state (smooth damped)
   private targetAzimuth = Math.PI / 4; // 45 deg true iso
@@ -495,7 +515,8 @@ export class SceneEngine {
         z: snap(pz),
         rotation: 0,
         colors: {},
-        active: def.interactive === 'light' ? true : undefined,
+        active: def.interactive === 'light' || def.interactive === 'fan' || def.interactive === 'tv' ? true : undefined,
+        variant: def.interactive === 'tv' ? 1 : undefined,
       };
     }
 
@@ -506,6 +527,187 @@ export class SceneEngine {
     }
     this.selectItem(uid);
     return item;
+  }
+
+  /** Live 3D Ghost Placement Preview when dragging an item card out of the CatalogTray */
+  updateGhostPreview(catalogId: string, clientX: number, clientY: number): void {
+    const def = CATALOG_MAP[catalogId];
+    if (!def) return;
+    const state = roomStore.getState();
+    const ndc = this.clientToNDC(clientX, clientY);
+    this.raycaster.setFromCamera(ndc, this.camera);
+
+    // Ensure ghost visual matches this catalog item's 3D bounding silhouette
+    if (!this.ghostGroup || this.ghostCatalogId !== catalogId) {
+      this.cancelGhostPreview();
+      const g = new THREE.Group();
+      const [sx, sy, sz] = def.size;
+      const boxMat = new THREE.MeshBasicMaterial({
+        color: '#4CC4A1',
+        transparent: true,
+        opacity: 0.28,
+        depthWrite: false,
+      });
+      const box = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), boxMat);
+      box.position.y = def.placement === 'wall' || def.placement === 'opening' ? 0 : sy / 2;
+      const edgeGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(sx, sy, sz));
+      const edgeLine = new THREE.LineSegments(edgeGeo, new THREE.LineBasicMaterial({ color: '#39B591' }));
+      edgeLine.position.copy(box.position);
+      g.add(box, edgeLine);
+      g.traverse((ch) => {
+        ch.userData.ignoreBounds = true;
+        ch.userData.ignoreRaycast = true;
+      });
+      this.scene.add(g);
+      this.ghostGroup = g;
+      this.ghostCatalogId = catalogId;
+    }
+
+    const { width, depth, height } = state.dimensions;
+    if ((def.placement === 'wall' || def.placement === 'opening') && this.builtRoom) {
+      const hits = this.raycaster.intersectObjects([this.builtRoom.wallHitNorth, this.builtRoom.wallHitWest], false);
+      if (hits.length === 0) {
+        this.ghostGroup.visible = false;
+        this.ghostPlacement = null;
+        return;
+      }
+      const hit = hits[0];
+      const isNorth = hit.object === this.builtRoom.wallHitNorth;
+      const wall: WallSide = isNorth ? 'north' : 'west';
+      const wallLen = isNorth ? width : depth;
+      const rawWallPos = isNorth ? hit.point.x + width / 2 : depth / 2 - hit.point.z;
+      const wallPos = snap(clamp(rawWallPos, def.size[0] / 2 + 0.16, wallLen - def.size[0] / 2 - 0.16));
+      const isDoor = def.id.startsWith('door_');
+      const mountY = isDoor
+        ? 0
+        : def.placement === 'opening'
+        ? def.defaultMountY ?? 1.0
+        : snap(clamp(hit.point.y - def.size[1] / 2, 0.35, height - def.size[1] - 0.12));
+      const wpos = wallToWorld(wall, wallPos, mountY, width, depth, def.size[2] / 2 + 0.02);
+      this.ghostGroup.visible = true;
+      this.ghostGroup.position.set(wpos.x, wpos.y, wpos.z);
+      this.ghostGroup.rotation.set(0, wpos.rotY, 0);
+      this.ghostPlacement = {
+        x: 0,
+        y: mountY,
+        z: 0,
+        wall,
+        wallPos,
+        rotation: wall === 'west' ? Math.PI / 2 : 0,
+      };
+      return;
+    }
+
+    // Check stackable host surfaces first when dragging surface clutter
+    if (def.placement === 'surface') {
+      const hostCandidates: THREE.Object3D[] = [];
+      for (const other of state.items) {
+        const oDef = CATALOG_MAP[other.catalogId];
+        if (!oDef?.surfaces || oDef.surfaces.length === 0) continue;
+        const m = this.objects.get(other.uid);
+        if (m) hostCandidates.push(m.group);
+      }
+      if (hostCandidates.length > 0) {
+        const hits = this.raycaster.intersectObjects(hostCandidates, true);
+        if (hits.length > 0) {
+          let curr: THREE.Object3D | null = hits[0].object;
+          let hostUid: string | null = null;
+          while (curr) {
+            if (curr.userData?.uid) {
+              hostUid = curr.userData.uid;
+              break;
+            }
+            curr = curr.parent;
+          }
+          const host = hostUid ? roomStore.findItem(hostUid) : undefined;
+          const hDef = host ? CATALOG_MAP[host.catalogId] : null;
+          if (host && hDef?.surfaces && !host.wall) {
+            const surf = hDef.surfaces[0];
+            const dx = hits[0].point.x - host.x;
+            const dz = hits[0].point.z - host.z;
+            const cos = Math.cos(host.rotation);
+            const sin = Math.sin(host.rotation);
+            const lx = clamp(dx * cos - dz * sin, surf.minX, surf.maxX);
+            const lz = clamp(dx * sin + dz * cos, surf.minZ, surf.maxZ);
+            const wx = host.x + lx * cos + lz * sin;
+            const wz = host.z - lx * sin + lz * cos;
+            const wy = host.y + surf.y;
+            this.gizmo.showSnapSurface(host.x, host.y, host.z, host.rotation, surf);
+            this.ghostGroup.visible = true;
+            this.ghostGroup.position.set(wx, wy, wz);
+            this.ghostGroup.rotation.set(0, 0, 0);
+            this.ghostPlacement = { x: wx, y: wy, z: wz, parentUid: host.uid, rotation: 0 };
+            return;
+          }
+        }
+      }
+      this.gizmo.hideSnapSurface();
+    }
+
+    // Floor or rug placement via floorPlane intersection
+    const hitFloor = new THREE.Vector3();
+    if (!this.raycaster.ray.intersectPlane(this.floorPlane, hitFloor)) {
+      this.ghostGroup.visible = false;
+      this.ghostPlacement = null;
+      return;
+    }
+    const marginX = Math.min(width / 2 - 0.25, def.size[0] / 2 + 0.06);
+    const marginZ = Math.min(depth / 2 - 0.25, def.size[2] / 2 + 0.06);
+    const px = snap(clamp(hitFloor.x, -width / 2 + marginX, width / 2 - marginX));
+    const pz = snap(clamp(hitFloor.z, -depth / 2 + marginZ, depth / 2 - marginZ));
+    this.ghostGroup.visible = true;
+    this.ghostGroup.position.set(px, 0, pz);
+    this.ghostGroup.rotation.set(0, 0, 0);
+    this.ghostPlacement = { x: px, y: 0, z: pz, rotation: 0 };
+  }
+
+  dropGhostPreview(catalogId: string, clientX: number, clientY: number): void {
+    this.updateGhostPreview(catalogId, clientX, clientY);
+    const placed = this.ghostPlacement;
+    const def = CATALOG_MAP[catalogId];
+    this.cancelGhostPreview();
+    if (!placed || !def) {
+      this.spawnCatalogItem(catalogId);
+      return;
+    }
+    const uid = generateUid(catalogId.slice(0, 4));
+    const item: PlacedItem = {
+      uid,
+      catalogId,
+      x: placed.x,
+      y: placed.y,
+      z: placed.z,
+      rotation: placed.rotation,
+      wall: placed.wall,
+      wallPos: placed.wallPos,
+      parentUid: placed.parentUid,
+      colors: {},
+      active: def.interactive === 'light' || def.interactive === 'fan' || def.interactive === 'tv' ? true : undefined,
+      variant: def.interactive === 'tv' ? 1 : undefined,
+    };
+    roomStore.dispatch({ type: 'PLACE_ITEM', item });
+    cozyAudio.playPop(1.12);
+    if (!item.wall) {
+      this.spawnDustPuff(item.x, item.y, item.z, Math.max(def.size[0], def.size[2]) * 0.45);
+    }
+    this.selectItem(uid);
+  }
+
+  cancelGhostPreview(): void {
+    this.gizmo.hideSnapSurface();
+    if (this.ghostGroup) {
+      this.scene.remove(this.ghostGroup);
+      this.ghostGroup.traverse((ch) => {
+        if (ch instanceof THREE.Mesh || ch instanceof THREE.LineSegments) {
+          ch.geometry.dispose();
+          if (Array.isArray(ch.material)) ch.material.forEach((m) => m.dispose());
+          else ch.material.dispose();
+        }
+      });
+      this.ghostGroup = null;
+    }
+    this.ghostCatalogId = null;
+    this.ghostPlacement = null;
   }
 
   rotateSelected(): void {
@@ -615,16 +817,48 @@ export class SceneEngine {
     }
 
     if (def.interactive === 'pet') {
-      cozyAudio.playMeow();
+      const isPuppy = def.id === 'golden_puppy';
+      if (isPuppy) cozyAudio.playBark();
+      else cozyAudio.playMeow();
       const obj = this.objects.get(uid);
       if (obj) {
         obj.bounceT = 1.0;
         const pos = new THREE.Vector3();
         obj.group.getWorldPosition(pos);
-        this.spawnHearts(pos.x, pos.y + 0.34, pos.z);
+        this.spawnHearts(pos.x, pos.y + (isPuppy ? 0.42 : 0.34), pos.z);
         this.commandCatMove(obj);
       }
-      this.callbacks.onStatusHint?.('Meow! 🐱 Cozy Cat is hopping to a new spot!');
+      this.callbacks.onStatusHint?.(
+        isPuppy ? 'Woof woof! 🐶 Cozy Puppy is trotting over!' : 'Meow! 🐱 Cozy Cat is hopping to a new spot!'
+      );
+      return;
+    }
+
+    if (def.interactive === 'art') {
+      const nextVar = ((item.variant ?? 0) + 1) % ART_GALLERY_NAMES.length;
+      roomStore.dispatch({ type: 'SET_ITEM_VARIANT', uid, variant: nextVar });
+      cozyAudio.playChime();
+      const obj = this.objects.get(uid);
+      if (obj) obj.bounceT = 0.45;
+      this.callbacks.onStatusHint?.(`Artwork: ${ART_GALLERY_NAMES[nextVar]} 🎨`);
+      return;
+    }
+
+    if (def.interactive === 'tv') {
+      const curCh = item.variant ?? (item.active === false ? 0 : 1);
+      const nextCh = (curCh + 1) % TV_CHANNEL_NAMES.length;
+      roomStore.dispatch({ type: 'SET_ITEM_VARIANT', uid, variant: nextCh });
+      roomStore.dispatch({ type: 'TOGGLE_ITEM_ACTIVE', uid, active: nextCh > 0 }, false);
+      cozyAudio.playSwitch(nextCh > 0);
+      this.callbacks.onStatusHint?.(`Cozy TV: ${TV_CHANNEL_NAMES[nextCh]} 📺`);
+      return;
+    }
+
+    if (def.interactive === 'fan') {
+      const nextActive = item.active === false ? true : false;
+      roomStore.dispatch({ type: 'TOGGLE_ITEM_ACTIVE', uid, active: nextActive });
+      cozyAudio.playSwitch(nextActive);
+      this.callbacks.onStatusHint?.(nextActive ? 'Ceiling fan & light on 🌀' : 'Ceiling fan turned off');
       return;
     }
 
@@ -955,27 +1189,31 @@ export class SceneEngine {
           }
         }
 
-        // Initialize autonomous living cat brain + dual-pose rig bindings!
-        if (item.catalogId === 'cozy_cat') {
+        // Initialize autonomous living cat or puppy brain + dual-pose rig bindings!
+        if (item.catalogId === 'cozy_cat' || item.catalogId === 'golden_puppy') {
+          const isPuppy = item.catalogId === 'golden_puppy';
+          const p = isPuppy ? 'Puppy' : 'Cat';
           const rig: CatRig = {
-            activeModel: clone.getObjectByName('CatActiveModel'),
-            sleepModel: clone.getObjectByName('CatSleepModel'),
-            torso: clone.getObjectByName('CatTorso'),
-            head: clone.getObjectByName('CatHead'),
-            earL: clone.getObjectByName('CatEarL'),
-            earR: clone.getObjectByName('CatEarR'),
-            legFL: clone.getObjectByName('CatLegFL'),
-            legFR: clone.getObjectByName('CatLegFR'),
-            legBL: clone.getObjectByName('CatLegBL'),
-            legBR: clone.getObjectByName('CatLegBR'),
-            tail: clone.getObjectByName('CatTailBase'),
+            activeModel: clone.getObjectByName(`${p}ActiveModel`),
+            sleepModel: clone.getObjectByName(`${p}SleepModel`),
+            torso: clone.getObjectByName(`${p}Torso`),
+            head: clone.getObjectByName(`${p}Head`),
+            earL: clone.getObjectByName(`${p}EarL`),
+            earR: clone.getObjectByName(`${p}EarR`),
+            legFL: clone.getObjectByName(`${p}LegFL`),
+            legFR: clone.getObjectByName(`${p}LegFR`),
+            legBL: clone.getObjectByName(`${p}LegBL`),
+            legBR: clone.getObjectByName(`${p}LegBR`),
+            tail: clone.getObjectByName(`${p}TailBase`),
           };
-          if (rig.activeModel) rig.activeModel.visible = false;
-          if (rig.sleepModel) rig.sleepModel.visible = true;
+          // Puppy starts awake & wagging joyfully; cat starts curled up napping!
+          if (rig.activeModel) rig.activeModel.visible = isPuppy;
+          if (rig.sleepModel) rig.sleepModel.visible = !isPuppy;
           managed.catBrain = {
-            mode: 'sleeping',
+            mode: isPuppy ? 'waking' : 'sleeping',
+            isPuppy,
             steps: [],
-            timer: 600, // sleeps peacefully for 10 minutes unless poked awake!
+            timer: isPuppy ? 2.5 : 600,
             zzzTimer: 2.2 + Math.random() * 1.5,
             walkPhase: 0,
             startPos: group.position.clone(),
@@ -1033,10 +1271,37 @@ export class SceneEngine {
 
   private applyItemAppearance(managed: ManagedObject, item: PlacedItem, mood: LightingMood, rain = false): void {
     const def = CATALOG_MAP[item.catalogId];
-    const isLight = def?.interactive === 'light';
-    const isLit = isLight ? item.active !== false : false;
+    const isLight = def?.interactive === 'light' || def?.interactive === 'fan' || def?.interactive === 'tv';
+    const isLit =
+      def?.interactive === 'tv'
+        ? (item.variant ?? (item.active === false ? 0 : 1)) > 0
+        : isLight
+        ? item.active !== false
+        : false;
     const moodMult = MOOD_CONFIGS[mood].lampMultiplier * (rain ? 1.24 : 1.0);
     managed.activeFlag = Boolean(item.active);
+
+    if (managed.contactShadow && (item.catalogId === 'ceiling_fan' || item.catalogId === 'pendant_lamp')) {
+      managed.contactShadow.visible = false;
+    }
+
+    if (managed.artScreen) {
+      if (item.variant !== undefined) {
+        const mat = managed.artScreen.material as THREE.MeshBasicMaterial;
+        mat.map = getArtPaintingTexture(item.variant);
+        mat.needsUpdate = true;
+        managed.artScreen.visible = true;
+      } else {
+        managed.artScreen.visible = false;
+      }
+    }
+
+    if (managed.tvCanvasCtx && managed.tvTex) {
+      const ch = item.variant ?? (item.active === false ? 0 : 1);
+      managed.tvChannel = ch;
+      drawTvChannelFrame(managed.tvCanvasCtx, ch, performance.now() * 0.001);
+      managed.tvTex.needsUpdate = true;
+    }
 
     if (managed.fxGroup) {
       // Toggle-driven FX show while active; one-shot action FX (toaster/printer) are driven by actionT!
@@ -1285,6 +1550,49 @@ export class SceneEngine {
         disc = platter;
       }
       managed.vinylDisc = disc;
+      return;
+    }
+
+    if (catalogId === 'ceiling_fan') {
+      const blades = clone.getObjectByName('FanBlades');
+      if (blades) {
+        managed.fanBlades = blades;
+        managed.fanSpeed = 4.6;
+      }
+      return;
+    }
+
+    if (catalogId === 'wall_art_large' || catalogId === 'wall_art_small') {
+      const pw = catalogId === 'wall_art_large' ? 0.44 : 0.27;
+      const ph = catalogId === 'wall_art_large' ? 0.58 : 0.33;
+      const py = catalogId === 'wall_art_large' ? 0.36 : 0.21;
+      const mat = new THREE.MeshBasicMaterial({ map: getArtPaintingTexture(0) });
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph), mat);
+      plane.position.set(0, py, 0.032);
+      plane.visible = false;
+      markFX(plane);
+      managed.group.add(plane);
+      managed.artScreen = plane;
+      return;
+    }
+
+    if (catalogId === 'smart_tv') {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 160;
+      const ctx = c.getContext('2d')!;
+      drawTvChannelFrame(ctx, 1, 0);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const mat = new THREE.MeshBasicMaterial({ map: tex });
+      const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.54), mat);
+      screen.position.set(0, 0.43, 0.045);
+      markFX(screen);
+      managed.group.add(screen);
+      managed.tvCanvasCtx = ctx;
+      managed.tvTex = tex;
+      managed.tvChannel = 1;
+      managed.tvFrameTimer = 0;
     }
   }
 
@@ -2065,6 +2373,23 @@ export class SceneEngine {
         managed.pointLight.intensity = managed.cachedLightBase * (0.92 + Math.sin(elapsed * 11.5) * 0.06 + Math.sin(elapsed * 19.3) * 0.04);
       }
 
+      // 2A. Spinning Ceiling Fan blades + live animated Smart TV channels!
+      if (managed.fanBlades) {
+        const targetSpd = managed.cachedLit ? 5.2 : 0;
+        managed.fanSpeed = THREE.MathUtils.lerp(managed.fanSpeed ?? 0, targetSpd, Math.min(1, dt * 2.8));
+        if ((managed.fanSpeed ?? 0) > 0.02) {
+          managed.fanBlades.rotation.y += dt * (managed.fanSpeed ?? 0);
+        }
+      }
+      if (managed.tvCanvasCtx && managed.tvTex && (managed.tvChannel ?? 0) > 0) {
+        managed.tvFrameTimer = (managed.tvFrameTimer ?? 0) + dt;
+        if (managed.tvFrameTimer >= 0.075) {
+          managed.tvFrameTimer = 0;
+          drawTvChannelFrame(managed.tvCanvasCtx, managed.tvChannel ?? 1, elapsed);
+          managed.tvTex.needsUpdate = true;
+        }
+      }
+
       // 2B. Living Appliance & Decor Animations (sinks, bubble bath, stove, microwave, espresso, toaster, printer, vinyl, rocking chair!)
       if (managed.activeFlag) {
         managed.fxTimer = (managed.fxTimer ?? 0) - dt;
@@ -2414,6 +2739,8 @@ export class SceneEngine {
       if (other.uid === managed.uid || other.wall || other.uid === catItem?.parentUid) continue;
       const oDef = CATALOG_MAP[other.catalogId];
       if (!oDef?.surfaces || oDef.surfaces.length === 0) continue;
+      // Golden Puppy stays grounded — only hops onto cozy low Plush Pet Beds, never onto tables/bookcases!
+      if (brain.isPuppy && other.catalogId !== 'pet_bed') continue;
       const surf = oDef.surfaces[0];
       const perchY = other.y + surf.y;
       if (perchY > 1.25) continue; // realistic cat jump height!

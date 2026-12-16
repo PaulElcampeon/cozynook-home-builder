@@ -882,6 +882,88 @@ button:disabled {
   box-shadow: 0 6px 14px rgba(76, 154, 152, 0.16);
 }
 
+.catalog-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  width: 158px;
+}
+
+.catalog-search-icon {
+  color: var(--ink-soft);
+  flex-shrink: 0;
+}
+
+.catalog-search-input {
+  width: 100%;
+  border: none;
+  background: transparent;
+  outline: none;
+  font: 700 12px var(--font-body);
+  color: var(--ink);
+  min-width: 0;
+}
+
+.catalog-search-input::placeholder {
+  color: var(--ink-soft);
+  opacity: 0.78;
+}
+
+.catalog-search-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: rgba(68, 49, 32, 0.1);
+  color: var(--ink);
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.item-fav-btn {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-soft);
+  background: rgba(255, 253, 248, 0.86);
+  opacity: 0.65;
+  transition: opacity 0.15s, transform 0.15s, color 0.15s;
+  z-index: 2;
+}
+
+.item-card:hover .item-fav-btn,
+.item-fav-btn.active {
+  opacity: 1;
+}
+
+.item-fav-btn.active {
+  color: #e06b5c;
+  transform: scale(1.05);
+}
+
+.catalog-empty-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 18px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
 .item-card-thumb {
   width: 68px;
   height: 62px;
@@ -1406,6 +1488,15 @@ button:disabled {
     display: none;
   }
 
+  .catalog-search {
+    width: 84px;
+    padding: 4px 7px;
+  }
+
+  .catalog-search-input {
+    font-size: 11px;
+  }
+
   .drawer-panel,
   .drawer-panel.drawer-right {
     left: 10px;
@@ -1594,6 +1685,15 @@ button:disabled {
 
   .item-free-pill {
     display: none;
+  }
+
+  .catalog-search {
+    width: 112px;
+    padding: 3px 7px;
+  }
+
+  .catalog-search-input {
+    font-size: 11px;
   }
 
   .action-pad {

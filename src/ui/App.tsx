@@ -5,7 +5,7 @@ import { SceneEngine } from '../engine/sceneEngine';
 import { roomStore } from '../store/roomStore';
 import { CategoryId, ExteriorSetting, LightingMood, RoomDimensions, RoomState, RoomSurfaces } from '../store/types';
 import { AboutModal } from './AboutModal';
-import { CatalogTray } from './CatalogTray';
+import { CatalogTabId, CatalogTray } from './CatalogTray';
 import { FloatingItemBar } from './FloatingItemBar';
 import { ItemInspector } from './ItemInspector';
 import { PhotoModeOverlay } from './PhotoModeOverlay';
@@ -38,7 +38,7 @@ export const App: React.FC = () => {
   const [activePresetId, setActivePresetId] = useState<string>(() =>
     roomStore.loadedFromAutosave ? 'autosave' : 'cozy_living'
   );
-  const [catalogCategory, setCatalogCategory] = useState<CategoryId>('seating');
+  const [catalogCategory, setCatalogCategory] = useState<CatalogTabId>('seating');
   const [catalogCollapsed, setCatalogCollapsed] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
   const [roomDrawerOpen, setRoomDrawerOpen] = useState(false);
@@ -323,6 +323,15 @@ export const App: React.FC = () => {
               dismissControlsTip();
               engineRef.current?.spawnCatalogItem(id);
             }}
+            onGhostMove={(id, cx, cy) => {
+              setRoomDrawerOpen(false);
+              engineRef.current?.updateGhostPreview(id, cx, cy);
+            }}
+            onGhostDrop={(id, cx, cy) => {
+              dismissControlsTip();
+              engineRef.current?.dropGhostPreview(id, cx, cy);
+            }}
+            onGhostCancel={() => engineRef.current?.cancelGhostPreview()}
             onRotateSelected={() => engineRef.current?.rotateSelected()}
             onDuplicateSelected={() => engineRef.current?.duplicateSelected()}
             onToggleInspector={() => setInspectorOpen((o) => !o)}

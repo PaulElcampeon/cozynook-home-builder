@@ -206,6 +206,59 @@ try {
   const scaleUndo = await page.evaluate((u) => window.__COZYNOOK__.getState().items.find((i) => i.uid === u)?.scale ?? 1, rugUid);
   assert(Math.abs(scaleUndo - 1) < 0.05, `Rug resize Undo restored scale (${scaleUndo})`);
 
+  // Test Catalog Search & Favorites (Option A)
+  const searchInput = page.locator('[data-testid="catalog-search-input"]');
+  await searchInput.fill('puppy');
+  await page.waitForTimeout(200);
+  assert((await page.locator('[data-testid="catalog-item-golden_puppy"]').count()) === 1, 'Catalog search finds Cozy Puppy');
+  await page.locator('[data-testid="fav-btn-golden_puppy"]').click();
+  await page.waitForTimeout(150);
+  await page.locator('[data-testid="cat-tab-favorites"]').click();
+  await page.waitForTimeout(200);
+  assert((await page.locator('[data-testid="catalog-item-golden_puppy"]').count()) === 1, 'Favorites tab shows favorited Cozy Puppy');
+
+  // Spawn Option A & B showcase items: Puppy, Interior Archway, Ceiling Fan, Trio Pendants, Smart TV, Wall Art!
+  await page.evaluate(async () => {
+    const api = window.__COZYNOOK__;
+    api.spawnItem?.('golden_puppy');
+    api.spawnItem?.('divider_arch');
+    api.spawnItem?.('divider_slat');
+    api.spawnItem?.('ceiling_fan');
+    api.spawnItem?.('pendant_lamp');
+    api.spawnItem?.('smart_tv');
+    await new Promise((r) => setTimeout(r, 900));
+  });
+  // Cycle Wall Art Gallery & Smart TV channels
+  const artUid = await page.evaluate(() => {
+    const art = window.__COZYNOOK__.getState().items.find((i) => i.catalogId === 'wall_art_large');
+    if (art) window.__COZYNOOK__.selectItem(art.uid);
+    return art?.uid ?? null;
+  });
+  if (artUid) {
+    await page.waitForTimeout(200);
+    await page.locator('.inspector-interact-btn').click();
+    await page.waitForTimeout(150);
+    await page.locator('.inspector-interact-btn').click();
+    await page.waitForTimeout(150);
+    const artVar = await page.evaluate((u) => window.__COZYNOOK__.getState().items.find((i) => i.uid === u)?.variant, artUid);
+    assert(artVar === 2, `Wall Art Gallery cycled painting variant (${artVar})`);
+  }
+  const tvUid = await page.evaluate(() => {
+    const tv = window.__COZYNOOK__.getState().items.find((i) => i.catalogId === 'smart_tv');
+    if (tv) window.__COZYNOOK__.selectItem(tv.uid);
+    return tv?.uid ?? null;
+  });
+  if (tvUid) {
+    await page.waitForTimeout(200);
+    await page.locator('.inspector-interact-btn').click();
+    await page.waitForTimeout(250);
+    const tvVar = await page.evaluate((u) => window.__COZYNOOK__.getState().items.find((i) => i.uid === u)?.variant, tvUid);
+    assert(tvVar === 2, `Smart TV cycled animated channel (${tvVar})`);
+  }
+  await page.evaluate(() => window.__COZYNOOK__.selectItem(null));
+  await page.waitForTimeout(600);
+  await snap(page, '07-option-ab-showcase.png');
+
   assert(errors.length === 0, `Desktop 0 console/page errors (${errors.join('; ')})`);
   assert(failedReqs.length === 0, `Desktop 0 failed network requests (${failedReqs.join('; ')})`);
   await ctx.close();
