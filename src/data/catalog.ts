@@ -399,8 +399,7 @@ export const CATALOG: CatalogItem[] = [
     thumb: '/thumbs/cozy_cat.png',
     interactive: 'pet',
     customizableSlots: [
-      { slot: 'cat_fur', label: 'Fur Coat', paletteKey: 'cat' },
-      { slot: 'cat_accent', label: 'Paws & Chest', paletteKey: 'accent' },
+      { slot: 'cat_fur', label: 'Coat Tint', paletteKey: 'cat' },
     ],
   },
   {
@@ -413,9 +412,7 @@ export const CATALOG: CatalogItem[] = [
     thumb: '/thumbs/golden_puppy.png',
     interactive: 'pet',
     customizableSlots: [
-      { slot: 'cat_fur', label: 'Puppy Coat', paletteKey: 'cat' },
-      { slot: 'cat_accent', label: 'Muzzle & Paws', paletteKey: 'ceramic' },
-      { slot: 'fabric_main', label: 'Collar Color', paletteKey: 'fabric' },
+      { slot: 'cat_fur', label: 'Coat Tint', paletteKey: 'cat' },
     ],
   },
   {

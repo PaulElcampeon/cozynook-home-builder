@@ -5,3 +5,7 @@ qa-screenshots/
 .DS_Store
 *.blend1
 .wrangler/
+.env
+.env.local
+.env.*.local
+assets-src/meshy/

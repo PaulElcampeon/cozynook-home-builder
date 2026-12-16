@@ -35,6 +35,7 @@ export const App: React.FC = () => {
   const resumeSnapshotRef = useRef<RoomState | null>(
     roomStore.loadedFromAutosave ? JSON.parse(JSON.stringify(roomStore.getState())) : null
   );
+  const welcomeCustomSettingRef = useRef(false);
 
   const [roomState, setRoomState] = useState<RoomState>(() => roomStore.getState());
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
@@ -117,6 +118,7 @@ export const App: React.FC = () => {
   const handleResumeRoom = () => {
     const snap = resumeSnapshotRef.current;
     if (!snap) return;
+    welcomeCustomSettingRef.current = false;
     setActivePresetId('autosave');
     roomStore.dispatch({ type: 'LOAD_STATE', state: snap });
     cozyAudio.playChime();
@@ -124,7 +126,16 @@ export const App: React.FC = () => {
 
   const handleSelectPreset = (preset: RoomPreset) => {
     setActivePresetId(preset.id);
-    roomStore.dispatch({ type: 'LOAD_STATE', state: { ...preset.state, setting: preset.state.setting ?? 'garden' } });
+    const nextSetting = welcomeCustomSettingRef.current
+      ? roomState.setting || 'garden'
+      : preset.state.setting ?? 'garden';
+    roomStore.dispatch({ type: 'LOAD_STATE', state: { ...preset.state, setting: nextSetting } });
+    cozyAudio.playChime();
+  };
+
+  const handleWelcomeChangeSetting = (setting: ExteriorSetting) => {
+    welcomeCustomSettingRef.current = true;
+    roomStore.dispatch({ type: 'SET_SETTING', setting });
     cozyAudio.playChime();
   };
 
@@ -191,6 +202,7 @@ export const App: React.FC = () => {
       {showWelcome && (
         <WelcomeOverlay
           activePresetId={activePresetId}
+          setting={roomState.setting || 'garden'}
           resumeRoomName={resumeSnapshotRef.current?.name ?? null}
           resumeRoomSettingLabel={
             resumeSnapshotRef.current
@@ -199,6 +211,7 @@ export const App: React.FC = () => {
           }
           onResumeRoom={handleResumeRoom}
           onSelectPreset={handleSelectPreset}
+          onChangeSetting={handleWelcomeChangeSetting}
           onStartPlay={handleStartPlay}
           onShowAbout={() => setShowAbout(true)}
         />
@@ -218,6 +231,7 @@ export const App: React.FC = () => {
             musicTrack={musicTrack}
             onOpenWelcome={() => {
               resumeSnapshotRef.current = JSON.parse(JSON.stringify(roomStore.getState()));
+              welcomeCustomSettingRef.current = false;
               setActivePresetId('autosave');
               setShowWelcome(true);
             }}

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { cozyAudio } from '../audio/cozyAudio';
 import { CATALOG_MAP } from '../data/catalog';
 import { MOOD_CONFIGS } from '../data/surfaces';
@@ -61,6 +62,10 @@ interface CatBrain {
   duration: number;
   heading: number;
   rig: CatRig;
+  mixer?: THREE.AnimationMixer;
+  actions?: Record<string, THREE.AnimationAction>;
+  activeClip?: string;
+  happyTimer?: number;
 }
 
 interface ManagedObject {
@@ -129,7 +134,7 @@ export class SceneEngine {
   private scene: THREE.Scene;
   private camera: THREE.OrthographicCamera;
   private loader = new GLTFLoader();
-  private modelCache = new Map<string, Promise<THREE.Group>>();
+  private modelCache = new Map<string, Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] }>>();
 
   private backdropPlane: THREE.Mesh;
   private ambientLight: THREE.AmbientLight;
@@ -823,6 +828,7 @@ export class SceneEngine {
       const obj = this.objects.get(uid);
       if (obj) {
         obj.bounceT = 1.0;
+        if (obj.catBrain) obj.catBrain.happyTimer = 0.85;
         const pos = new THREE.Vector3();
         obj.group.getWorldPosition(pos);
         this.spawnHearts(pos.x, pos.y + (isPuppy ? 0.42 : 0.34), pos.z);
@@ -1058,13 +1064,13 @@ export class SceneEngine {
     this.refreshGizmo();
   }
 
-  private loadModelTemplate(url: string): Promise<THREE.Group> {
+  private loadModelTemplate(url: string): Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] }> {
     let prom = this.modelCache.get(url);
     if (!prom) {
-      prom = new Promise<THREE.Group>((resolve, reject) => {
+      prom = new Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] }>((resolve, reject) => {
         this.loader.load(
           url,
-          (gltf) => resolve(gltf.scene),
+          (gltf) => resolve({ scene: gltf.scene, animations: gltf.animations || [] }),
           undefined,
           (err) => reject(err)
         );
@@ -1131,13 +1137,17 @@ export class SceneEngine {
     this.loadModelTemplate(def.model)
       .then((template) => {
         if (this.disposed || !this.objects.has(item.uid)) return;
-        const clone = template.clone(true);
+        const hasAnims = template.animations.length > 0;
+        const clone = hasAnims ? SkeletonUtils.clone(template.scene) : template.scene.clone(true);
         const isRug = def.placement === 'rug';
         clone.traverse((child) => {
           child.userData.uid = item.uid;
           if (child instanceof THREE.Mesh) {
             child.castShadow = !isRug;
             child.receiveShadow = true;
+            if (child instanceof THREE.SkinnedMesh) {
+              child.frustumCulled = false;
+            }
             // Clone material so per-item recoloring is completely isolated
             if (Array.isArray(child.material)) {
               child.material = child.material.map((m) => m.clone());
@@ -1189,7 +1199,7 @@ export class SceneEngine {
           }
         }
 
-        // Initialize autonomous living cat or puppy brain + dual-pose rig bindings!
+        // Initialize autonomous living cat or puppy brain + skeletal AnimationMixer (or legacy dual-pose fallback)!
         if (item.catalogId === 'cozy_cat' || item.catalogId === 'golden_puppy') {
           const isPuppy = item.catalogId === 'golden_puppy';
           const p = isPuppy ? 'Puppy' : 'Cat';
@@ -1206,9 +1216,26 @@ export class SceneEngine {
             legBR: clone.getObjectByName(`${p}LegBR`),
             tail: clone.getObjectByName(`${p}TailBase`),
           };
-          // Puppy starts awake & wagging joyfully; cat starts curled up napping!
+
+          let mixer: THREE.AnimationMixer | undefined;
+          let actions: Record<string, THREE.AnimationAction> | undefined;
+          let activeClip: string | undefined;
+          if (template.animations.length > 0) {
+            mixer = new THREE.AnimationMixer(clone);
+            actions = {};
+            for (const clip of template.animations) {
+              actions[clip.name] = mixer.clipAction(clip);
+            }
+            const startClip = isPuppy ? 'Idle' : 'Idle';
+            if (actions[startClip]) {
+              actions[startClip].reset().play();
+              activeClip = startClip;
+            }
+          }
+          // Puppy starts awake & wagging joyfully; cat starts curled up napping in dedicated SleepModel!
           if (rig.activeModel) rig.activeModel.visible = isPuppy;
           if (rig.sleepModel) rig.sleepModel.visible = !isPuppy;
+
           managed.catBrain = {
             mode: isPuppy ? 'waking' : 'sleeping',
             isPuppy,
@@ -1222,6 +1249,9 @@ export class SceneEngine {
             duration: 1,
             heading: group.rotation.y,
             rig,
+            mixer,
+            actions,
+            activeClip,
           };
         }
 
@@ -2295,6 +2325,10 @@ export class SceneEngine {
   };
 
   private disposeManagedObject(managed: ManagedObject): void {
+    if (managed.catBrain?.mixer) {
+      managed.catBrain.mixer.stopAllAction();
+      managed.catBrain.mixer.uncacheRoot(managed.catBrain.mixer.getRoot());
+    }
     managed.group.traverse((ch) => {
       if (ch instanceof THREE.Mesh) {
         if (ch === managed.contactShadow) ch.geometry?.dispose();
@@ -2935,20 +2969,56 @@ export class SceneEngine {
     }
   }
 
+  private playPetClip(brain: CatBrain, clipName: string, fade = 0.24, timeScale = 1.0): void {
+    if (!brain.actions || !brain.actions[clipName]) return;
+    const nextAction = brain.actions[clipName];
+    nextAction.setEffectiveTimeScale(timeScale);
+    if (brain.activeClip === clipName) return;
+    const prevAction = brain.activeClip ? brain.actions[brain.activeClip] : undefined;
+    nextAction.reset().setEffectiveWeight(1).play();
+    if (prevAction && prevAction !== nextAction) {
+      prevAction.crossFadeTo(nextAction, fade, false);
+    }
+    brain.activeClip = clipName;
+  }
+
   private updateCatBrain(managed: ManagedObject, dt: number, elapsed: number): void {
     const brain = managed.catBrain!;
     const r = brain.rig;
     const damp = 1 - Math.exp(-13 * dt);
+    const hasSkeletal = Boolean(brain.mixer && brain.actions);
+
+    if (brain.happyTimer && brain.happyTimer > 0) {
+      brain.happyTimer = Math.max(0, brain.happyTimer - dt);
+    }
 
     const isSleeping = brain.mode === 'sleeping';
-    if (r.sleepModel) r.sleepModel.visible = isSleeping;
-    if (r.activeModel) r.activeModel.visible = !isSleeping;
+    const hasSleepModel = Boolean(r.sleepModel && r.activeModel);
+    if (hasSleepModel) {
+      r.sleepModel!.visible = isSleeping;
+      r.activeModel!.visible = !isSleeping;
+    }
+
+    if (hasSkeletal && brain.mixer && (!isSleeping || !hasSleepModel)) {
+      if (brain.happyTimer && brain.happyTimer > 0 && brain.mode !== 'jumping') {
+        this.playPetClip(brain, 'Happy', 0.16, 1.15);
+      } else if (isSleeping) {
+        this.playPetClip(brain, 'Sleep', 0.35, 1.0);
+      } else if (brain.mode === 'waking') {
+        this.playPetClip(brain, 'Idle', 0.25, 1.0);
+      } else if (brain.mode === 'walking') {
+        this.playPetClip(brain, 'Walk', 0.18, brain.isPuppy ? 1.35 : 1.15);
+      } else if (brain.mode === 'jumping') {
+        this.playPetClip(brain, 'Jump', 0.14, 1.0);
+      }
+      brain.mixer.update(dt);
+    }
 
     if (isSleeping) {
-      // True curled-up sleeping ball + slow calm breathing + unhurried floating z bubbles!
+      // True curled-up eyes-closed sleeping donut + slow calm breathing + unhurried floating z bubbles!
       if (r.sleepModel) {
-        const breath = 1 + Math.sin(elapsed * 1.15) * 0.04;
-        r.sleepModel.scale.set(1.0 + (breath - 1) * 0.35, breath, 1.0);
+        const breath = Math.sin(elapsed * 1.15);
+        r.sleepModel.scale.set(1.0 + breath * 0.022, 1.0 + breath * 0.048, 1.0 + breath * 0.022);
       }
       brain.zzzTimer -= dt;
       if (brain.zzzTimer <= 0 && !this.welcomeIdleMode) {
