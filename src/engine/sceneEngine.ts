@@ -49,7 +49,7 @@ interface CatStep {
 }
 
 interface CatBrain {
-  mode: 'sleeping' | 'waking' | 'walking' | 'jumping';
+  mode: 'sleeping' | 'standing_up' | 'waking' | 'walking' | 'jumping' | 'lying_down';
   isPuppy?: boolean;
   steps: CatStep[];
   timer: number;
@@ -1226,15 +1226,17 @@ export class SceneEngine {
             for (const clip of template.animations) {
               actions[clip.name] = mixer.clipAction(clip);
             }
-            const startClip = isPuppy ? 'Idle' : 'Idle';
+            const startClip = isPuppy ? 'Idle' : (actions['Sleep'] ? 'Sleep' : 'Idle');
             if (actions[startClip]) {
               actions[startClip].reset().play();
               activeClip = startClip;
             }
           }
-          // Puppy starts awake & wagging joyfully; cat starts curled up napping in dedicated SleepModel!
-          if (rig.activeModel) rig.activeModel.visible = isPuppy;
-          if (rig.sleepModel) rig.sleepModel.visible = !isPuppy;
+          // Legacy fallback only when dedicated dual meshes exist
+          if (rig.activeModel && rig.sleepModel) {
+            rig.activeModel.visible = isPuppy;
+            rig.sleepModel.visible = !isPuppy;
+          }
 
           managed.catBrain = {
             mode: isPuppy ? 'waking' : 'sleeping',
@@ -2844,11 +2846,21 @@ export class SceneEngine {
 
     if (!planned && finalSteps.length === 0) return;
 
+    const wasSleeping = brain.mode === 'sleeping' || brain.mode === 'lying_down';
     brain.steps = finalSteps;
-    brain.mode = 'waking';
-    brain.timer = 0.28;
     const first = finalSteps[0];
     brain.heading = Math.atan2(first.to.x - currPos.x, first.to.z - currPos.z);
+    // Smoothly play StandUp transition when waking from sleep before walking!
+    if (wasSleeping && brain.actions?.['StandUp']) {
+      brain.mode = 'standing_up';
+      const clipDur = brain.actions['StandUp'].getClip().duration;
+      const speed = Math.max(1.5, clipDur / 1.45);
+      brain.timer = Math.min(1.55, clipDur / speed);
+      this.playPetClip(brain, 'StandUp', 0.30, speed, THREE.LoopOnce);
+    } else {
+      brain.mode = 'waking';
+      brain.timer = 0.28;
+    }
   }
 
   /**
@@ -2930,13 +2942,9 @@ export class SceneEngine {
     const brain = managed.catBrain!;
     const next = brain.steps.shift();
     if (!next) {
-      // Arrived! Curl back into cozy sleeping donut for 10 minutes (or until poked!)
-      brain.mode = 'sleeping';
-      brain.timer = 600;
-      brain.zzzTimer = 2.4;
+      // Arrived! Persist new spot & smoothly play LieDown transition before Sleep!
       managed.group.position.copy(brain.targetPos);
       managed.group.rotation.set(0, brain.heading, 0);
-      managed.bounceT = 0.35;
       roomStore.dispatch(
         {
           type: 'MOVE_ITEM',
@@ -2949,6 +2957,18 @@ export class SceneEngine {
         },
         false
       );
+      if (brain.actions?.['LieDown']) {
+        brain.mode = 'lying_down';
+        const clipDur = brain.actions['LieDown'].getClip().duration;
+        const speed = Math.max(1.15, clipDur / 1.55);
+        brain.timer = Math.min(1.65, clipDur / speed);
+        this.playPetClip(brain, 'LieDown', 0.28, speed, THREE.LoopOnce);
+      } else {
+        brain.mode = 'sleeping';
+        brain.timer = 600;
+        brain.zzzTimer = 2.4;
+        managed.bounceT = 0.35;
+      }
       return;
     }
 
@@ -2969,9 +2989,17 @@ export class SceneEngine {
     }
   }
 
-  private playPetClip(brain: CatBrain, clipName: string, fade = 0.24, timeScale = 1.0): void {
+  private playPetClip(
+    brain: CatBrain,
+    clipName: string,
+    fade = 0.24,
+    timeScale = 1.0,
+    loopMode: THREE.AnimationActionLoopStyles = THREE.LoopRepeat
+  ): void {
     if (!brain.actions || !brain.actions[clipName]) return;
     const nextAction = brain.actions[clipName];
+    nextAction.setLoop(loopMode, loopMode === THREE.LoopOnce ? 1 : Infinity);
+    nextAction.clampWhenFinished = loopMode === THREE.LoopOnce;
     nextAction.setEffectiveTimeScale(timeScale);
     if (brain.activeClip === clipName) return;
     const prevAction = brain.activeClip ? brain.actions[brain.activeClip] : undefined;
@@ -3000,18 +3028,45 @@ export class SceneEngine {
     }
 
     if (hasSkeletal && brain.mixer && (!isSleeping || !hasSleepModel)) {
-      if (brain.happyTimer && brain.happyTimer > 0 && brain.mode !== 'jumping') {
-        this.playPetClip(brain, 'Happy', 0.16, 1.15);
+      if (brain.mode === 'standing_up') {
+        // Playing StandUp once; smoothly transitions into Walk/Jump when finished
+      } else if (brain.mode === 'lying_down') {
+        // Playing LieDown once; smoothly crossfades into Sleep when finished
+      } else if (brain.happyTimer && brain.happyTimer > 0 && brain.mode !== 'jumping') {
+        this.playPetClip(brain, 'Happy', 0.20, 1.15);
       } else if (isSleeping) {
-        this.playPetClip(brain, 'Sleep', 0.35, 1.0);
+        this.playPetClip(brain, 'Sleep', 0.45, 0.85);
       } else if (brain.mode === 'waking') {
         this.playPetClip(brain, 'Idle', 0.25, 1.0);
       } else if (brain.mode === 'walking') {
-        this.playPetClip(brain, 'Walk', 0.18, brain.isPuppy ? 1.35 : 1.15);
+        this.playPetClip(brain, 'Walk', 0.22, brain.isPuppy ? 1.25 : 1.15);
       } else if (brain.mode === 'jumping') {
-        this.playPetClip(brain, 'Jump', 0.14, 1.0);
+        this.playPetClip(brain, 'Jump', 0.16, 1.1);
       }
       brain.mixer.update(dt);
+    }
+
+    if (brain.mode === 'standing_up') {
+      const angleDiff = Math.atan2(
+        Math.sin(brain.heading - managed.group.rotation.y),
+        Math.cos(brain.heading - managed.group.rotation.y)
+      );
+      managed.group.rotation.y += angleDiff * Math.min(1, dt * 4.5);
+      brain.timer -= dt;
+      if (brain.timer <= 0) {
+        this.startNextCatStep(managed);
+      }
+      return;
+    }
+
+    if (brain.mode === 'lying_down') {
+      brain.timer -= dt;
+      if (brain.timer <= 0) {
+        brain.mode = 'sleeping';
+        brain.timer = 600;
+        brain.zzzTimer = 2.4;
+      }
+      return;
     }
 
     if (isSleeping) {
