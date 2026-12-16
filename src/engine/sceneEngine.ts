@@ -827,8 +827,11 @@ export class SceneEngine {
       else cozyAudio.playMeow();
       const obj = this.objects.get(uid);
       if (obj) {
-        obj.bounceT = 1.0;
-        if (obj.catBrain) obj.catBrain.happyTimer = 0.85;
+        const wasAsleep = obj.catBrain?.mode === 'sleeping' || obj.catBrain?.mode === 'lying_down';
+        if (!wasAsleep) {
+          obj.bounceT = 1.0;
+          if (obj.catBrain) obj.catBrain.happyTimer = 0.85;
+        }
         const pos = new THREE.Vector3();
         obj.group.getWorldPosition(pos);
         this.spawnHearts(pos.x, pos.y + (isPuppy ? 0.42 : 0.34), pos.z);
@@ -1224,7 +1227,19 @@ export class SceneEngine {
             mixer = new THREE.AnimationMixer(clone);
             actions = {};
             for (const clip of template.animations) {
-              actions[clip.name] = mixer.clipAction(clip);
+              if (clip.name === 'StandUp' && clip.duration > 5.0) {
+                // Meshy's leopard_idle1 (0..226f @ 30fps) holds both a clean LieDown (0..36f)
+                // and a clean StandUp (78..128f) without the extra trailing head-shake idle!
+                const cleanLieDown = THREE.AnimationUtils.subclip(clip, 'LieDown', 0, 36, 30);
+                const cleanStandUp = THREE.AnimationUtils.subclip(clip, 'StandUp', 78, 128, 30);
+                actions['LieDown'] = mixer.clipAction(cleanLieDown);
+                actions['StandUp'] = mixer.clipAction(cleanStandUp);
+              } else if (clip.name === 'LieDown' && actions['LieDown']) {
+                // Keep the clean Stand->Lie transition slice over the static lying idle
+                continue;
+              } else {
+                actions[clip.name] = mixer.clipAction(clip);
+              }
             }
             const startClip = isPuppy ? 'Idle' : (actions['Sleep'] ? 'Sleep' : 'Idle');
             if (actions[startClip]) {
@@ -2850,13 +2865,13 @@ export class SceneEngine {
     brain.steps = finalSteps;
     const first = finalSteps[0];
     brain.heading = Math.atan2(first.to.x - currPos.x, first.to.z - currPos.z);
-    // Smoothly play StandUp transition when waking from sleep before walking!
+    // Smoothly play StandUp transition at natural speed when waking from sleep!
     if (wasSleeping && brain.actions?.['StandUp']) {
       brain.mode = 'standing_up';
       const clipDur = brain.actions['StandUp'].getClip().duration;
-      const speed = Math.max(1.5, clipDur / 1.45);
-      brain.timer = Math.min(1.55, clipDur / speed);
-      this.playPetClip(brain, 'StandUp', 0.30, speed, THREE.LoopOnce);
+      const speed = 1.15;
+      brain.timer = Math.max(0.5, clipDur / speed - 0.12);
+      this.playPetClip(brain, 'StandUp', 0.32, speed, THREE.LoopOnce);
     } else {
       brain.mode = 'waking';
       brain.timer = 0.28;
@@ -2960,8 +2975,8 @@ export class SceneEngine {
       if (brain.actions?.['LieDown']) {
         brain.mode = 'lying_down';
         const clipDur = brain.actions['LieDown'].getClip().duration;
-        const speed = Math.max(1.15, clipDur / 1.55);
-        brain.timer = Math.min(1.65, clipDur / speed);
+        const speed = 1.0;
+        brain.timer = Math.max(0.5, clipDur / speed - 0.10);
         this.playPetClip(brain, 'LieDown', 0.28, speed, THREE.LoopOnce);
       } else {
         brain.mode = 'sleeping';
