@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Heart, Sparkles, Users, X } from 'lucide-react';
 
 interface Props {
@@ -6,6 +6,17 @@ interface Props {
 }
 
 export const AboutModal: React.FC<Props> = ({ onClose }) => {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [onClose]);
+
   return (
     <div className="modal-backdrop" onClick={onClose} data-testid="about-modal">
       <div className="modal-card panel-glass" onClick={(e) => e.stopPropagation()}>

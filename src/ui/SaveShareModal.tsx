@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, Copy, Link2, Save, Trash2, Users, X } from 'lucide-react';
 import { encodeRoomToHash, roomStore } from '../store/roomStore';
 import { RoomState, SavedRoomSlot } from '../store/types';
@@ -22,6 +22,17 @@ export const SaveShareModal: React.FC<Props> = ({
   const [roomName, setRoomName] = useState(roomState.name || 'My Cozy Room');
   const [slots, setSlots] = useState<SavedRoomSlot[]>(() => roomStore.getSavedSlots());
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [onClose]);
 
   const handleSave = () => {
     roomStore.dispatch({ type: 'SET_NAME', name: roomName }, false);

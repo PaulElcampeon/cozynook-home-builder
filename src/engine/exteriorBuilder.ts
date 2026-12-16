@@ -1312,11 +1312,11 @@ export function buildExterior(state: RoomState): BuiltExterior {
     });
     disposables.push(asphaltMat, sidewalkMat, yellowLineMat, stripeMat, curbMat, hydrantMat, planterMat, glassShelterMat);
 
-    // Tight raised concrete sidewalk framing the house so BOTH bustling boulevards sit right in the viewport!
+    // Tight raised concrete sidewalk framing the house & left café strip so streetlamps/signals never float!
     const sidePad = 0.62;
-    const plazaMinX = -width / 2 - T - 1.35;
+    const plazaMinX = -width / 2 - T - 4.2;
     const plazaMaxX = width / 2 + sidePad;
-    const plazaMinZ = -depth / 2 - T - 1.35;
+    const plazaMinZ = -depth / 2 - T - 2.6;
     const plazaMaxZ = depth / 2 + sidePad;
     const plaza = new THREE.Mesh(
       new THREE.BoxGeometry(plazaMaxX - plazaMinX, 0.08, plazaMaxZ - plazaMinZ),
@@ -1340,15 +1340,24 @@ export function buildExterior(state: RoomState): BuiltExterior {
     roadSide.receiveShadow = true;
     group.add(roadSide);
 
-    // Wide opposite sidewalks across both boulevards (open café plazas, kiosk & greenery — never blocking cars!)
-    const farSideFront = new THREE.Mesh(new THREE.BoxGeometry(44, 0.075, 2.2), sidewalkMat);
-    farSideFront.position.set(0, lawnY + 0.038, roadZ + roadW / 2 + 1.12);
-    farSideFront.receiveShadow = true;
-    group.add(farSideFront);
-    const farSideRight = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.075, 44), sidewalkMat);
-    farSideRight.position.set(roadX + roadW / 2 + 1.12, lawnY + 0.038, 0);
-    farSideRight.receiveShadow = true;
-    group.add(farSideRight);
+    // Opposite sidewalks split cleanly at the 4-way intersection so roads stay 100% continuous & unblocked!
+    const addSidewalkSlab = (x0: number, x1: number, z0: number, z1: number) => {
+      if (x1 <= x0 || z1 <= z0) return;
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.075, z1 - z0), sidewalkMat);
+      slab.position.set((x0 + x1) / 2, lawnY + 0.038, (z0 + z1) / 2);
+      slab.receiveShadow = true;
+      group.add(slab);
+    };
+    const roadLeftEdge = roadX - roadW / 2 - 0.04;
+    const roadRightEdge = roadX + roadW / 2 + 0.04;
+    const roadTopEdge = roadZ - roadW / 2 - 0.04;
+    const roadBotEdge = roadZ + roadW / 2 + 0.04;
+    // South-West opposite sidewalk (front boulevard, west of intersection)
+    addSidewalkSlab(-22, roadLeftEdge, roadBotEdge, roadBotEdge + 2.2);
+    // North-East opposite sidewalk (right boulevard, north of intersection)
+    addSidewalkSlab(roadRightEdge, roadRightEdge + 2.2, -22, roadTopEdge);
+    // South-East far corner plaza (cleanly across BOTH roads — zero road overlap or z-fighting!)
+    addSidewalkSlab(roadRightEdge, 22, roadBotEdge, 22);
 
     // Bright dashed yellow center-lane dividers along both bustling boulevards
     for (let x = -16; x <= 16; x += 1.0) {
@@ -1542,15 +1551,15 @@ export function buildExterior(state: RoomState): BuiltExterior {
       cars.push({ group: mesh, axis: v.axis, min: -11, max: 11, speed: v.speed });
     }
 
-    // 7 Strolling Sidewalk Pedestrians bringing BOTH sides of the street to life!
-    const walkers: Array<{ x: number; z: number; col: string; axis: 'x' | 'z'; speed: number }> = [
-      { x: -1.9, z: plazaMaxZ - 0.28, col: '#E07A5F', axis: 'x', speed: 0.58 },
-      { x: 1.6, z: plazaMaxZ - 0.24, col: '#4F9E99', axis: 'x', speed: -0.52 },
-      { x: -2.4, z: roadZ + roadW / 2 + 0.34, col: '#F2C138', axis: 'x', speed: 0.48 },
-      { x: plazaMaxX - 0.28, z: -1.6, col: '#E5B952', axis: 'z', speed: 0.56 },
-      { x: plazaMaxX - 0.24, z: 1.2, col: '#8E78B8', axis: 'z', speed: -0.50 },
-      { x: roadX + roadW / 2 + 0.38, z: -1.4, col: '#D66B7A', axis: 'z', speed: 0.54 },
-      { x: roadX + roadW / 2 + 0.38, z: 1.8, col: '#5B9BD5', axis: 'z', speed: -0.46 },
+    // 7 Strolling Sidewalk Pedestrians (strictly bounded to clear sidewalks — never clipping shelter, lamps or traffic!)
+    const walkers: Array<{ x: number; z: number; col: string; axis: 'x' | 'z'; speed: number; min: number; max: number }> = [
+      { x: -width / 2 + 0.85, z: plazaMaxZ - 0.36, col: '#E07A5F', axis: 'x', speed: 0.56, min: -width / 2 + 0.30, max: plazaMaxX - 0.45 },
+      { x: width / 2 - 0.65, z: plazaMaxZ - 0.30, col: '#4F9E99', axis: 'x', speed: -0.50, min: -width / 2 + 0.30, max: plazaMaxX - 0.45 },
+      { x: -2.2, z: roadZ + roadW / 2 + 0.34, col: '#F2C138', axis: 'x', speed: 0.48, min: -width / 2 - 3.2, max: roadLeftEdge - 0.35 },
+      { x: plazaMaxX - 0.36, z: -depth / 2 + 0.6, col: '#E5B952', axis: 'z', speed: 0.54, min: -depth / 2 - 0.8, max: plazaMaxZ - 0.45 },
+      { x: plazaMaxX - 0.32, z: depth / 2 - 0.8, col: '#8E78B8', axis: 'z', speed: -0.48, min: -depth / 2 - 0.8, max: plazaMaxZ - 0.45 },
+      { x: roadX + roadW / 2 + 0.56, z: -1.4, col: '#D66B7A', axis: 'z', speed: 0.52, min: -depth / 2 - 1.4, max: roadTopEdge - 0.35 },
+      { x: roadX + roadW / 2 + 0.56, z: 1.2, col: '#5B9BD5', axis: 'z', speed: -0.46, min: -depth / 2 - 1.4, max: roadTopEdge - 0.35 },
     ];
     for (const w of walkers) {
       const ped = buildPedestrian(w.col, disposables);
@@ -1559,8 +1568,8 @@ export function buildExterior(state: RoomState): BuiltExterior {
       cars.push({
         group: ped,
         axis: w.axis,
-        min: w.axis === 'x' ? -width / 2 - 2.4 : -depth / 2 - 1.2,
-        max: w.axis === 'x' ? plazaMaxX - 0.35 : plazaMaxZ + 1.4,
+        min: w.min,
+        max: w.max,
         speed: w.speed,
       });
     }
