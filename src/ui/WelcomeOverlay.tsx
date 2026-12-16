@@ -64,106 +64,76 @@ export const WelcomeOverlay: React.FC<Props> = ({
   }, [settingMenuOpen]);
 
   return (
-    <div className="welcome-layer" data-testid="welcome-overlay">
-      <div className="welcome-card panel-glass">
-        <h1 className="welcome-title">
-          Cozy<span>Nook</span>
-        </h1>
-
-        <p className="welcome-sub">
-          Unwind &amp; design your dream isometric 3D room at your own pace—every sofa, rug, radiator, window, pet, and glowing fairy light is free.
-        </p>
-
-        {resumeRoomName && onResumeRoom && (
-          <>
-            <div className="preset-section-label">Your last room (autosaved)</div>
-            <button
-              type="button"
-              className={`preset-btn preset-resume ${isResuming ? 'selected' : ''}`}
-              data-testid="resume-autosave-btn"
-              onClick={onResumeRoom}
-            >
-              <span className="preset-emoji">💾</span>
-              <div>
-                <div className="preset-title">Continue: {resumeRoomName}</div>
-                <div className="preset-sub">
-                  Pick up right where you left off{resumeRoomSettingLabel ? ` · ${resumeRoomSettingLabel}` : ''}
-                </div>
-              </div>
-            </button>
-          </>
-        )}
-
-        <div className="preset-section-label">
-          {resumeRoomName ? 'Or pick a fresh starter room (preview live!)' : 'Pick a starter room (preview live!)'}
-        </div>
-        <div className="preset-grid">
-          {ROOM_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              className={`preset-btn ${activePresetId === preset.id ? 'selected' : ''}`}
-              onClick={() => onSelectPreset(preset)}
-            >
-              <span className="preset-emoji">{preset.emoji}</span>
-              <div>
-                <div className="preset-title">{preset.title}</div>
-                <div className="preset-sub">{preset.subtitle}</div>
-              </div>
-            </button>
-          ))}
-        </div>
-
-        <div className="welcome-setting-block" ref={settingDropdownRef} data-testid="welcome-setting-picker">
-          <div className="preset-section-label welcome-setting-header">
-            <span>Outside Setting (preview live!)</span>
-            <span className="welcome-setting-count">
-              {activeSettingIdx + 1} / {EXTERIOR_SETTINGS.length}
-            </span>
+    <div className="welcome-layer welcome-diorama" data-testid="welcome-overlay">
+      {/* Top Bar: Brand Cluster Left + Outside World Dial Right */}
+      <div className="welcome-top-row">
+        <div className="welcome-brand-pill panel-glass">
+          <div className="welcome-brand-copy">
+            <h1 className="welcome-title">
+              Cozy<span>Nook</span>
+            </h1>
+            <p className="welcome-tagline">Free 3D isometric room builder</p>
           </div>
-          <div className="setting-dropdown-row">
+          <button
+            type="button"
+            className="about-link-btn"
+            data-testid="about-us-btn"
+            onClick={onShowAbout}
+          >
+            <Heart size={13} color="#e06b5c" fill="#e06b5c" />
+            <span>About</span>
+          </button>
+        </div>
+
+        {/* Top-Right Outside World Dial */}
+        <div className="welcome-world-dial" ref={settingDropdownRef} data-testid="welcome-setting-picker">
+          <div className="world-dial-pill panel-glass">
             <button
               type="button"
-              className={`setting-select-trigger ${settingMenuOpen ? 'open' : ''}`}
+              className="world-dial-arrow"
+              data-testid="welcome-setting-prev"
+              title="Previous outside setting"
+              aria-label="Previous outside setting"
+              onClick={() => stepSetting(-1)}
+            >
+              <ChevronLeft size={16} />
+            </button>
+
+            <button
+              type="button"
+              className={`world-dial-trigger ${settingMenuOpen ? 'open' : ''}`}
               data-testid="welcome-setting-trigger"
               aria-haspopup="listbox"
               aria-expanded={settingMenuOpen}
               onClick={() => setSettingMenuOpen((v) => !v)}
             >
-              <span className="setting-select-emoji">{activeSetting.emoji}</span>
-              <span className="setting-select-copy">
-                <span className="setting-select-name">{activeSetting.label}</span>
-                <span className="setting-select-vibe">{activeSetting.vibe}</span>
+              <span className="world-dial-emoji">{activeSetting.emoji}</span>
+              <span className="world-dial-copy">
+                <span className="world-dial-kicker">
+                  Outside · {activeSettingIdx + 1}/{EXTERIOR_SETTINGS.length}
+                </span>
+                <span className="world-dial-name">
+                  {activeSetting.label}
+                  <ChevronDown size={14} className={`setting-select-chevron ${settingMenuOpen ? 'open' : ''}`} />
+                </span>
               </span>
-              <ChevronDown size={15} className={`setting-select-chevron ${settingMenuOpen ? 'open' : ''}`} />
             </button>
-            <div className="setting-step-group">
-              <button
-                type="button"
-                className="setting-step-btn"
-                data-testid="welcome-setting-prev"
-                title="Previous outside setting"
-                aria-label="Previous outside setting"
-                onClick={() => stepSetting(-1)}
-              >
-                <ChevronLeft size={15} />
-              </button>
-              <button
-                type="button"
-                className="setting-step-btn"
-                data-testid="welcome-setting-next"
-                title="Next outside setting"
-                aria-label="Next outside setting"
-                onClick={() => stepSetting(1)}
-              >
-                <ChevronRight size={15} />
-              </button>
-            </div>
+
+            <button
+              type="button"
+              className="world-dial-arrow"
+              data-testid="welcome-setting-next"
+              title="Next outside setting"
+              aria-label="Next outside setting"
+              onClick={() => stepSetting(1)}
+            >
+              <ChevronRight size={16} />
+            </button>
           </div>
 
           {settingMenuOpen && (
             <div
-              className="setting-dropdown-menu"
+              className="setting-dropdown-menu world-dial-popover panel-glass"
               role="listbox"
               aria-label="Outside Setting"
               data-testid="welcome-setting-menu"
@@ -195,17 +165,63 @@ export const WelcomeOverlay: React.FC<Props> = ({
             </div>
           )}
         </div>
+      </div>
 
-        <button type="button" className="cta-play" data-testid="start-playing-btn" onClick={onStartPlay}>
-          <Sparkles size={19} />
-          {isResuming ? 'Continue Designing' : 'Start Furnishing'}
-        </button>
+      {/* Bottom Floating Diorama Dock */}
+      <div className="welcome-dock-wrap">
+        <div className="welcome-dock welcome-card panel-glass">
+          <div className="preset-section-label dock-section-label">
+            {resumeRoomName
+              ? 'Continue your room or pick a starter room (preview live!)'
+              : 'Pick a starter room (preview live!)'}
+          </div>
 
-        <div className="welcome-footer-row">
-          <button type="button" className="about-link-btn" data-testid="about-us-btn" onClick={onShowAbout}>
-            <Heart size={13} color="#e06b5c" fill="#e06b5c" />
-            About Us
-          </button>
+          <div className="dock-main-row">
+            <div className="dock-rooms-strip">
+              {resumeRoomName && onResumeRoom && (
+                <>
+                  <button
+                    type="button"
+                    className={`dock-room-pill dock-resume-pill ${isResuming ? 'selected' : ''}`}
+                    data-testid="resume-autosave-btn"
+                    onClick={onResumeRoom}
+                  >
+                    <span className="dock-room-emoji">💾</span>
+                    <span className="dock-room-copy">
+                      <span className="dock-resume-kicker">Continue</span>
+                      <span className="dock-room-name">
+                        {resumeRoomName}
+                        {resumeRoomSettingLabel ? ` · ${resumeRoomSettingLabel}` : ''}
+                      </span>
+                    </span>
+                  </button>
+                  <span className="dock-divider" aria-hidden="true" />
+                </>
+              )}
+
+              {ROOM_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className={`dock-room-pill ${activePresetId === preset.id ? 'selected' : ''}`}
+                  onClick={() => onSelectPreset(preset)}
+                >
+                  <span className="dock-room-emoji">{preset.emoji}</span>
+                  <span className="dock-room-name">{preset.title}</span>
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              className="cta-play dock-cta"
+              data-testid="start-playing-btn"
+              onClick={onStartPlay}
+            >
+              <Sparkles size={18} />
+              <span>{isResuming ? 'Continue Designing' : 'Start Furnishing'}</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

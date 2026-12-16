@@ -301,12 +301,12 @@ export class SceneEngine {
       const w = this.container.clientWidth || 1280;
       const h = this.container.clientHeight || 800;
       if (w / h < 0.75) {
-        // On mobile portrait welcome screen, lift the room into the upper half above the welcome sheet!
-        this.targetPan.set(0, -1.65, 0);
+        // Mobile portrait Diorama Dock: gently frame the room in the center-upper vista above the compact dock
+        this.targetPan.set(0, -0.35, 0);
         this.pan.copy(this.targetPan);
       } else {
-        // On desktop/landscape welcome screen, shift room subtly right of the welcome card!
-        this.targetPan.set(-1.1, state.dimensions.height * 0.28, 1.1);
+        // Desktop/landscape Diorama Dock: center the hero 3D room cleanly above the bottom dock!
+        this.targetPan.set(0, state.dimensions.height * 0.16, 0);
         this.pan.copy(this.targetPan);
       }
     } else {
