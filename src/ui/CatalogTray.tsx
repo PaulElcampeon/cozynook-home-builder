@@ -54,12 +54,12 @@ export const CatalogTray: React.FC<Props> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [favorites, setFavorites] = useState<string[]>(() => loadFavorites());
   const trayRef = useRef<HTMLElement | null>(null);
+  const suppressClickUntilRef = useRef<number>(0);
   const ghostDragRef = useRef<{
     catalogId: string;
     startX: number;
     startY: number;
     active: boolean;
-    suppressNextClick: boolean;
   } | null>(null);
 
   const toggleFavorite = (id: string, e: React.MouseEvent) => {
@@ -86,7 +86,6 @@ export const CatalogTray: React.FC<Props> = ({
       if (!drag.active) {
         if (dy > 26 && dy > dx * 1.15) {
           drag.active = true;
-          drag.suppressNextClick = true;
         } else if (dx > 28 && dx > Math.abs(dy)) {
           // User is horizontally scrolling the catalog cards — yield cleanly!
           ghostDragRef.current = null;
@@ -103,6 +102,8 @@ export const CatalogTray: React.FC<Props> = ({
       if (!drag) return;
       ghostDragRef.current = null;
       if (drag.active) {
+        // Suppress the trailing browser click event when a drag ends (drop or cancel back onto the card!)
+        suppressClickUntilRef.current = Date.now() + 280;
         const trayRect = trayRef.current?.getBoundingClientRect();
         const overTray = trayRect && e.clientY >= trayRect.top;
         if (overTray) {
@@ -110,9 +111,6 @@ export const CatalogTray: React.FC<Props> = ({
         } else {
           onGhostDrop(drag.catalogId, e.clientX, e.clientY);
         }
-        window.setTimeout(() => {
-          // Allow future clicks after browser finishes pointerup->click sequence
-        }, 50);
       }
     };
 
@@ -185,7 +183,7 @@ export const CatalogTray: React.FC<Props> = ({
               type="text"
               className="catalog-search-input"
               data-testid="catalog-search-input"
-              placeholder={`Search ${CATALOG.length} items…`}
+              placeholder="Search…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="Search furniture catalog"
@@ -239,12 +237,10 @@ export const CatalogTray: React.FC<Props> = ({
                         startX: e.clientX,
                         startY: e.clientY,
                         active: false,
-                        suppressNextClick: false,
                       };
                     }}
                     onClick={() => {
-                      if (ghostDragRef.current?.suppressNextClick) {
-                        ghostDragRef.current = null;
+                      if (Date.now() < suppressClickUntilRef.current) {
                         return;
                       }
                       onSpawnItem(item.id);
