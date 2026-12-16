@@ -288,7 +288,7 @@ const skyBgCache = new Map<string, THREE.CanvasTexture>();
  */
 export function getSkyBackgroundTexture(
   mood: 'morning' | 'golden' | 'night',
-  setting: 'garden' | 'forest' | 'street' | 'snow' | 'penthouse',
+  setting: 'garden' | 'forest' | 'street' | 'snow' | 'penthouse' | 'beach' | 'zen' | 'autumn' | 'desert' | 'sky_island',
   rain: boolean
 ): THREE.CanvasTexture {
   const key = `${mood}_${setting}_${rain ? 'r' : 'c'}`;

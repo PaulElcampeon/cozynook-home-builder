@@ -140,13 +140,38 @@ try {
   await page.locator('[data-testid="start-playing-btn"]').click();
   await page.waitForTimeout(600);
 
-  // Cycle all 5 Exterior Settings
+  // Test Outside Setting Dropdown (all 10 terrains + selection + quick-step arrows + Escape close)
   await page.locator('button:has-text("Room")').first().click();
-  await page.waitForTimeout(350);
-  for (const label of ['Garden', 'Forest', 'Busy Street', 'Snowy Peaks', 'Penthouse']) {
-    await page.locator(`[data-testid="room-drawer"] button:has-text("${label}")`).first().click();
-    await page.waitForTimeout(320);
-  }
+  await page.waitForTimeout(300);
+  await page.locator('[data-testid="setting-dropdown-trigger"]').click();
+  await page.waitForTimeout(200);
+  const optCount = await page.locator('[data-testid="setting-dropdown-menu"] [role="option"]').count();
+  assert(optCount === 10, `Outside Setting dropdown lists all 10 terrains (${optCount})`);
+  await page.locator('[data-testid="setting-beach"]').click();
+  await page.waitForTimeout(300);
+  assert(
+    (await page.evaluate(() => window.__COZYNOOK__?.getState?.()?.setting)) === 'beach',
+    'Dropdown selection switched terrain to Tropical Beach'
+  );
+  await page.locator('[data-testid="setting-next"]').click();
+  await page.waitForTimeout(300);
+  assert(
+    (await page.evaluate(() => window.__COZYNOOK__?.getState?.()?.setting)) === 'zen',
+    'Quick-step next arrow switched terrain to Sakura Zen'
+  );
+  await page.locator('[data-testid="setting-dropdown-trigger"]').click();
+  await page.waitForTimeout(150);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  assert(
+    (await page.locator('[data-testid="setting-dropdown-menu"]').count()) === 0,
+    'Escape key closed Outside Setting dropdown'
+  );
+  // Switch back to Penthouse for max-zoomout screenshot check
+  await page.locator('[data-testid="setting-dropdown-trigger"]').click();
+  await page.waitForTimeout(150);
+  await page.locator('[data-testid="setting-penthouse"]').click();
+  await page.waitForTimeout(320);
   await page.locator('[data-testid="room-drawer"] button[title="Close"]').first().click();
   await page.waitForTimeout(300);
 

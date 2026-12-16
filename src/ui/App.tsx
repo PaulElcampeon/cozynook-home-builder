@@ -22,6 +22,11 @@ const SETTING_LABELS: Record<ExteriorSetting, string> = {
   street: '🏙️ Busy Street',
   snow: '🏔️ Snowy Peaks',
   penthouse: '🌆 Penthouse',
+  beach: '🏖️ Tropical Beach',
+  zen: '🌸 Sakura Zen',
+  autumn: '🍂 Autumn Park',
+  desert: '🏜️ Desert Oasis',
+  sky_island: '☁️ Sky Island',
 };
 
 export const App: React.FC = () => {

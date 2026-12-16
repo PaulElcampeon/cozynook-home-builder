@@ -3,12 +3,17 @@ import { ExteriorSetting, LightingMood, RoomState } from '../store/types';
 import { FLOOR_SLAB_HEIGHT, WALL_THICKNESS } from './roomBuilder';
 import { getContactShadowTexture, getSoftDotTexture } from './textures';
 
-export const EXTERIOR_SETTINGS: { id: ExteriorSetting; label: string; emoji: string }[] = [
-  { id: 'garden', label: 'Garden', emoji: '🏡' },
-  { id: 'forest', label: 'Forest', emoji: '🌲' },
-  { id: 'street', label: 'Busy Street', emoji: '🏙️' },
-  { id: 'snow', label: 'Snowy Peaks', emoji: '🏔️' },
-  { id: 'penthouse', label: 'Penthouse', emoji: '🌆' },
+export const EXTERIOR_SETTINGS: { id: ExteriorSetting; label: string; emoji: string; vibe: string }[] = [
+  { id: 'garden', label: 'Garden', emoji: '🏡', vibe: 'Meadow, pond & blossoms' },
+  { id: 'forest', label: 'Forest', emoji: '🌲', vibe: 'Pine woods & fireflies' },
+  { id: 'street', label: 'Busy Street', emoji: '🏙️', vibe: 'Twin avenues, cafés & taxis' },
+  { id: 'snow', label: 'Snowy Peaks', emoji: '🏔️', vibe: 'Alpine pines & falling snow' },
+  { id: 'penthouse', label: 'Penthouse', emoji: '🌆', vibe: 'Skyscraper terrace & skyline' },
+  { id: 'beach', label: 'Tropical Beach', emoji: '🏖️', vibe: 'Golden sand, waves & palms' },
+  { id: 'zen', label: 'Sakura Zen', emoji: '🌸', vibe: 'Raked gravel, koi & red bridge' },
+  { id: 'autumn', label: 'Autumn Park', emoji: '🍂', vibe: 'Crimson maples, brook & leaves' },
+  { id: 'desert', label: 'Desert Oasis', emoji: '🏜️', vibe: 'Red-rock mesas, cacti & oasis' },
+  { id: 'sky_island', label: 'Sky Island', emoji: '☁️', vibe: 'Floating clouds & balloons' },
 ];
 
 export interface AnimatedTree {
@@ -773,6 +778,193 @@ function makeSkyscraperFacadeTexture(
   return tex;
 }
 
+function makeZenGravelTexture(isNight: boolean, isGolden: boolean): THREE.CanvasTexture {
+  const size = 256;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = isNight ? '#444C5E' : isGolden ? '#E6D9C7' : '#EAE5DC';
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.strokeStyle = isNight ? 'rgba(255,255,255,0.08)' : 'rgba(130,118,104,0.18)';
+  ctx.lineWidth = 3;
+  for (let y = 8; y < size; y += 16) {
+    ctx.beginPath();
+    for (let x = 0; x <= size; x += 16) {
+      const wy = y + Math.sin((x / size) * Math.PI * 2) * 3.5;
+      if (x === 0) ctx.moveTo(x, wy);
+      else ctx.lineTo(x, wy);
+    }
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(16, 16);
+  return tex;
+}
+
+function buildPalmTree(
+  x: number,
+  y: number,
+  z: number,
+  scale: number,
+  lean: number,
+  mood: LightingMood,
+  disposables: Array<{ dispose: () => void }>
+): { group: THREE.Group; crown: THREE.Object3D } {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  const trunkMat = new THREE.MeshStandardMaterial({
+    color: mood === 'night' ? '#4F3C2F' : '#9B724E',
+    roughness: 0.86,
+    flatShading: true,
+  });
+  const frondMat = new THREE.MeshStandardMaterial({
+    color: mood === 'night' ? '#255645' : mood === 'golden' ? '#58944C' : '#4BA356',
+    roughness: 0.78,
+    flatShading: true,
+  });
+  const nutMat = new THREE.MeshStandardMaterial({ color: '#63412A', roughness: 0.8 });
+  disposables.push(trunkMat, frondMat, nutMat);
+
+  let cx = 0;
+  let cy = 0;
+  const segs = 5;
+  for (let i = 0; i < segs; i++) {
+    const h = 0.44 * scale;
+    const rBot = (0.14 - i * 0.015) * scale;
+    const rTop = (0.12 - i * 0.014) * scale;
+    const seg = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, 7), trunkMat);
+    const tilt = lean * (i + 1) * 0.09;
+    seg.position.set(cx + Math.sin(tilt) * h * 0.5, cy + h * 0.5, 0);
+    seg.rotation.z = -tilt;
+    seg.castShadow = true;
+    g.add(seg);
+    cx += Math.sin(tilt) * h * 0.88;
+    cy += Math.cos(tilt) * h * 0.96;
+  }
+
+  const crown = new THREE.Group();
+  crown.position.set(cx, cy, 0);
+  for (let i = 0; i < 6; i++) {
+    const ang = (i / 6) * Math.PI * 2 + 0.2;
+    const leaf = new THREE.Group();
+    leaf.rotation.y = ang;
+    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.26 * scale, 1.35 * scale, 5), frondMat);
+    blade.scale.set(1.0, 1.0, 0.25);
+    blade.rotation.z = -Math.PI * 0.42;
+    blade.position.set(0.58 * scale, 0.08 * scale, 0);
+    blade.castShadow = true;
+    leaf.add(blade);
+    crown.add(leaf);
+  }
+  for (const [nx, nz] of [[0.10, 0.08], [-0.10, 0.06], [0.0, -0.10]]) {
+    const nut = new THREE.Mesh(new THREE.DodecahedronGeometry(0.085 * scale, 0), nutMat);
+    nut.position.set(nx * scale, -0.06 * scale, nz * scale);
+    crown.add(nut);
+  }
+  g.add(crown);
+  return { group: g, crown };
+}
+
+function buildStoneToroLantern(
+  x: number,
+  y: number,
+  z: number,
+  lit: boolean,
+  disposables: Array<{ dispose: () => void }>
+): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  const stoneMat = new THREE.MeshStandardMaterial({ color: lit ? '#7B828E' : '#B8B4AA', roughness: 0.9, flatShading: true });
+  const glowMat = new THREE.MeshBasicMaterial({ color: lit ? '#FFE28A' : '#E7DEC8' });
+  disposables.push(stoneMat, glowMat);
+
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.14, 6), stoneMat);
+  base.position.y = 0.07;
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.48, 6), stoneMat);
+  stem.position.y = 0.38;
+  const plat = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.14, 0.10, 6), stoneMat);
+  plat.position.y = 0.66;
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.24), glowMat);
+  box.position.y = 0.82;
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.22, 6), stoneMat);
+  roof.position.y = 1.04;
+  roof.castShadow = true;
+  g.add(base, stem, plat, box, roof);
+  return g;
+}
+
+function buildSaguaroCactus(
+  x: number,
+  y: number,
+  z: number,
+  scale: number,
+  mood: LightingMood,
+  disposables: Array<{ dispose: () => void }>
+): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  const mat = new THREE.MeshStandardMaterial({
+    color: mood === 'night' ? '#2A5944' : '#4E8F5B',
+    roughness: 0.82,
+    flatShading: true,
+  });
+  disposables.push(mat);
+
+  const mainH = 1.85 * scale;
+  const trunk = new THREE.Mesh(new THREE.CapsuleGeometry(0.16 * scale, mainH, 6, 8), mat);
+  trunk.position.y = mainH / 2 + 0.12 * scale;
+  trunk.castShadow = true;
+  g.add(trunk);
+
+  const armL1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.11 * scale, 0.38 * scale, 5, 8), mat);
+  armL1.rotation.z = Math.PI / 2;
+  armL1.position.set(-0.24 * scale, 1.05 * scale, 0);
+  const armL2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.11 * scale, 0.56 * scale, 5, 8), mat);
+  armL2.position.set(-0.42 * scale, 1.34 * scale, 0);
+  armL2.castShadow = true;
+
+  const armR1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.105 * scale, 0.34 * scale, 5, 8), mat);
+  armR1.rotation.z = Math.PI / 2;
+  armR1.position.set(0.22 * scale, 0.78 * scale, 0);
+  const armR2 = new THREE.Mesh(new THREE.CapsuleGeometry(0.105 * scale, 0.46 * scale, 5, 8), mat);
+  armR2.position.set(0.38 * scale, 1.02 * scale, 0);
+  armR2.castShadow = true;
+
+  g.add(armL1, armL2, armR1, armR2);
+  return g;
+}
+
+function buildHotAirBalloon(
+  colA: string,
+  colB: string,
+  scale: number,
+  disposables: Array<{ dispose: () => void }>
+): THREE.Group {
+  const g = new THREE.Group();
+  const matA = new THREE.MeshStandardMaterial({ color: colA, roughness: 0.65, flatShading: true });
+  const matB = new THREE.MeshStandardMaterial({ color: colB, roughness: 0.65, flatShading: true });
+  const basketMat = new THREE.MeshStandardMaterial({ color: '#9C734B', roughness: 0.85 });
+  disposables.push(matA, matB, basketMat);
+
+  const env = new THREE.Mesh(new THREE.SphereGeometry(0.75 * scale, 10, 8), matA);
+  env.scale.set(1, 1.18, 1);
+  env.position.y = 1.35 * scale;
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.76 * scale, 0.72 * scale, 0.34 * scale, 10), matB);
+  band.position.y = 1.36 * scale;
+  const neck = new THREE.Mesh(new THREE.ConeGeometry(0.45 * scale, 0.58 * scale, 10), matA);
+  neck.rotation.x = Math.PI;
+  neck.position.y = 0.55 * scale;
+  const basket = new THREE.Mesh(new THREE.BoxGeometry(0.32 * scale, 0.26 * scale, 0.32 * scale), basketMat);
+  basket.position.y = 0.05 * scale;
+  g.add(env, band, neck, basket);
+  return g;
+}
+
 function buildSunLounger(
   woodMat: THREE.Material,
   cushionMat: THREE.Material
@@ -970,13 +1162,40 @@ export function buildExterior(state: RoomState): BuiltExterior {
       golden: ['#938A89', '#7E7676', '#AA9F9D', '#6B6466', '#4C484D'],
       night: ['#384050', '#2E3543', '#495264', '#29303D', '#1E232E'],
     },
+    beach: {
+      morning: ['#EED6A8', '#DFC18C', '#F7E7C4', '#D6B680', '#C4A26B'],
+      golden: ['#E8BE8C', '#D6A470', '#F5D6AD', '#C49160', '#A8794F'],
+      night: ['#4D4D5E', '#3D3E4E', '#5E5F72', '#353747', '#2B2D3C'],
+    },
+    zen: {
+      morning: ['#EAE5DC', '#DAD2C5', '#F5F1EA', '#CCC2B2', '#8B8175'],
+      golden: ['#E5D6C2', '#D4C0A8', '#F2E7D7', '#C2AE96', '#827364'],
+      night: ['#444C5E', '#363E4F', '#555E72', '#2E3546', '#252B3A'],
+    },
+    autumn: {
+      morning: ['#A49C54', '#C97B3A', '#D9A744', '#857F42', '#7E5E3E'],
+      golden: ['#AE944D', '#D26E35', '#E5A942', '#8C743B', '#735337'],
+      night: ['#3B3F3B', '#543A2E', '#525242', '#2D302D', '#2F2621'],
+    },
+    desert: {
+      morning: ['#E5B785', '#D49E6A', '#F2CCA2', '#C58D5B', '#9E6944'],
+      golden: ['#E2A274', '#C98355', '#F2BE94', '#B56E44', '#8E5236'],
+      night: ['#524148', '#42333A', '#655059', '#392B32', '#2D2228'],
+    },
+    sky_island: {
+      morning: ['#86C77A', '#73B568', '#A0DA92', '#64A35C', '#8C6E52'],
+      golden: ['#95BA68', '#80A356', '#B2D17C', '#6F904A', '#85654B'],
+      night: ['#2F4F52', '#233E42', '#3E6568', '#1F363A', '#3D312C'],
+    },
   };
-  if (setting !== 'penthouse') {
+  if (setting !== 'penthouse' && setting !== 'sky_island') {
     const [tBase, tDot, tLight] = topPalette[setting][mood];
     const groundTex =
       setting === 'street'
         ? makeCityGridTexture(mood === 'night', mood === 'golden')
-        : makeSpeckledTexture(tBase, tDot, tLight, 14);
+        : setting === 'zen'
+          ? makeZenGravelTexture(mood === 'night', mood === 'golden')
+          : makeSpeckledTexture(tBase, tDot, tLight, 14);
     const groundMat = new THREE.MeshStandardMaterial({
       map: groundTex,
       roughness: setting === 'snow' ? 0.65 : rain ? 0.60 : 0.90,
@@ -1980,6 +2199,534 @@ export function buildExterior(state: RoomState): BuiltExterior {
       group.add(cg);
       clouds.push({ group: cg, minX: -width / 2 - 10.0, maxX: width / 2 + 10.0, speed: spd, baseY: cy, phase: idx * 2.1 });
     });
+  }
+
+  // ============================================================================
+  // SETTING 6: TROPICAL BEACH COVE (Golden Sand, Turquoise Waves, Palms, Umbrellas & Surfboard!)
+  // ============================================================================
+  if (setting === 'beach') {
+    const isNight = mood === 'night';
+    const deckMat = new THREE.MeshStandardMaterial({ color: isNight ? '#5C4838' : '#C99E72', roughness: 0.78 });
+    const oceanMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#194666' : mood === 'golden' ? '#2FA4B0' : '#32C0D1',
+      roughness: 0.14,
+      metalness: 0.12,
+      transparent: true,
+      opacity: 0.90,
+    });
+    const foamMat = new THREE.MeshBasicMaterial({ color: isNight ? '#7FA6BD' : '#FFFFFF', transparent: true, opacity: 0.82 });
+    const cushionMat = new THREE.MeshStandardMaterial({ color: '#FAF4E8', roughness: 0.85 });
+    const surfMat = new THREE.MeshStandardMaterial({ color: '#F07568', roughness: 0.35 });
+    const starMat = new THREE.MeshStandardMaterial({ color: '#E8735A', roughness: 0.7 });
+    disposables.push(deckMat, oceanMat, foamMat, cushionMat, surfMat, starMat);
+
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(width + 1.5, 0.09, depth + 1.5), deckMat);
+    deck.position.set(-T / 2, lawnY + 0.045, -T / 2);
+    deck.receiveShadow = true;
+    group.add(deck);
+
+    const waterFront = new THREE.Mesh(new THREE.PlaneGeometry(58, 22), oceanMat);
+    waterFront.rotation.x = -Math.PI / 2;
+    waterFront.position.set(0, lawnY + 0.025, depth / 2 + 13.3);
+    group.add(waterFront);
+    const waterRight = new THREE.Mesh(new THREE.PlaneGeometry(22, 58), oceanMat);
+    waterRight.rotation.x = -Math.PI / 2;
+    waterRight.position.set(width / 2 + 13.3, lawnY + 0.026, 0);
+    group.add(waterRight);
+
+    const foamF = new THREE.Mesh(new THREE.PlaneGeometry(58, 0.36), foamMat);
+    foamF.rotation.x = -Math.PI / 2;
+    foamF.position.set(0, lawnY + 0.032, depth / 2 + 2.32);
+    group.add(foamF);
+    const foamR = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 58), foamMat);
+    foamR.rotation.x = -Math.PI / 2;
+    foamR.position.set(width / 2 + 2.32, lawnY + 0.033, 0);
+    group.add(foamR);
+
+    for (const [px, pz, ps, lean] of [
+      [-width / 2 - 1.65, -depth / 2 - 1.25, 1.15, 0.55],
+      [-width / 2 - 2.35, 1.15, 1.05, 0.72],
+      [-width / 2 - 1.15, depth / 2 + 1.05, 0.92, -0.45],
+      [0.85, -depth / 2 - 1.85, 1.18, 0.42],
+      [width / 2 + 1.35, -depth / 2 - 1.35, 1.08, -0.58],
+      [-width / 2 - 4.4, -depth / 2 + 0.6, 1.22, 0.50],
+    ] as [number, number, number, number][]) {
+      const palm = buildPalmTree(px, lawnY, pz, ps, lean, mood, disposables);
+      group.add(palm.group);
+      trees.push({ crown: palm.crown, phase: px * 0.7, amp: 0.028 });
+    }
+
+    const umb1 = buildSidewalkCafeSet('#E05D50', isNight, disposables);
+    umb1.scale.setScalar(1.22);
+    umb1.position.set(-width / 2 + 0.45, lawnY, depth / 2 + 1.35);
+    group.add(umb1);
+    const umb2 = buildSidewalkCafeSet('#39A0A6', isNight, disposables);
+    umb2.scale.setScalar(1.18);
+    umb2.position.set(width / 2 + 1.25, lawnY, -0.35);
+    group.add(umb2);
+
+    const l1 = buildSunLounger(deckMat, cushionMat);
+    l1.position.set(0.35, lawnY, depth / 2 + 1.38);
+    l1.rotation.y = Math.PI / 2;
+    group.add(l1);
+    const l2 = buildSunLounger(deckMat, cushionMat);
+    l2.position.set(1.35, lawnY, depth / 2 + 1.38);
+    l2.rotation.y = Math.PI / 2;
+    group.add(l2);
+
+    const surf = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.95, 6, 10), surfMat);
+    surf.scale.set(1.0, 1.0, 0.22);
+    surf.position.set(width / 2 + 1.25, lawnY + 0.56, 1.35);
+    surf.rotation.z = 0.22;
+    surf.rotation.y = -0.4;
+    surf.castShadow = true;
+    group.add(surf);
+
+    for (const [sx, sz] of [[width / 2 + 1.65, 0.55], [-0.45, depth / 2 + 1.65], [width / 2 + 1.45, -1.65]]) {
+      const star = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.03, 5), starMat);
+      star.position.set(sx, lawnY + 0.02, sz);
+      group.add(star);
+    }
+    group.add(buildGardenLantern(width / 2 + 0.85, lawnY, depth / 2 + 0.85, lanternsLit, deckMat, disposables));
+    group.add(buildGardenLantern(-width / 2 - 0.85, lawnY, depth / 2 + 0.85, lanternsLit, deckMat, disposables));
+    group.add(buildGardenLantern(width / 2 + 0.85, lawnY, -depth / 2 + 0.55, lanternsLit, deckMat, disposables));
+  }
+
+  // ============================================================================
+  // SETTING 7: JAPANESE SAKURA ZEN COURTYARD (Raked Gravel, Koi Pond, Red Bridge, Sakura & Toro Lanterns!)
+  // ============================================================================
+  if (setting === 'zen') {
+    const isNight = mood === 'night';
+    const pondMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#1D4257' : '#58AEC2',
+      roughness: 0.12,
+      metalness: 0.14,
+    });
+    const redMat = new THREE.MeshStandardMaterial({ color: '#C94236', roughness: 0.58 });
+    const bambooMat = new THREE.MeshStandardMaterial({ color: isNight ? '#4A5D3B' : '#8BA86A', roughness: 0.72 });
+    const lilyMat = new THREE.MeshStandardMaterial({ color: '#5D9B5E', roughness: 0.7 });
+    const koiMat = new THREE.MeshBasicMaterial({ color: '#FF7D3B' });
+    const rockMat = new THREE.MeshStandardMaterial({ color: isNight ? '#5C6472' : '#96948E', roughness: 0.9, flatShading: true });
+    disposables.push(pondMat, redMat, bambooMat, lilyMat, koiMat, rockMat);
+
+    const pond = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.82, 0.03, 28), pondMat);
+    pond.scale.set(0.95, 1, 1.55);
+    pond.position.set(width / 2 + 2.05, lawnY + 0.015, 0.45);
+    group.add(pond);
+
+    const bridge = new THREE.Group();
+    bridge.position.set(width / 2 + 1.95, lawnY + 0.04, 0.65);
+    bridge.rotation.y = 0.25;
+    for (let i = -3; i <= 3; i++) {
+      const t = i / 3;
+      const archY = 0.26 * (1 - t * t);
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 0.95), redMat);
+      plank.position.set(i * 0.30, archY, 0);
+      plank.rotation.z = -t * 0.24;
+      plank.castShadow = true;
+      bridge.add(plank);
+    }
+    for (const rz of [-0.46, 0.46]) {
+      for (const rx of [-0.85, 0, 0.85]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.52, 0.07), redMat);
+        post.position.set(rx, 0.26 + (rx === 0 ? 0.24 : 0.06), rz);
+        bridge.add(post);
+      }
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.06, 0.06), redMat);
+      rail.position.set(0, 0.62, rz);
+      bridge.add(rail);
+    }
+    group.add(bridge);
+
+    for (const [lx, lz, lr] of [
+      [width / 2 + 1.45, -0.55, 0.18],
+      [width / 2 + 2.45, 1.85, 0.22],
+      [width / 2 + 1.55, 2.05, 0.15],
+    ]) {
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(lr, lr, 0.018, 12), lilyMat);
+      pad.position.set(lx, lawnY + 0.036, lz);
+      group.add(pad);
+    }
+    for (const [kx, kz, kr] of [
+      [width / 2 + 1.75, -0.95, 0.4],
+      [width / 2 + 2.35, -0.45, -1.1],
+      [width / 2 + 1.95, 1.95, 2.2],
+    ]) {
+      const koi = new THREE.Mesh(new THREE.CapsuleGeometry(0.04, 0.18, 4, 8), koiMat);
+      koi.rotation.z = Math.PI / 2;
+      koi.rotation.y = kr;
+      koi.position.set(kx, lawnY + 0.032, kz);
+      group.add(koi);
+    }
+
+    for (const [rx, rz, rs] of [
+      [-width / 2 - 1.35, depth / 2 + 0.85, 0.46],
+      [-width / 2 - 1.75, depth / 2 + 0.55, 0.28],
+      [width / 2 + 1.35, -depth / 2 - 0.85, 0.42],
+    ]) {
+      const r = new THREE.Mesh(new THREE.DodecahedronGeometry(rs, 0), rockMat);
+      r.scale.set(1.2, 0.72, 1.0);
+      r.position.set(rx, lawnY + rs * 0.42, rz);
+      r.castShadow = true;
+      group.add(r);
+    }
+    for (let i = 0; i < 6; i++) {
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.04, 8), rockMat);
+      st.position.set(-width / 2 + 0.55 + i * 0.68, lawnY + 0.02, depth / 2 + 1.08 + Math.sin(i * 0.9) * 0.14);
+      group.add(st);
+    }
+
+    const fBack = buildFenceSegment(width + 3.2, bambooMat);
+    fBack.position.set(-0.2, lawnY, -depth / 2 - T - 1.05);
+    group.add(fBack);
+    const fLeft = buildFenceSegment(depth + 3.2, bambooMat);
+    fLeft.rotation.y = Math.PI / 2;
+    fLeft.position.set(-width / 2 - T - 1.05, lawnY, -0.2);
+    group.add(fLeft);
+
+    for (const [tx, tz, ts] of [
+      [-width / 2 - 1.95, -depth / 2 - 1.55, 1.25],
+      [-width / 2 - 2.35, 1.25, 1.12],
+      [0.25, -depth / 2 - 2.15, 1.30],
+      [width / 2 + 1.55, -depth / 2 - 1.45, 1.18],
+      [width / 2 + 4.45, 3.15, 1.05],
+      [-width / 2 - 0.65, depth / 2 + 2.55, 1.02],
+      [1.25, depth / 2 + 2.85, 0.96],
+    ] as [number, number, number][]) {
+      const sakura = buildStylizedTree('blossom', tx, lawnY, tz, ts, mood, rain, trunkMat, disposables);
+      group.add(sakura.group);
+      trees.push({ crown: sakura.crown, phase: tx, amp: 0.020 });
+    }
+
+    group.add(buildStoneToroLantern(width / 2 + 0.72, lawnY, depth / 2 + 0.78, lanternsLit, disposables));
+    group.add(buildStoneToroLantern(-width / 2 + 0.15, lawnY, depth / 2 + 1.45, lanternsLit, disposables));
+    group.add(buildStoneToroLantern(width / 2 + 0.85, lawnY, -depth / 2 + 0.65, lanternsLit, disposables));
+
+    const petalCount = 110;
+    const pPos = new Float32Array(petalCount * 3);
+    for (let i = 0; i < petalCount; i++) {
+      pPos[i * 3] = minX + Math.random() * islandW;
+      pPos[i * 3 + 1] = lawnY + 0.35 + Math.random() * 4.8;
+      pPos[i * 3 + 2] = minZ + Math.random() * islandD;
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    const pMat = new THREE.PointsMaterial({
+      map: getSoftDotTexture(),
+      color: '#FFB8CE',
+      size: 8.5,
+      sizeAttenuation: false,
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+    });
+    snowFlakes = new THREE.Points(pGeo, pMat);
+    group.add(snowFlakes);
+    disposables.push(pGeo, pMat);
+  }
+
+  // ============================================================================
+  // SETTING 8: AUTUMN MAPLE PARK (Crimson & Amber Maples, Falling Leaves, Pumpkins, Bench & Brook!)
+  // ============================================================================
+  if (setting === 'autumn') {
+    const isNight = mood === 'night';
+    const brookMat = new THREE.MeshStandardMaterial({ color: isNight ? '#244A63' : '#65B2CC', roughness: 0.14 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: isNight ? '#5C4432' : '#A67850', roughness: 0.8 });
+    const pumpkinMat = new THREE.MeshStandardMaterial({ color: '#E37429', roughness: 0.68, flatShading: true });
+    const stemMat = new THREE.MeshStandardMaterial({ color: '#4E6B3A', roughness: 0.85 });
+    const mapleColors = isNight
+      ? ['#8A3E2B', '#9E682B', '#7A2E2B']
+      : ['#D9682B', '#E8A534', '#C23F34'];
+    const mapleMats = mapleColors.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.82, flatShading: true }));
+    disposables.push(brookMat, woodMat, pumpkinMat, stemMat, ...mapleMats);
+
+    const brook = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.03, 32), brookMat);
+    brook.position.set(width / 2 + 2.35, lawnY + 0.015, 0);
+    group.add(brook);
+
+    const bDeck = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.08, 1.15), woodMat);
+    bDeck.position.set(width / 2 + 2.35, lawnY + 0.14, 0.45);
+    bDeck.castShadow = true;
+    group.add(bDeck);
+    for (const bz of [-0.08, 0.98]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(2.10, 0.07, 0.07), woodMat);
+      rail.position.set(width / 2 + 2.35, lawnY + 0.56, bz);
+      group.add(rail);
+    }
+
+    for (let i = 0; i < 6; i++) {
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.04, 8), stoneMat);
+      st.position.set(-width / 2 + 0.65 + i * 0.72, lawnY + 0.02, depth / 2 + 1.15 + Math.cos(i * 0.8) * 0.16);
+      group.add(st);
+    }
+
+    for (const [px, pz, pr] of [
+      [width / 2 + 0.62, depth / 2 + 0.55, 0.17],
+      [width / 2 + 0.92, depth / 2 + 0.68, 0.13],
+      [-width / 2 + 0.25, depth / 2 + 0.72, 0.15],
+    ]) {
+      const pk = new THREE.Mesh(new THREE.DodecahedronGeometry(pr, 1), pumpkinMat);
+      pk.scale.set(1.15, 0.78, 1.15);
+      pk.position.set(px, lawnY + pr * 0.72, pz);
+      pk.castShadow = true;
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.09, 6), stemMat);
+      st.position.set(px, lawnY + pr * 1.48, pz);
+      group.add(pk, st);
+    }
+
+    const mapleSpots: [number, number, number, number][] = [
+      [-width / 2 - 1.85, -depth / 2 - 1.45, 1.28, 0],
+      [-width / 2 - 2.45, 1.25, 1.15, 1],
+      [0.35, -depth / 2 - 2.15, 1.34, 2],
+      [width / 2 + 1.35, -depth / 2 - 1.55, 1.22, 0],
+      [width / 2 + 3.95, -0.85, 1.25, 1],
+      [width / 2 + 4.45, 2.95, 1.14, 2],
+      [-width / 2 - 0.85, depth / 2 + 2.45, 1.10, 1],
+      [1.45, depth / 2 + 2.75, 1.05, 0],
+    ];
+    for (const [tx, tz, ts, ci] of mapleSpots) {
+      const tGrp = new THREE.Group();
+      tGrp.position.set(tx, lawnY, tz);
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.11 * ts, 0.17 * ts, 1.25 * ts, 7), trunkMat);
+      tr.position.y = 0.62 * ts;
+      tr.castShadow = true;
+      tGrp.add(tr);
+      const crown = new THREE.Group();
+      crown.position.y = 1.45 * ts;
+      const mMat = mapleMats[ci % mapleMats.length];
+      for (const [cx, cy, cz, cr] of [[0, 0.25, 0, 0.78], [-0.45, -0.05, 0.22, 0.56], [0.46, 0.02, -0.18, 0.58]]) {
+        const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(cr * ts, 1), mMat);
+        puff.position.set(cx * ts, cy * ts, cz * ts);
+        puff.castShadow = true;
+        crown.add(puff);
+      }
+      tGrp.add(crown);
+      group.add(tGrp);
+      trees.push({ crown, phase: tx, amp: 0.018 });
+    }
+
+    group.add(buildGardenLantern(width / 2 + 0.85, lawnY, depth / 2 + 0.95, lanternsLit, postMat, disposables, true));
+    group.add(buildGardenLantern(-width / 2 + 0.15, lawnY, depth / 2 + 1.55, lanternsLit, postMat, disposables, true));
+    group.add(buildGardenLantern(width / 2 + 1.05, lawnY, -depth / 2 + 0.55, lanternsLit, postMat, disposables, true));
+
+    const leafCount = 120;
+    const lPos = new Float32Array(leafCount * 3);
+    for (let i = 0; i < leafCount; i++) {
+      lPos[i * 3] = minX + Math.random() * islandW;
+      lPos[i * 3 + 1] = lawnY + 0.35 + Math.random() * 5.0;
+      lPos[i * 3 + 2] = minZ + Math.random() * islandD;
+    }
+    const lGeo = new THREE.BufferGeometry();
+    lGeo.setAttribute('position', new THREE.BufferAttribute(lPos, 3));
+    const lMat = new THREE.PointsMaterial({
+      map: getSoftDotTexture(),
+      color: '#F29938',
+      size: 9.0,
+      sizeAttenuation: false,
+      transparent: true,
+      opacity: 0.90,
+      depthWrite: false,
+    });
+    snowFlakes = new THREE.Points(lGeo, lMat);
+    group.add(snowFlakes);
+    disposables.push(lGeo, lMat);
+  }
+
+  // ============================================================================
+  // SETTING 9: SUNSET DESERT OASIS (Red-Rock Mesas, Saguaro Cacti, Turquoise Oasis & Palms!)
+  // ============================================================================
+  if (setting === 'desert') {
+    const isNight = mood === 'night';
+    const mesaMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#5C3B3A' : mood === 'golden' ? '#C45B3F' : '#CF714E',
+      roughness: 0.88,
+      flatShading: true,
+    });
+    const mesaTopMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#704B46' : '#E08F63',
+      roughness: 0.85,
+      flatShading: true,
+    });
+    const oasisMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#1D5066' : '#3AB7C4',
+      roughness: 0.12,
+      metalness: 0.12,
+    });
+    const adobeMat = new THREE.MeshStandardMaterial({ color: isNight ? '#6E554B' : '#E2B794', roughness: 0.86 });
+    disposables.push(mesaMat, mesaTopMat, oasisMat, adobeMat);
+
+    for (const [mx, mz, mr, mh] of [
+      [-width / 2 - 4.4, -depth / 2 - 3.6, 2.6, 4.4],
+      [0.4, -depth / 2 - 4.8, 3.2, 5.4],
+      [width / 2 + 3.8, -depth / 2 - 3.8, 2.5, 4.1],
+      [-width / 2 - 5.2, 1.4, 2.2, 3.5],
+    ] as [number, number, number, number][]) {
+      const m1 = new THREE.Mesh(new THREE.CylinderGeometry(mr * 0.68, mr, mh, 7), mesaMat);
+      m1.position.set(mx, lawnY + mh / 2, mz);
+      m1.castShadow = true;
+      const m2 = new THREE.Mesh(new THREE.CylinderGeometry(mr * 0.56, mr * 0.68, 0.35, 7), mesaTopMat);
+      m2.position.set(mx, lawnY + mh + 0.16, mz);
+      group.add(m1, m2);
+    }
+
+    const oasis = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.62, 0.03, 24), oasisMat);
+    oasis.scale.set(0.95, 1, 1.35);
+    oasis.position.set(width / 2 + 2.25, lawnY + 0.015, 0.55);
+    group.add(oasis);
+
+    for (const [px, pz, ps, lean] of [
+      [width / 2 + 1.45, -1.15, 1.05, 0.52],
+      [width / 2 + 3.35, 1.65, 1.12, -0.48],
+      [-width / 2 - 1.65, -depth / 2 - 0.95, 1.02, 0.42],
+    ] as [number, number, number, number][]) {
+      const palm = buildPalmTree(px, lawnY, pz, ps, lean, mood, disposables);
+      group.add(palm.group);
+      trees.push({ crown: palm.crown, phase: px, amp: 0.022 });
+    }
+
+    const wallB = new THREE.Mesh(new THREE.BoxGeometry(width + 2.4, 0.72, 0.24), adobeMat);
+    wallB.position.set(-0.2, lawnY + 0.36, -depth / 2 - T - 1.15);
+    wallB.castShadow = true;
+    group.add(wallB);
+
+    for (const [cx, cz, cs, rot] of [
+      [-width / 2 - 1.85, 1.45, 1.08, 0.4],
+      [-width / 2 - 1.25, depth / 2 + 1.45, 0.92, -0.7],
+      [0.35, depth / 2 + 2.15, 0.96, 0.9],
+      [width / 2 + 1.35, depth / 2 + 1.85, 0.85, -0.3],
+      [width / 2 + 3.45, -1.95, 1.15, 1.2],
+    ] as [number, number, number, number][]) {
+      const cact = buildSaguaroCactus(cx, lawnY, cz, cs, mood, disposables);
+      cact.rotation.y = rot;
+      group.add(cact);
+    }
+    for (const [rx, rz, rs] of [
+      [-width / 2 - 0.95, depth / 2 + 0.85, 0.44],
+      [width / 2 + 1.25, 1.75, 0.38],
+      [width / 2 + 2.95, -0.55, 0.48],
+    ]) {
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rs, 0), mesaMat);
+      rock.scale.set(1.25, 0.65, 1.0);
+      rock.position.set(rx, lawnY + rs * 0.35, rz);
+      group.add(rock);
+    }
+
+    group.add(buildGardenLantern(width / 2 + 0.85, lawnY, depth / 2 + 0.85, lanternsLit, adobeMat, disposables));
+    group.add(buildGardenLantern(-width / 2 + 0.15, lawnY, depth / 2 + 1.25, lanternsLit, adobeMat, disposables));
+  }
+
+  // ============================================================================
+  // SETTING 10: FLOATING SKY ISLAND (Suspended Grassy Island, Cascading Waterfall, Clouds & Hot-Air Balloons!)
+  // ============================================================================
+  if (setting === 'sky_island') {
+    const isNight = mood === 'night';
+    const grassMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#34595C' : mood === 'golden' ? '#96BD6A' : '#7BC476',
+      roughness: 0.82,
+      flatShading: true,
+    });
+    const rockMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#443E4E' : '#A6876B',
+      roughness: 0.9,
+      flatShading: true,
+    });
+    const waterMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#3D88B8' : '#6ED3F0',
+      roughness: 0.15,
+      transparent: true,
+      opacity: 0.88,
+    });
+    const cloudMat = new THREE.MeshStandardMaterial({
+      color: isNight ? '#485675' : mood === 'golden' ? '#FCE3CF' : '#FFFFFF',
+      roughness: 0.92,
+      flatShading: true,
+      transparent: true,
+      opacity: isNight ? 0.65 : 0.92,
+    });
+    disposables.push(grassMat, rockMat, waterMat, cloudMat);
+
+    const rad = Math.max(width, depth) * 0.78 + 1.9;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 0.96, 0.42, 12), grassMat);
+    cap.position.set(0, lawnY - 0.18, 0);
+    cap.receiveShadow = true;
+    group.add(cap);
+
+    const under = new THREE.Mesh(new THREE.ConeGeometry(rad * 0.94, 4.8, 9), rockMat);
+    under.rotation.x = Math.PI;
+    under.position.set(0, lawnY - 2.78, 0);
+    group.add(under);
+
+    for (const [ix, iy, iz, ir] of [
+      [-rad - 1.9, lawnY - 0.6, 1.4, 1.15],
+      [rad + 1.8, lawnY + 0.2, -2.4, 1.05],
+      [1.2, lawnY - 1.1, rad + 2.2, 0.92],
+    ]) {
+      const iTop = new THREE.Mesh(new THREE.CylinderGeometry(ir, ir * 0.9, 0.28, 8), grassMat);
+      iTop.position.set(ix, iy, iz);
+      const iBot = new THREE.Mesh(new THREE.ConeGeometry(ir * 0.88, ir * 1.9, 7), rockMat);
+      iBot.rotation.x = Math.PI;
+      iBot.position.set(ix, iy - ir * 1.05, iz);
+      group.add(iTop, iBot);
+    }
+
+    const spring = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.18, 0.04, 20), waterMat);
+    spring.position.set(width / 2 + 1.45, lawnY + 0.05, 0.65);
+    group.add(spring);
+    const fall = new THREE.Mesh(new THREE.BoxGeometry(0.75, 5.2, 0.18), waterMat);
+    fall.position.set(width / 2 + 2.45, lawnY - 2.52, 0.72);
+    fall.rotation.y = Math.PI / 2;
+    group.add(fall);
+    const mist = new THREE.Mesh(new THREE.DodecahedronGeometry(0.62, 1), cloudMat);
+    mist.position.set(width / 2 + 2.52, lawnY - 0.12, 0.72);
+    group.add(mist);
+
+    for (const [tx, tz, kind, ts] of [
+      [-width / 2 - 1.45, -depth / 2 - 1.05, 'blossom', 1.12],
+      [-width / 2 - 1.65, 1.35, 'oak', 0.96],
+      [width / 2 + 1.25, -depth / 2 - 1.15, 'blossom', 1.05],
+      [-0.45, depth / 2 + 1.55, 'oak', 0.88],
+    ] as [number, number, 'blossom' | 'oak', number][]) {
+      const st = buildStylizedTree(kind, tx, lawnY + 0.03, tz, ts, mood, rain, trunkMat, disposables);
+      group.add(st.group);
+      trees.push({ crown: st.crown, phase: tx, amp: 0.022 });
+    }
+
+    for (const [cx, cy, cz, cs, spd] of [
+      [-5.8, -1.8, 3.8, 1.45, 0.24],
+      [4.2, -2.4, 4.6, 1.65, 0.18],
+      [-6.4, 2.2, -4.8, 1.40, 0.26],
+      [5.5, 2.8, -5.2, 1.55, 0.20],
+      [0.2, -3.2, -4.5, 1.70, 0.22],
+    ] as [number, number, number, number, number][]) {
+      const cGrp = new THREE.Group();
+      for (const [px, py, pz, pr] of [
+        [0, 0, 0, 0.56],
+        [-0.46, -0.08, 0.08, 0.44],
+        [0.48, -0.06, -0.05, 0.45],
+        [0.12, 0.18, 0.12, 0.38],
+      ]) {
+        const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(pr * cs, 1), cloudMat);
+        puff.position.set(px * cs, py * cs, pz * cs);
+        cGrp.add(puff);
+      }
+      cGrp.position.set(cx, cy, cz);
+      group.add(cGrp);
+      clouds.push({ group: cGrp, minX: -12, maxX: 12, speed: spd, baseY: cy, phase: cx });
+    }
+
+    for (const [bx, by, bz, c1, c2, bs] of [
+      [-width / 2 - 2.65, 1.85, -depth / 2 - 1.55, '#E86C5D', '#FAF2DF', 0.88],
+      [width / 2 + 2.75, 1.55, -depth / 2 - 1.45, '#4BA6A8', '#FFE08A', 0.82],
+      [-width / 2 - 2.85, 0.45, depth / 2 + 1.65, '#A784C9', '#FFD1DC', 0.76],
+    ] as [number, number, number, string, string, number][]) {
+      const bal = buildHotAirBalloon(c1, c2, bs, disposables);
+      bal.position.set(bx, by, bz);
+      group.add(bal);
+      clouds.push({ group: bal, minX: bx - 1.8, maxX: bx + 1.8, speed: 0.14, baseY: by, phase: bx });
+    }
+
+    group.add(buildGardenLantern(width / 2 + 0.75, lawnY + 0.03, depth / 2 + 0.75, lanternsLit, postMat, disposables));
+    group.add(buildGardenLantern(-width / 2 + 0.25, lawnY + 0.03, depth / 2 + 1.05, lanternsLit, postMat, disposables));
   }
 
   // ---- SHARED ATMOSPHERE: 3D Outdoor Rain (when Cozy Rain on), Night Fireflies (garden/forest), Butterflies (garden) ----

@@ -2,7 +2,17 @@ export type WallSide = 'north' | 'west';
 
 export type LightingMood = 'morning' | 'golden' | 'night';
 
-export type ExteriorSetting = 'garden' | 'forest' | 'street' | 'snow' | 'penthouse';
+export type ExteriorSetting =
+  | 'garden'
+  | 'forest'
+  | 'street'
+  | 'snow'
+  | 'penthouse'
+  | 'beach'
+  | 'zen'
+  | 'autumn'
+  | 'desert'
+  | 'sky_island';
 
 export type PlacementKind = 'floor' | 'rug' | 'surface' | 'wall' | 'opening';
 

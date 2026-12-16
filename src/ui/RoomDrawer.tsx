@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { MUSIC_TRACKS, MusicTrack } from '../audio/cozyAudio';
 import { FLOOR_PRESETS, TRIM_COLORS, WALL_COLORS, WALL_PATTERNS } from '../data/surfaces';
 import { EXTERIOR_SETTINGS } from '../engine/exteriorBuilder';
@@ -29,6 +29,40 @@ export const RoomDrawer: React.FC<Props> = ({
   onClose,
 }) => {
   const [wallTarget, setWallTarget] = useState<'both' | 'north' | 'west'>('both');
+  const [settingMenuOpen, setSettingMenuOpen] = useState(false);
+  const settingDropdownRef = useRef<HTMLDivElement | null>(null);
+
+  const activeSettingIdx = Math.max(
+    0,
+    EXTERIOR_SETTINGS.findIndex((s) => s.id === setting)
+  );
+  const activeSetting = EXTERIOR_SETTINGS[activeSettingIdx] ?? EXTERIOR_SETTINGS[0];
+
+  const stepSetting = (delta: number) => {
+    const nextIdx = (activeSettingIdx + delta + EXTERIOR_SETTINGS.length) % EXTERIOR_SETTINGS.length;
+    onChangeSetting(EXTERIOR_SETTINGS[nextIdx].id);
+  };
+
+  useEffect(() => {
+    if (!settingMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (settingDropdownRef.current && !settingDropdownRef.current.contains(e.target as Node)) {
+        setSettingMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setSettingMenuOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [settingMenuOpen]);
 
   const applyWallPattern = (patternId: string) => {
     if (wallTarget === 'both') {
@@ -62,22 +96,82 @@ export const RoomDrawer: React.FC<Props> = ({
         </button>
       </div>
 
-      {/* Outside World / Terrain Setting */}
-      <div>
-        <div className="swatch-group-label">Outside Setting</div>
-        <div className="pattern-row" data-testid="setting-picker">
-          {EXTERIOR_SETTINGS.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              className={`pattern-btn ${setting === s.id ? 'active' : ''}`}
-              data-testid={`setting-${s.id}`}
-              onClick={() => onChangeSetting(s.id)}
-            >
-              {s.emoji} {s.label}
-            </button>
-          ))}
+      {/* Outside World / Terrain Setting Dropdown */}
+      <div className="setting-dropdown-wrap" ref={settingDropdownRef} data-testid="setting-picker">
+        <div className="swatch-group-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span>Outside Setting</span>
+          <span style={{ fontWeight: 700, opacity: 0.72, fontSize: 10 }}>
+            {activeSettingIdx + 1} / {EXTERIOR_SETTINGS.length}
+          </span>
         </div>
+        <div className="setting-dropdown-row">
+          <button
+            type="button"
+            className={`setting-select-trigger ${settingMenuOpen ? 'open' : ''}`}
+            data-testid="setting-dropdown-trigger"
+            aria-haspopup="listbox"
+            aria-expanded={settingMenuOpen}
+            onClick={() => setSettingMenuOpen((v) => !v)}
+          >
+            <span className="setting-select-emoji">{activeSetting.emoji}</span>
+            <span className="setting-select-copy">
+              <span className="setting-select-name">{activeSetting.label}</span>
+              <span className="setting-select-vibe">{activeSetting.vibe}</span>
+            </span>
+            <ChevronDown size={15} className={`setting-select-chevron ${settingMenuOpen ? 'open' : ''}`} />
+          </button>
+          <div className="setting-step-group">
+            <button
+              type="button"
+              className="setting-step-btn"
+              data-testid="setting-prev"
+              title="Previous terrain"
+              aria-label="Previous terrain"
+              onClick={() => stepSetting(-1)}
+            >
+              <ChevronLeft size={15} />
+            </button>
+            <button
+              type="button"
+              className="setting-step-btn"
+              data-testid="setting-next"
+              title="Next terrain"
+              aria-label="Next terrain"
+              onClick={() => stepSetting(1)}
+            >
+              <ChevronRight size={15} />
+            </button>
+          </div>
+        </div>
+
+        {settingMenuOpen && (
+          <div className="setting-dropdown-menu" role="listbox" aria-label="Outside Setting" data-testid="setting-dropdown-menu">
+            {EXTERIOR_SETTINGS.map((s) => {
+              const selected = s.id === setting;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  className={`setting-dropdown-option ${selected ? 'active' : ''}`}
+                  data-testid={`setting-${s.id}`}
+                  onClick={() => {
+                    onChangeSetting(s.id);
+                    setSettingMenuOpen(false);
+                  }}
+                >
+                  <span className="setting-opt-emoji">{s.emoji}</span>
+                  <span className="setting-opt-copy">
+                    <span className="setting-opt-name">{s.label}</span>
+                    <span className="setting-opt-vibe">{s.vibe}</span>
+                  </span>
+                  {selected && <Check size={15} className="setting-opt-check" />}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Room Dimensions */}
