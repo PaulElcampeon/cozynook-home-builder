@@ -2,7 +2,7 @@
 
 **Live Deployment:** https://cozynook.paulthedev007.workers.dev  
 **GitHub Repo:** https://github.com/PaulElcampeon/cozynook-home-builder  
-**Last Updated:** 2026-12-15
+**Last Updated:** 2026-12-16
 
 ---
 
@@ -40,6 +40,16 @@
 - **Tactile Placement Juice:** Upgraded squash-and-stretch spring settle and added radial warm dust puff particles whenever items are spawned, dropped after dragging, duplicated, or rotated.
 - **Living Exterior Garden Environment (`src/engine/exteriorBuilder.ts`):** Added a handcrafted floating meadow & terracotta garden island around the house that adapts to any custom room size, with swaying oak/pine/cherry-blossom trees, wooden fence, flower-dotted bushes, stepping stones, glowing night/golden pathway lanterns, fluttering daytime butterflies, glowing night fireflies, and 3D falling outdoor rain streaks.
 - **Mobile Portrait UX Overhaul & Cat Surface-Occupancy Guard:** Moved mobile Color Inspector to a thumb-friendly bottom sheet (hiding the floating bar while open), removed redundant mobile 2×2 action pad for full-width catalog scrolling, tightened 360px TopBar fit, and prevented the Cozy Cat from ever napping inside lamps or occupied tabletop items.
+
+### ✅ Phase 5–8 — 81-Item Sandbox, 10 Outside Worlds, 3 Music Tracks & Interactive Appliances
+- Expanded to **81 100% free items** (Home Office PCs/desks, Kitchen Diner, Bathroom & Spa, Interior Archways & Room Dividers, Spinning Ceiling Fan, Trio Pendant Lights, Animated Smart TV with 3 channels, 6-painting Wall Art Gallery, Resizable Rugs, Interactive Goldfish feeding, and 14 animated appliances with Web Audio SFX).
+- Built **10 selectable 3D exterior worlds** (Garden, Forest, Busy Street, Snowy Peaks, Penthouse, Tropical Beach, Sakura Zen, Autumn Park, Desert Oasis, Sky Island) + **3 synthesized Web Audio music tracks** (*Lo-Fi Study*, *Gentle Piano*, *Music Box*) + instant **Catalog Search**, **❤️ Favorites**, and **Drag-from-Tray 3D Ghost Preview**.
+- Added reusable **26-check multi-viewport WebGL QA (`npm run qa`)** and **Cloudflare release tooling (`npm run deploy` / `npm run release`)**.
+
+### ✅ Phase 9 — Main-Menu World Picker, Meshy v2 Quadruped Pets & 1-Tap Fullscreen (Dec 16, 2026)
+- **Live Main-Menu Outside Setting Picker (`WelcomeOverlay.tsx`):** Added an upward-floating Outside Setting dropdown + prev/next quick-step arrows right on the Welcome screen with custom setting persistence across starter room previews.
+- **Meshy v2 Sculpted & 39-Bone Quadruped-Rigged Pets (`optimize_meshy_v2_pets.py`, `sceneEngine.ts`):** Upgraded both **Cozy Cat** and **Golden Puppy** to sculpted Meshy Image-to-3D models rigged via Meshy v2 (`animation_type: "quadruped"`) with 7 motion-captured clips (`Idle`, `Walk`, `LieDown`, `Sleep`, `StandUp`, `Happy`, `Jump`), `SkeletonUtils.clone`, `THREE.AnimationMixer`, and clean `StandUp` (`78..128f`) / `LieDown` (`0..36f`) subclip slicing for zero-swap continuous sleep/wake transitions.
+- **1-Tap Fullscreen + iOS Immersive Fallback (`TopBar.tsx`, `App.tsx`, `index.html`):** Added a TopBar Fullscreen toggle (native Fullscreen API on Desktop/Android + 1-tap `Exit Fullscreen` immersive view on iPhone Safari) and iOS standalone PWA meta tags, verified single-row on `360px` mobile portrait.
 
 ---
 
