@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Minimize2 } from 'lucide-react';
 import { cozyAudio, MUSIC_TRACKS, MusicTrack } from '../audio/cozyAudio';
 import { ROOM_PRESETS, RoomPreset } from '../data/presets';
 import { SceneEngine } from '../engine/sceneEngine';
@@ -52,6 +53,8 @@ export const App: React.FC = () => {
   const [photoMode, setPhotoMode] = useState(false);
   const [modalTab, setModalTab] = useState<'save' | 'roadmap' | null>(null);
   const [closeUp, setCloseUp] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [immersiveFallback, setImmersiveFallback] = useState(false);
   const [muted, setMuted] = useState(false);
   const [musicTrack, setMusicTrack] = useState<MusicTrack>('off');
   const [toast, setToast] = useState<string | null>(null);
@@ -108,6 +111,73 @@ export const App: React.FC = () => {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    const syncFs = () => {
+      const fsEl =
+        document.fullscreenElement ||
+        (document as unknown as { webkitFullscreenElement?: Element | null }).webkitFullscreenElement;
+      setIsFullscreen(Boolean(fsEl));
+    };
+    document.addEventListener('fullscreenchange', syncFs);
+    document.addEventListener('webkitfullscreenchange', syncFs);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFs);
+      document.removeEventListener('webkitfullscreenchange', syncFs);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!immersiveFallback) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setImmersiveFallback(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [immersiveFallback]);
+
+  const handleToggleFullscreen = async () => {
+    cozyAudio.playTick();
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+    const rootEl = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+
+    if (doc.fullscreenElement || doc.webkitFullscreenElement) {
+      try {
+        if (doc.exitFullscreen) await doc.exitFullscreen();
+        else if (doc.webkitExitFullscreen) await doc.webkitExitFullscreen();
+      } catch {
+        // ignore
+      }
+      setImmersiveFallback(false);
+      return;
+    }
+
+    if (immersiveFallback) {
+      setImmersiveFallback(false);
+      return;
+    }
+
+    try {
+      if (rootEl.requestFullscreen) {
+        await rootEl.requestFullscreen();
+        return;
+      }
+      if (rootEl.webkitRequestFullscreen) {
+        await rootEl.webkitRequestFullscreen();
+        return;
+      }
+    } catch {
+      // iOS Safari or blocked fullscreen -> fall back cleanly to 1-tap Immersive View!
+    }
+    setRoomDrawerOpen(false);
+    setImmersiveFallback(true);
+    showToast('Fullscreen view — tap Exit anytime');
+  };
 
   useEffect(() => {
     engineRef.current?.setWelcomeIdle(showWelcome);
@@ -218,7 +288,7 @@ export const App: React.FC = () => {
       )}
 
       {/* Play Mode HUD */}
-      {!showWelcome && !photoMode && (
+      {!showWelcome && !photoMode && !immersiveFallback && (
         <>
           <TopBar
             mood={roomState.mood}
@@ -227,6 +297,7 @@ export const App: React.FC = () => {
             canRedo={roomStore.canRedo()}
             roomDrawerOpen={roomDrawerOpen}
             closeUp={closeUp}
+            isFullscreen={isFullscreen || immersiveFallback}
             muted={muted}
             musicTrack={musicTrack}
             onOpenWelcome={() => {
@@ -257,6 +328,7 @@ export const App: React.FC = () => {
               setCloseUp(false);
               cozyAudio.playTick();
             }}
+            onToggleFullscreen={handleToggleFullscreen}
             onToggleMute={() => setMuted(cozyAudio.toggleMute())}
             onSelectMusicTrack={handleSelectMusicTrack}
             onOpenAbout={() => setShowAbout(true)}
@@ -357,6 +429,19 @@ export const App: React.FC = () => {
             onDeleteSelected={() => engineRef.current?.deleteSelected()}
           />
         </>
+      )}
+
+      {/* iOS / Immersive Fullscreen Floating Exit Pill (always 1 tap to exit!) */}
+      {!showWelcome && !photoMode && immersiveFallback && (
+        <button
+          type="button"
+          className="exit-fullscreen-pill panel-glass"
+          data-testid="exit-fullscreen-pill"
+          onClick={handleToggleFullscreen}
+        >
+          <Minimize2 size={15} />
+          <span>Exit Fullscreen</span>
+        </button>
       )}
 
       {/* Photo Mode Postcard Overlay */}

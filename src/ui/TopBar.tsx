@@ -5,6 +5,8 @@ import {
   Heart,
   Home,
   LocateFixed,
+  Maximize2,
+  Minimize2,
   Moon,
   Music,
   Redo2,
@@ -29,6 +31,7 @@ interface Props {
   canRedo: boolean;
   roomDrawerOpen: boolean;
   closeUp: boolean;
+  isFullscreen: boolean;
   muted: boolean;
   musicTrack: MusicTrack;
   onOpenWelcome: () => void;
@@ -40,6 +43,7 @@ interface Props {
   onCamRotate: (dir: -1 | 1) => void;
   onToggleCloseUp: () => void;
   onResetCam: () => void;
+  onToggleFullscreen: () => void;
   onToggleMute: () => void;
   onSelectMusicTrack: (track: MusicTrack) => void;
   onEnterPhotoMode: () => void;
@@ -54,6 +58,7 @@ export const TopBar: React.FC<Props> = ({
   canRedo,
   roomDrawerOpen,
   closeUp,
+  isFullscreen,
   muted,
   musicTrack,
   onOpenWelcome,
@@ -65,6 +70,7 @@ export const TopBar: React.FC<Props> = ({
   onCamRotate,
   onToggleCloseUp,
   onResetCam,
+  onToggleFullscreen,
   onToggleMute,
   onSelectMusicTrack,
   onEnterPhotoMode,
@@ -209,6 +215,17 @@ export const TopBar: React.FC<Props> = ({
         </button>
         <button type="button" className="btn-icon" data-testid="photo-mode-btn" onClick={onEnterPhotoMode} title="Photo Mode Postcard">
           <Camera size={16} />
+        </button>
+        <button
+          type="button"
+          className={`btn-icon ${isFullscreen ? 'active' : ''}`}
+          data-testid="fullscreen-btn"
+          onClick={onToggleFullscreen}
+          title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+          aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+          aria-pressed={isFullscreen}
+        >
+          {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
         </button>
         <button type="button" className="btn-icon" data-testid="save-share-btn" onClick={onOpenSaveShare} title="Save & Share Room">
           <Save size={16} />
