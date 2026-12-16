@@ -370,6 +370,278 @@ function buildCityCar(
     tl.position.set(-0.46, 0.22, sz);
     g.add(tl);
   }
+  // Glowing taxi sign on yellow cabs + soft headlight beam pool on road at night!
+  if (colorHex.toUpperCase() === '#F2C138' || colorHex.toUpperCase() === '#E5B952') {
+    const signMat = new THREE.MeshBasicMaterial({ color: '#FFF4B8' });
+    disposables.push(signMat);
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.07, 0.20), signMat);
+    sign.position.set(-0.02, 0.56, 0);
+    g.add(sign);
+  }
+  if (isNight) {
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: '#FFF2B8',
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+    });
+    const tailGlowMat = new THREE.MeshBasicMaterial({
+      color: '#FF4A4A',
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+    });
+    disposables.push(beamMat, tailGlowMat);
+    const beam = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.56), beamMat);
+    beam.rotation.x = -Math.PI / 2;
+    beam.position.set(0.92, 0.02, 0);
+    g.add(beam);
+    const tglow = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.48), tailGlowMat);
+    tglow.rotation.x = -Math.PI / 2;
+    tglow.position.set(-0.68, 0.02, 0);
+    g.add(tglow);
+  }
+  return g;
+}
+
+function buildCityBus(
+  colorHex: string,
+  isNight: boolean,
+  disposables: Array<{ dispose: () => void }>
+): THREE.Group {
+  const g = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.45 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: '#F5EFE6', roughness: 0.5 });
+  const winMat = new THREE.MeshBasicMaterial({ color: isNight ? '#FFE5A3' : '#94BDD4' });
+  const wheelMat = new THREE.MeshStandardMaterial({ color: '#26282C', roughness: 0.8 });
+  disposables.push(bodyMat, roofMat, winMat, wheelMat);
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.56, 0.58), bodyMat);
+  body.position.y = 0.39;
+  body.castShadow = true;
+  g.add(body);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.06, 0.54), roofMat);
+  roof.position.y = 0.69;
+  g.add(roof);
+  // Glowing passenger side windows & front windshield
+  const sideWins = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.20, 0.60), winMat);
+  sideWins.position.set(-0.04, 0.46, 0);
+  g.add(sideWins);
+  const frontWin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.46), winMat);
+  frontWin.position.set(0.80, 0.46, 0);
+  g.add(frontWin);
+  for (const sx of [-0.48, 0.48]) {
+    for (const sz of [-0.28, 0.28]) {
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.06, 10), wheelMat);
+      w.rotation.x = Math.PI / 2;
+      w.position.set(sx, 0.11, sz);
+      g.add(w);
+    }
+  }
+  if (isNight) {
+    const beamMat = new THREE.MeshBasicMaterial({ color: '#FFF3BD', transparent: true, opacity: 0.30, depthWrite: false });
+    disposables.push(beamMat);
+    const beam = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.64), beamMat);
+    beam.rotation.x = -Math.PI / 2;
+    beam.position.set(1.36, 0.02, 0);
+    g.add(beam);
+  }
+  return g;
+}
+
+function buildPedestrian(
+  coatHex: string,
+  disposables: Array<{ dispose: () => void }>
+): THREE.Group {
+  const g = new THREE.Group();
+  const coatMat = new THREE.MeshStandardMaterial({ color: coatHex, roughness: 0.78 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: '#F0C9A8', roughness: 0.72 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: '#384050', roughness: 0.85 });
+  disposables.push(coatMat, skinMat, pantsMat);
+
+  const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.22, 8), pantsMat);
+  legs.position.y = 0.11;
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.088, 0.26, 8), coatMat);
+  torso.position.y = 0.34;
+  torso.castShadow = true;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), skinMat);
+  head.position.y = 0.54;
+  g.add(legs, torso, head);
+  return g;
+}
+
+function buildTrafficLight(
+  x: number,
+  y: number,
+  z: number,
+  rotY: number,
+  isGreen: boolean,
+  postMat: THREE.Material,
+  disposables: Array<{ dispose: () => void }>
+): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  g.rotation.y = rotY;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.85, 8), postMat);
+  pole.position.y = 0.925;
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.05, 0.05), postMat);
+  arm.position.set(0.24, 1.76, 0);
+  const housing = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.40, 0.16), postMat);
+  housing.position.set(0.46, 1.62, 0);
+  g.add(pole, arm, housing);
+
+  const colors: [string, number, boolean][] = [
+    ['#FF4B4B', 1.73, !isGreen],
+    ['#FFBF3C', 1.62, false],
+    ['#48E57C', 1.51, isGreen],
+  ];
+  for (const [col, ly, lit] of colors) {
+    const lMat = new THREE.MeshBasicMaterial({ color: lit ? col : '#262B33' });
+    disposables.push(lMat);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), lMat);
+    bulb.position.set(0.46, ly, 0.075);
+    g.add(bulb);
+    const bulbB = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), lMat);
+    bulbB.position.set(0.46, ly, -0.075);
+    g.add(bulbB);
+  }
+  return g;
+}
+
+function buildStorefrontAwning(
+  w: number,
+  colorA: string,
+  colorB: string,
+  isNight: boolean,
+  disposables: Array<{ dispose: () => void }>
+): THREE.Group {
+  const g = new THREE.Group();
+  const winMat = new THREE.MeshBasicMaterial({ color: isNight ? '#FFE3A0' : '#D9ECF5' });
+  const frameMat = new THREE.MeshStandardMaterial({ color: '#2B313D', roughness: 0.55 });
+  const matA = new THREE.MeshStandardMaterial({ color: colorA, roughness: 0.70 });
+  const matB = new THREE.MeshStandardMaterial({ color: colorB, roughness: 0.70 });
+  const signMat = new THREE.MeshBasicMaterial({ color: isNight ? colorA : colorA });
+  const signGlowMat = new THREE.MeshBasicMaterial({ color: isNight ? '#FFF3C4' : '#FAF6EE' });
+  disposables.push(winMat, frameMat, matA, matB, signMat, signGlowMat);
+
+  // Warm illuminated ground-floor shopfront window + mullion frame
+  const shopFrame = new THREE.Mesh(new THREE.BoxGeometry(w * 0.88, 1.02, 0.04), frameMat);
+  shopFrame.position.set(0, 0.58, 0.01);
+  g.add(shopFrame);
+  const shopWin = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.82, 0.88), winMat);
+  shopWin.position.set(0, 0.58, 0.036);
+  g.add(shopWin);
+
+  // Warm light spill onto the sidewalk in front of the café at night
+  if (isNight) {
+    const spillMat = new THREE.MeshBasicMaterial({
+      color: '#FFDF91',
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+    });
+    disposables.push(spillMat);
+    const spill = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.92, 0.95), spillMat);
+    spill.rotation.x = -Math.PI / 2;
+    spill.position.set(0, 0.025, 0.50);
+    g.add(spill);
+  }
+
+  // Glowing shop signboard above the awning
+  const signBack = new THREE.Mesh(new THREE.BoxGeometry(w * 0.64, 0.24, 0.06), signMat);
+  signBack.position.set(0, 1.54, 0.04);
+  const signBar = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.52, 0.08), signGlowMat);
+  signBar.position.set(0, 1.54, 0.075);
+  g.add(signBack, signBar);
+
+  // Striped café/bakery fabric awning projecting over the sidewalk!
+  const stripes = 6;
+  const sw = w / stripes;
+  for (let i = 0; i < stripes; i++) {
+    const s = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.055, 0.56), i % 2 === 0 ? matA : matB);
+    s.position.set(-w / 2 + sw / 2 + i * sw, 1.22, 0.28);
+    s.rotation.x = 0.28;
+    s.castShadow = true;
+    g.add(s);
+  }
+  return g;
+}
+
+function buildSidewalkCafeSet(
+  umbrellaHex: string,
+  isNight: boolean,
+  disposables: Array<{ dispose: () => void }>
+): THREE.Group {
+  const g = new THREE.Group();
+  const metalMat = new THREE.MeshStandardMaterial({ color: '#39414E', roughness: 0.45 });
+  const topMat = new THREE.MeshStandardMaterial({ color: '#F5EFE4', roughness: 0.6 });
+  const umbMat = new THREE.MeshStandardMaterial({ color: umbrellaHex, roughness: 0.72, flatShading: true });
+  disposables.push(metalMat, topMat, umbMat);
+
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 1.12, 8), metalMat);
+  pole.position.y = 0.56;
+  const tbl = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.04, 12), topMat);
+  tbl.position.y = 0.44;
+  tbl.castShadow = true;
+  const umb = new THREE.Mesh(new THREE.ConeGeometry(0.54, 0.26, 8), umbMat);
+  umb.position.y = 1.14;
+  umb.castShadow = true;
+  g.add(pole, tbl, umb);
+
+  // Two cute sidewalk bistro chairs
+  for (const sx of [-0.34, 0.34]) {
+    const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 8), metalMat);
+    seat.position.set(sx, 0.26, 0);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.04, 0.26, 6), metalMat);
+    leg.position.set(sx, 0.13, 0);
+    g.add(seat, leg);
+  }
+  if (isNight) {
+    const candleMat = new THREE.MeshBasicMaterial({ color: '#FFE599' });
+    disposables.push(candleMat);
+    const candle = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), candleMat);
+    candle.position.y = 0.49;
+    g.add(candle);
+  }
+  return g;
+}
+
+function buildCornerKiosk(
+  isNight: boolean,
+  disposables: Array<{ dispose: () => void }>
+): THREE.Group {
+  const g = new THREE.Group();
+  const baseMat = new THREE.MeshStandardMaterial({ color: isNight ? '#2F5C58' : '#3C7A75', roughness: 0.65 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: '#D65A4F', roughness: 0.68 });
+  const winMat = new THREE.MeshBasicMaterial({ color: isNight ? '#FFE59E' : '#EBF4F8' });
+  const counterMat = new THREE.MeshStandardMaterial({ color: '#D9B88C', roughness: 0.72 });
+  disposables.push(baseMat, roofMat, winMat, counterMat);
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.96, 1.18), baseMat);
+  body.position.y = 0.48;
+  body.castShadow = true;
+  const win = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.42, 0.96), winMat);
+  win.position.y = 0.68;
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.06, 1.06), counterMat);
+  counter.position.y = 0.46;
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.14, 1.36), roofMat);
+  roof.position.y = 1.04;
+  roof.castShadow = true;
+  g.add(body, win, counter, roof);
+
+  if (isNight) {
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: '#FFE08A',
+      transparent: true,
+      opacity: 0.25,
+      depthWrite: false,
+    });
+    disposables.push(glowMat);
+    const pool = new THREE.Mesh(new THREE.CircleGeometry(1.05, 16), glowMat);
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.y = 0.02;
+    g.add(pool);
+  }
   return g;
 }
 
@@ -1014,131 +1286,283 @@ export function buildExterior(state: RoomState): BuiltExterior {
   }
 
   // ============================================================================
-  // SETTING 3: LIVELY CITY STREET BLOCK (Boulevard, Crosswalks, Townhouses & 6 Cars!)
+  // SETTING 3: LIVELY BUSY CITY STREET (Open Twin Boulevards, Crosswalks, Traffic Lights, Bus, Taxis, Walkers & Cafés!)
   // ============================================================================
   if (setting === 'street') {
+    const isNight = mood === 'night';
     const asphaltMat = new THREE.MeshStandardMaterial({
-      color: mood === 'night' ? '#252A34' : rain ? '#3E4550' : '#4C525C',
-      roughness: rain ? 0.42 : 0.85,
+      color: isNight ? '#2E3647' : rain ? '#3E4552' : '#4A515E',
+      roughness: rain ? 0.36 : 0.82,
     });
     const sidewalkMat = new THREE.MeshStandardMaterial({
-      color: mood === 'night' ? '#3E4554' : mood === 'golden' ? '#D6C8B8' : '#D5D1C8',
-      roughness: 0.85,
+      color: isNight ? '#586278' : mood === 'golden' ? '#D6C8B8' : '#DDD7CE',
+      roughness: 0.82,
     });
-    const stripeMat = new THREE.MeshBasicMaterial({ color: mood === 'night' ? '#D4CFC2' : '#FAF5E6' });
-    const curbMat = new THREE.MeshStandardMaterial({ color: mood === 'night' ? '#586070' : '#B5ADA0', roughness: 0.82 });
-    const hydrantMat = new THREE.MeshStandardMaterial({ color: '#D64D42', roughness: 0.48 });
+    const yellowLineMat = new THREE.MeshBasicMaterial({ color: isNight ? '#FFDA66' : '#F4CA54' });
+    const stripeMat = new THREE.MeshBasicMaterial({ color: isNight ? '#EFECE2' : '#FAF6EA' });
+    const curbMat = new THREE.MeshStandardMaterial({ color: isNight ? '#6E7991' : '#BEB6AA', roughness: 0.78 });
+    const hydrantMat = new THREE.MeshStandardMaterial({ color: '#E04E42', roughness: 0.45 });
     const planterMat = new THREE.MeshStandardMaterial({ color: '#7D6A5A', roughness: 0.8 });
-    const shrubMat = new THREE.MeshStandardMaterial({ color: mood === 'night' ? '#244A40' : '#589456', roughness: 0.82 });
-    disposables.push(asphaltMat, sidewalkMat, stripeMat, curbMat, hydrantMat, planterMat, shrubMat);
+    const glassShelterMat = new THREE.MeshStandardMaterial({
+      color: '#B8DCF2',
+      transparent: true,
+      opacity: 0.44,
+      roughness: 0.12,
+      depthWrite: false,
+    });
+    disposables.push(asphaltMat, sidewalkMat, yellowLineMat, stripeMat, curbMat, hydrantMat, planterMat, glassShelterMat);
 
-    // Raised concrete sidewalk plaza right around our home block
-    const plazaW = width + 3.4;
-    const plazaD = depth + 3.4;
-    const plaza = new THREE.Mesh(new THREE.BoxGeometry(plazaW, 0.08, plazaD), sidewalkMat);
-    plaza.position.set(-0.2, lawnY + 0.04, -0.2);
+    // Tight raised concrete sidewalk framing the house so BOTH bustling boulevards sit right in the viewport!
+    const sidePad = 0.62;
+    const plazaMinX = -width / 2 - T - 1.35;
+    const plazaMaxX = width / 2 + sidePad;
+    const plazaMinZ = -depth / 2 - T - 1.35;
+    const plazaMaxZ = depth / 2 + sidePad;
+    const plaza = new THREE.Mesh(
+      new THREE.BoxGeometry(plazaMaxX - plazaMinX, 0.08, plazaMaxZ - plazaMinZ),
+      sidewalkMat
+    );
+    plaza.position.set((plazaMinX + plazaMaxX) / 2, lawnY + 0.04, (plazaMinZ + plazaMaxZ) / 2);
     plaza.receiveShadow = true;
     group.add(plaza);
 
-    // Wide two-lane city boulevard along the front-south (+Z) & right-east (+X) edges stretching far out!
-    const roadW = 2.4;
-    const roadZ = depth / 2 + 2.75;
-    const roadFront = new THREE.Mesh(new THREE.BoxGeometry(44, 0.03, roadW), asphaltMat);
-    roadFront.position.set(0, lawnY + 0.015, roadZ);
+    // Bustling two-lane city boulevards RIGHT outside the front (+Z) & right (+X) sidewalks — 100% UNOBSTRUCTED!
+    const roadW = 2.15;
+    const roadZ = plazaMaxZ + roadW / 2 + 0.04;
+    const roadFront = new THREE.Mesh(new THREE.BoxGeometry(44, 0.032, roadW), asphaltMat);
+    roadFront.position.set(0, lawnY + 0.016, roadZ);
     roadFront.receiveShadow = true;
     group.add(roadFront);
 
-    const roadX = width / 2 + 2.75;
-    const roadSide = new THREE.Mesh(new THREE.BoxGeometry(roadW, 0.03, 44), asphaltMat);
-    roadSide.position.set(roadX, lawnY + 0.016, 0);
+    const roadX = plazaMaxX + roadW / 2 + 0.04;
+    const roadSide = new THREE.Mesh(new THREE.BoxGeometry(roadW, 0.033, 44), asphaltMat);
+    roadSide.position.set(roadX, lawnY + 0.017, 0);
     roadSide.receiveShadow = true;
     group.add(roadSide);
 
-    // Crisp dashed lane dividers along both boulevards
-    for (let x = -18; x <= 18; x += 1.25) {
+    // Wide opposite sidewalks across both boulevards (open café plazas, kiosk & greenery — never blocking cars!)
+    const farSideFront = new THREE.Mesh(new THREE.BoxGeometry(44, 0.075, 2.2), sidewalkMat);
+    farSideFront.position.set(0, lawnY + 0.038, roadZ + roadW / 2 + 1.12);
+    farSideFront.receiveShadow = true;
+    group.add(farSideFront);
+    const farSideRight = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.075, 44), sidewalkMat);
+    farSideRight.position.set(roadX + roadW / 2 + 1.12, lawnY + 0.038, 0);
+    farSideRight.receiveShadow = true;
+    group.add(farSideRight);
+
+    // Bright dashed yellow center-lane dividers along both bustling boulevards
+    for (let x = -16; x <= 16; x += 1.0) {
       if (Math.abs(x - roadX) < roadW * 0.72) continue;
-      const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.08), stripeMat);
+      const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.09), yellowLineMat);
       dash.rotation.x = -Math.PI / 2;
-      dash.position.set(x, lawnY + 0.034, roadZ);
+      dash.position.set(x, lawnY + 0.039, roadZ);
       group.add(dash);
     }
-    for (let z = -18; z <= 18; z += 1.25) {
+    for (let z = -16; z <= 16; z += 1.0) {
       if (Math.abs(z - roadZ) < roadW * 0.72) continue;
-      const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.62), stripeMat);
+      const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.54), yellowLineMat);
       dash.rotation.x = -Math.PI / 2;
-      dash.position.set(roadX, lawnY + 0.035, z);
+      dash.position.set(roadX, lawnY + 0.040, z);
       group.add(dash);
     }
 
-    // Zebra crosswalks at the main corner intersection
-    for (let i = 0; i < 5; i++) {
-      const bar1 = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.72), stripeMat);
-      bar1.rotation.x = -Math.PI / 2;
-      bar1.position.set(roadX - roadW / 2 - 0.52, lawnY + 0.036, roadZ - 0.76 + i * 0.38);
-      group.add(bar1);
-      const bar2 = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.22), stripeMat);
-      bar2.rotation.x = -Math.PI / 2;
-      bar2.position.set(roadX - 0.76 + i * 0.38, lawnY + 0.036, roadZ - roadW / 2 - 0.52);
-      group.add(bar2);
+    // Crisp white zebra crosswalks at the corner intersection AND mid-block on BOTH left & right avenues!
+    const drawCrosswalkX = (cx: number) => {
+      for (let i = 0; i < 5; i++) {
+        const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.21), stripeMat);
+        bar.rotation.x = -Math.PI / 2;
+        bar.position.set(cx, lawnY + 0.042, roadZ - 0.72 + i * 0.36);
+        group.add(bar);
+      }
+    };
+    const drawCrosswalkZ = (cz: number) => {
+      for (let i = 0; i < 5; i++) {
+        const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.68), stripeMat);
+        bar.rotation.x = -Math.PI / 2;
+        bar.position.set(roadX - 0.72 + i * 0.36, lawnY + 0.042, cz);
+        group.add(bar);
+      }
+    };
+    // Corner intersection crosswalks
+    drawCrosswalkX(roadX - roadW / 2 - 0.48);
+    drawCrosswalkZ(roadZ - roadW / 2 - 0.48);
+    // Mid-block crosswalks clearly visible on the left & right flanks even with the Catalog open!
+    drawCrosswalkX(-width / 2 - 1.35);
+    drawCrosswalkZ(-0.55);
+
+    // Working Traffic Lights right at the intersection AND flanking crosswalks!
+    group.add(buildTrafficLight(plazaMaxX - 0.14, lawnY + 0.08, plazaMaxZ - 0.14, 0, true, postMat, disposables));
+    group.add(buildTrafficLight(roadX + roadW / 2 + 0.24, lawnY + 0.08, -0.08, Math.PI, false, postMat, disposables));
+    group.add(buildTrafficLight(-width / 2 - 1.95, lawnY + 0.08, plazaMaxZ - 0.16, Math.PI / 2, true, postMat, disposables));
+
+    // Warm glowing city streetlamps illuminating BOTH sidewalks & roads (spaced cleanly away from bus stop!)
+    const lampCoords: [number, number][] = [
+      [-width / 2 - 2.35, plazaMaxZ - 0.18],
+      [0.35, plazaMaxZ - 0.18],
+      [plazaMaxX - 0.18, -depth / 2 + 0.55],
+      [plazaMaxX - 0.18, 0.55],
+      [-width / 2 - 0.65, roadZ + roadW / 2 + 0.34],
+      [roadX + roadW / 2 + 0.36, -1.65],
+      [roadX + roadW / 2 + 0.36, 1.35],
+    ];
+    for (const [lx, lz] of lampCoords) {
+      group.add(buildGardenLantern(lx, lawnY + 0.08, lz, lanternsLit, postMat, disposables, true));
+      if (isNight) {
+        const streetPoolMat = new THREE.MeshBasicMaterial({
+          color: '#FFDC80',
+          transparent: true,
+          opacity: 0.22,
+          depthWrite: false,
+        });
+        disposables.push(streetPoolMat);
+        const streetPool = new THREE.Mesh(new THREE.CircleGeometry(1.48, 20), streetPoolMat);
+        streetPool.rotation.x = -Math.PI / 2;
+        streetPool.position.set(lx, lawnY + 0.085, lz);
+        group.add(streetPool);
+      }
     }
 
-    // Tall glowing city streetlamps along the sidewalk
-    group.add(buildGardenLantern(-width / 2 + 0.35, lawnY + 0.08, roadZ - roadW / 2 - 0.32, lanternsLit, postMat, disposables, true));
-    group.add(buildGardenLantern(width / 2 + 0.75, lawnY + 0.08, roadZ - roadW / 2 - 0.32, lanternsLit, postMat, disposables, true));
-    group.add(buildGardenLantern(roadX - roadW / 2 - 0.32, lawnY + 0.08, -depth / 2 + 0.35, lanternsLit, postMat, disposables, true));
-    group.add(buildGardenLantern(-width / 2 - 3.6, lawnY + 0.08, roadZ - roadW / 2 - 0.32, lanternsLit, postMat, disposables, true));
+    // Cozy Glass Bus Stop Shelter on the front-left sidewalk (completely clear of all streetlamps!)
+    const shelter = new THREE.Group();
+    shelter.position.set(-width / 2 - 0.58, lawnY + 0.08, plazaMaxZ - 0.30);
+    const sRoof = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.06, 0.46), postMat);
+    sRoof.position.y = 1.06;
+    const sBack = new THREE.Mesh(new THREE.BoxGeometry(1.10, 1.00, 0.03), glassShelterMat);
+    sBack.position.set(0, 0.53, -0.19);
+    const sBench = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.05, 0.22), planterMat);
+    sBench.position.set(0, 0.26, -0.07);
+    const adMat = new THREE.MeshBasicMaterial({ color: isNight ? '#FFE5A8' : '#F4D498' });
+    const busSignMat = new THREE.MeshBasicMaterial({ color: '#3F8E88' });
+    disposables.push(adMat, busSignMat);
+    const adPanel = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.72, 0.38), adMat);
+    adPanel.position.set(-0.55, 0.55, 0);
+    const busPole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.42, 6), postMat);
+    busPole.position.set(0.68, 0.71, 0.14);
+    const busSign = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.04), busSignMat);
+    busSign.position.set(0.68, 1.32, 0.14);
+    for (const sx of [-0.54, 0.54]) {
+      const sp = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.06, 0.05), postMat);
+      sp.position.set(sx, 0.53, -0.19);
+      shelter.add(sp);
+    }
+    shelter.add(sRoof, sBack, sBench, adPanel, busPole, busSign);
+    group.add(shelter);
 
-    // Fire hydrant & leafy street trees in sidewalk planters
-    const hy = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.38, 10), hydrantMat);
-    hy.position.set(width / 2 + 0.35, lawnY + 0.27, roadZ - roadW / 2 - 0.28);
+    // Opposite-sidewalk open-air Sidewalk Café Bistro Sets & Corner Coffee Kiosk (low height = never blocks cars!)
+    const cafe1 = buildSidewalkCafeSet('#D65A4F', isNight, disposables);
+    cafe1.position.set(-width / 2 - 1.55, lawnY + 0.075, roadZ + roadW / 2 + 0.88);
+    group.add(cafe1);
+    const cafe2 = buildSidewalkCafeSet('#3F8E88', isNight, disposables);
+    cafe2.position.set(-width / 2 + 0.25, lawnY + 0.075, roadZ + roadW / 2 + 0.88);
+    group.add(cafe2);
+
+    const kiosk = buildCornerKiosk(isNight, disposables);
+    kiosk.position.set(roadX + roadW / 2 + 0.96, lawnY + 0.075, 0.52);
+    group.add(kiosk);
+    const cafe3 = buildSidewalkCafeSet('#E5A93C', isNight, disposables);
+    cafe3.position.set(roadX + roadW / 2 + 0.96, lawnY + 0.075, 2.05);
+    group.add(cafe3);
+
+    // Red Fire Hydrant & Red Mail Pillar Box on the sidewalk!
+    const hy = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.36, 10), hydrantMat);
+    hy.position.set(width / 2 - 0.55, lawnY + 0.26, plazaMaxZ - 0.18);
     hy.castShadow = true;
     group.add(hy);
 
+    const postBox = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.62, 12), hydrantMat);
+    postBox.position.set(plazaMaxX - 0.22, lawnY + 0.39, -depth / 2 + 1.15);
+    group.add(postBox);
+
+    // Leafy street trees in sidewalk planters (positioned clear of crosswalks & awnings)
     for (const [px, pz] of [
-      [-width / 2 - 1.1, depth / 2 + 0.9],
-      [width / 2 + 0.85, -depth / 2 - 0.4],
-      [-width / 2 - 1.2, -depth / 2 + 0.5],
+      [-width / 2 - 1.25, depth / 2 - 0.65],
+      [roadX + roadW / 2 + 0.85, -depth / 2 + 0.35],
+      [roadX + roadW / 2 + 0.92, 3.15],
+      [-width / 2 - 2.65, roadZ + roadW / 2 + 0.85],
     ] as [number, number][]) {
-      const box = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.26, 0.72), planterMat);
-      box.position.set(px, lawnY + 0.21, pz);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.22, 0.56), planterMat);
+      box.position.set(px, lawnY + 0.19, pz);
       group.add(box);
-      const stree = buildStylizedTree('oak', px, lawnY + 0.30, pz, 0.78, mood, rain, trunkMat, disposables);
+      const stree = buildStylizedTree('oak', px, lawnY + 0.26, pz, 0.70, mood, rain, trunkMat, disposables);
       group.add(stree.group);
       trees.push({ crown: stree.crown, phase: px, amp: 0.015 });
     }
 
-    // 8 Neighboring City Townhouses, Brick Apartments & Corner Shops!
-    const bldgSpecs: Array<[number, number, number, number, number, 'artdeco' | 'modern', string]> = [
-      [-width / 2 - 2.6, -depth / 2 - 2.6, 2.8, 5.2, 2.5, 'modern', mood === 'night' ? '#323A4A' : '#C98A6B'],
-      [0.4, -depth / 2 - 2.8, 3.0, 4.6, 2.4, 'modern', mood === 'night' ? '#2A3446' : '#85A3AE'],
-      [width / 2 + 0.6, -depth / 2 - 3.2, 2.6, 5.8, 2.4, 'artdeco', mood === 'night' ? '#353F54' : '#D2C4B0'],
-      [-width / 2 - 3.4, 0.6, 2.6, 4.4, 2.6, 'modern', mood === 'night' ? '#3B4254' : '#C2A68C'],
-      [-width / 2 - 5.8, -depth / 2 - 1.8, 2.8, 6.2, 2.6, 'artdeco', mood === 'night' ? '#2B3548' : '#B5BDC4'],
-      [roadX + 3.2, -depth / 2 - 1.8, 2.8, 5.0, 2.6, 'modern', mood === 'night' ? '#313B4D' : '#C9977E'],
-      [roadX + 3.4, 1.2, 2.6, 4.0, 2.5, 'modern', mood === 'night' ? '#2D374A' : '#9EB3AE'],
-      [-width / 2 - 2.2, roadZ + 3.2, 2.8, 3.4, 2.4, 'modern', mood === 'night' ? '#333C4E' : '#C7B8A6'],
+    // Downtown City Buildings framing the BACK & UPPER SIDES (leaving BOTH foreground avenues 100% open!)
+    const bldgSpecs: Array<[number, number, number, number, number, 'artdeco' | 'modern', string, boolean]> = [
+      [-width / 2 - 2.4, -depth / 2 - 2.2, 2.7, 5.4, 2.4, 'modern', isNight ? '#34415A' : '#C98A6B', true],
+      [0.2, -depth / 2 - 2.5, 2.9, 4.8, 2.3, 'modern', isNight ? '#2F3D54' : '#85A3AE', false],
+      [width / 2 + 0.6, -depth / 2 - 2.7, 2.6, 6.0, 2.3, 'artdeco', isNight ? '#3A4761' : '#D2C4B0', false],
+      [-width / 2 - 2.7, 0.75, 2.3, 4.4, 2.5, 'modern', isNight ? '#3C4964' : '#C2A68C', true],
+      [-width / 2 - 5.4, -0.4, 2.5, 5.6, 2.6, 'artdeco', isNight ? '#313E57' : '#B5C2C8', false],
+      [roadX + roadW / 2 + 2.6, -depth / 2 - 1.35, 2.6, 5.0, 2.6, 'modern', isNight ? '#35435C' : '#C9977E', true],
+      [roadX + roadW / 2 + 2.6, -depth / 2 - 4.3, 2.7, 6.2, 2.5, 'artdeco', isNight ? '#2F3C54' : '#9EB3AE', false],
     ];
-    bldgSpecs.forEach(([bx, bz, bw, bh, bd, style, col], idx) => {
+    bldgSpecs.forEach(([bx, bz, bw, bh, bd, style, col, hasShop], idx) => {
       const bldg = buildSkyscraper(bw, bh, bd, style, col, mood, idx + 11, disposables);
       bldg.position.set(bx, lawnY, bz);
       group.add(bldg);
+      if (hasShop) {
+        const awning = buildStorefrontAwning(
+          bw * 0.88,
+          idx % 2 === 0 ? '#D65A4F' : '#3F8E88',
+          '#FAF4E8',
+          isNight,
+          disposables
+        );
+        if (bx > roadX) {
+          awning.rotation.y = -Math.PI / 2;
+          awning.position.set(bx - bw / 2 - 0.01, lawnY, bz);
+        } else {
+          awning.position.set(bx, lawnY, bz + bd / 2 + 0.01);
+        }
+        group.add(awning);
+      }
     });
 
-    // 6 Animated Low-Poly City Cars & Yellow Taxis cruising in both directions!
-    const streetCars: Array<{ x: number; z: number; col: string; axis: 'x' | 'z'; speed: number }> = [
-      { x: -7.0, z: roadZ + 0.55, col: '#E06B5C', axis: 'x', speed: 2.05 },
-      { x: 2.5, z: roadZ + 0.55, col: '#F2C138', axis: 'x', speed: 1.85 },
-      { x: 7.5, z: roadZ - 0.55, col: '#5BA3A8', axis: 'x', speed: -1.75 },
-      { x: -3.5, z: roadZ - 0.55, col: '#E5B952', axis: 'x', speed: -1.95 },
-      { x: roadX + 0.55, z: -6.5, col: '#F2C138', axis: 'z', speed: 1.85 },
-      { x: roadX - 0.55, z: 5.0, col: '#6D88C4', axis: 'z', speed: -1.65 },
+    // 11 Animated City Vehicles (Red & Teal City Buses, Yellow Taxis & Sedans with Headlight Beams!) streaming non-stop!
+    const traffic: Array<{ kind: 'car' | 'bus'; x: number; z: number; col: string; axis: 'x' | 'z'; speed: number }> = [
+      { kind: 'bus', x: -4.2, z: roadZ + 0.50, col: '#D65249', axis: 'x', speed: 1.55 },
+      { kind: 'car', x: -0.6, z: roadZ + 0.50, col: '#F2C138', axis: 'x', speed: 1.95 },
+      { kind: 'car', x: 3.4, z: roadZ + 0.50, col: '#5BA3A8', axis: 'x', speed: 1.85 },
+      { kind: 'car', x: 7.8, z: roadZ + 0.50, col: '#F2C138', axis: 'x', speed: 1.90 },
+      { kind: 'car', x: 4.2, z: roadZ - 0.50, col: '#F2C138', axis: 'x', speed: -2.05 },
+      { kind: 'car', x: -1.8, z: roadZ - 0.50, col: '#E8E3DA', axis: 'x', speed: -1.80 },
+      { kind: 'car', x: -6.8, z: roadZ - 0.50, col: '#E06B5C', axis: 'x', speed: -1.95 },
+      { kind: 'car', x: roadX + 0.50, z: -3.2, col: '#F2C138', axis: 'z', speed: 1.90 },
+      { kind: 'bus', x: roadX + 0.50, z: 1.1, col: '#3F8E88', axis: 'z', speed: 1.48 },
+      { kind: 'car', x: roadX - 0.50, z: 2.6, col: '#E06B5C', axis: 'z', speed: -1.95 },
+      { kind: 'car', x: roadX - 0.50, z: -1.6, col: '#F2C138', axis: 'z', speed: -1.80 },
     ];
-    for (const sc of streetCars) {
-      const car = buildCityCar(sc.col, mood === 'night', disposables);
-      car.position.set(sc.x, lawnY + 0.032, sc.z);
-      car.rotation.y = sc.axis === 'x' ? (sc.speed > 0 ? 0 : Math.PI) : (sc.speed > 0 ? -Math.PI / 2 : Math.PI / 2);
-      group.add(car);
-      cars.push({ group: car, axis: sc.axis, min: -16, max: 16, speed: sc.speed });
+    for (const v of traffic) {
+      const mesh = v.kind === 'bus' ? buildCityBus(v.col, isNight, disposables) : buildCityCar(v.col, isNight, disposables);
+      mesh.position.set(v.x, lawnY + 0.036, v.z);
+      mesh.rotation.y = v.axis === 'x' ? (v.speed > 0 ? 0 : Math.PI) : (v.speed > 0 ? -Math.PI / 2 : Math.PI / 2);
+      group.add(mesh);
+      cars.push({ group: mesh, axis: v.axis, min: -11, max: 11, speed: v.speed });
+    }
+
+    // 7 Strolling Sidewalk Pedestrians bringing BOTH sides of the street to life!
+    const walkers: Array<{ x: number; z: number; col: string; axis: 'x' | 'z'; speed: number }> = [
+      { x: -1.9, z: plazaMaxZ - 0.28, col: '#E07A5F', axis: 'x', speed: 0.58 },
+      { x: 1.6, z: plazaMaxZ - 0.24, col: '#4F9E99', axis: 'x', speed: -0.52 },
+      { x: -2.4, z: roadZ + roadW / 2 + 0.34, col: '#F2C138', axis: 'x', speed: 0.48 },
+      { x: plazaMaxX - 0.28, z: -1.6, col: '#E5B952', axis: 'z', speed: 0.56 },
+      { x: plazaMaxX - 0.24, z: 1.2, col: '#8E78B8', axis: 'z', speed: -0.50 },
+      { x: roadX + roadW / 2 + 0.38, z: -1.4, col: '#D66B7A', axis: 'z', speed: 0.54 },
+      { x: roadX + roadW / 2 + 0.38, z: 1.8, col: '#5B9BD5', axis: 'z', speed: -0.46 },
+    ];
+    for (const w of walkers) {
+      const ped = buildPedestrian(w.col, disposables);
+      ped.position.set(w.x, lawnY + 0.08, w.z);
+      group.add(ped);
+      cars.push({
+        group: ped,
+        axis: w.axis,
+        min: w.axis === 'x' ? -width / 2 - 2.4 : -depth / 2 - 1.2,
+        max: w.axis === 'x' ? plazaMaxX - 0.35 : plazaMaxZ + 1.4,
+        speed: w.speed,
+      });
     }
   }
 
